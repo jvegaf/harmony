@@ -1,0 +1,15 @@
+node_modules
+dist
+!page/dist
+out
+.DS_Store
+*.log*
+.vscode
+.opencode/plugin
+opencode.json
+tsconfig.web.tsbuildinfo
+/drizzle/meta/*.json
+/coverage
+.astro
+/.atl
+/.gga

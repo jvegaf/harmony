@@ -1,18 +1,27 @@
-out
-dist
-pnpm-lock.yaml
-LICENSE.md
-tsconfig.json
-tsconfig.*.json
+# Package Managers
+**/package-lock.json
+**/pnpm-lock.yaml
+**/yarn.lock
+**/bun.lock
+**/bun.lockb
 
+# Miscellaneous
+static/
+**/locales
 
-**/node_modules
-**/*.svg
+# Rust backend
+src-tauri/
 
-package.json
-package-lock.json
-yarn.lock
-.electron-vendors.cache.json
+# Build and output
+**/build/
+**/dist/
+**/output/
+**/node_modules/
+docs/.astro/
 
-.github
-.idea
+# Svelte
+**/.svelte-kit/
+
+# Local agent runtime state — machine-generated and rewritten by tooling in its own style,
+# so it must not be able to fail the repo's format gate.
+.pi/

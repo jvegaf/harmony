@@ -1,0 +1,47 @@
+pub mod analysis;
+pub mod artwork;
+pub mod audio;
+pub mod backup;
+pub mod collection;
+pub mod cue;
+pub mod device;
+pub mod device_sync;
+pub mod diagnostics;
+pub mod discovery;
+pub mod export;
+pub mod file_tags;
+pub mod follow;
+pub mod hash;
+pub mod library;
+pub mod media_controls;
+pub mod playlist;
+pub mod settings;
+pub mod smart_rules;
+pub mod tag;
+pub mod tagger;
+// Pure Rust NML import (S3): no platform-specific dependency.
+pub mod traktor;
+// DB-aware Traktor NML import (S4, slice A): needs the library + hash services.
+pub mod traktor_import;
+pub mod ui_zoom;
+pub mod watch_gate;
+
+pub use analysis::AnalysisService;
+pub use artwork::ArtworkService;
+pub use audio::AudioService;
+pub use backup::BackupService;
+pub use collection::CollectionService;
+pub use cue::CueService;
+pub use device::DeviceService;
+pub use device_sync::SyncService;
+pub use diagnostics::DiagnosticsService;
+pub use discovery::DiscoveryService;
+pub use export::ExportService;
+pub use file_tags::FileTagsService;
+pub use follow::FollowService;
+pub use library::LibraryService;
+pub use media_controls::MediaControlsService;
+pub use playlist::PlaylistService;
+pub use settings::SettingsService;
+pub use tag::TagService;
+pub use tagger::TaggerService;

@@ -1,0 +1,278 @@
+use std::path::PathBuf;
+
+use tauri::{Emitter, State};
+
+use crate::error::{HarmonyError, Result};
+use crate::models::{
+    DuplicateResolution, FileMatchResult, ImportResult, ImportResultWithDuplicates, Track,
+    TrackFilter, TrackMetadataPatch, TrackUpdate,
+};
+use crate::services::library::{process_pending_artwork, LibraryFolderScanResult, RescanResult};
+use crate::services::LibraryService;
+
+#[tauri::command]
+pub async fn import_tracks(
+    paths: Vec<String>,
+    library: State<'_, LibraryService>,
+) -> Result<ImportResult> {
+    let pathbufs: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
+    library.import_tracks(pathbufs)
+}
+
+#[tauri::command]
+pub async fn get_tracks(
+    filter: Option<TrackFilter>,
+    library: State<'_, LibraryService>,
+) -> Result<Vec<Track>> {
+    library.get_tracks(filter)
+}
+
+#[tauri::command]
+pub async fn get_track(id: String, library: State<'_, LibraryService>) -> Result<Track> {
+    library.get_track(&id)
+}
+
+#[tauri::command]
+pub async fn update_track(
+    id: String,
+    update: TrackUpdate,
+    library: State<'_, LibraryService>,
+) -> Result<Track> {
+    library.update_track(&id, update)
+}
+
+#[tauri::command]
+pub async fn update_track_metadata(
+    id: String,
+    patch: TrackMetadataPatch,
+    library: State<'_, LibraryService>,
+) -> Result<Track> {
+    library
+        .update_track_metadata(&id, patch)
+        .inspect_err(|e| log::warn!("update_track_metadata failed for track {id}: {e}"))
+}
+
+#[tauri::command]
+pub async fn delete_tracks(
+    ids: Vec<String>,
+    delete_files: bool,
+    library: State<'_, LibraryService>,
+) -> Result<()> {
+    library.delete_tracks(ids, delete_files)
+}
+
+#[tauri::command]
+pub async fn search_tracks(
+    query: String,
+    library: State<'_, LibraryService>,
+) -> Result<Vec<Track>> {
+    let filter = TrackFilter {
+        search: Some(query),
+        ..Default::default()
+    };
+    library.get_tracks(Some(filter))
+}
+
+#[tauri::command]
+pub async fn rescan_artwork(library: State<'_, LibraryService>) -> Result<RescanResult> {
+    library.rescan_all_artwork()
+}
+
+#[tauri::command]
+pub async fn rescan_track_artwork(id: String, library: State<'_, LibraryService>) -> Result<bool> {
+    library.rescan_track_artwork(&id)
+}
+
+#[tauri::command]
+pub async fn check_file_exists(
+    track_id: String,
+    library: State<'_, LibraryService>,
+) -> Result<bool> {
+    library.check_track_file_exists(&track_id)
+}
+
+#[tauri::command]
+pub async fn validate_replacement_file(
+    track_id: String,
+    new_path: String,
+    library: State<'_, LibraryService>,
+) -> Result<FileMatchResult> {
+    library.validate_replacement_file(&track_id, &PathBuf::from(new_path))
+}
+
+#[tauri::command]
+pub async fn relocate_track(
+    track_id: String,
+    new_path: String,
+    force: bool,
+    library: State<'_, LibraryService>,
+) -> Result<Track> {
+    library.relocate_track(&track_id, &PathBuf::from(new_path), force)
+}
+
+#[tauri::command]
+pub async fn set_track_colors(
+    track_ids: Vec<String>,
+    color: Option<String>,
+    library: State<'_, LibraryService>,
+) -> Result<()> {
+    library.set_track_colors(track_ids, color)
+}
+
+#[tauri::command]
+pub async fn update_tracks(
+    ids: Vec<String>,
+    update: TrackUpdate,
+    library: State<'_, LibraryService>,
+) -> Result<Vec<Track>> {
+    library.update_tracks(ids, update)
+}
+
+#[tauri::command]
+pub async fn set_track_artwork(
+    track_id: String,
+    file_path: String,
+    library: State<'_, LibraryService>,
+) -> Result<Track> {
+    library.set_track_artwork(&track_id, &PathBuf::from(file_path))
+}
+
+#[tauri::command]
+pub async fn delete_track_artwork(
+    track_id: String,
+    library: State<'_, LibraryService>,
+) -> Result<Track> {
+    library.delete_track_artwork(&track_id)
+}
+
+#[tauri::command]
+pub async fn reextract_track_artwork(
+    track_id: String,
+    library: State<'_, LibraryService>,
+) -> Result<Track> {
+    library.reextract_track_artwork(&track_id)
+}
+
+#[tauri::command]
+pub async fn compare_track_artworks(
+    track_ids: Vec<String>,
+    library: State<'_, LibraryService>,
+) -> Result<Option<String>> {
+    library.compare_track_artworks(&track_ids)
+}
+
+#[tauri::command]
+pub async fn import_tracks_with_duplicates(
+    paths: Vec<String>,
+    library: State<'_, LibraryService>,
+) -> Result<ImportResultWithDuplicates> {
+    let pathbufs: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
+    library.import_tracks_with_duplicate_detection(pathbufs)
+}
+
+#[tauri::command]
+pub async fn resolve_duplicate(
+    resolution: DuplicateResolution,
+    library: State<'_, LibraryService>,
+) -> Result<Option<Track>> {
+    library.resolve_duplicate(resolution)
+}
+
+#[tauri::command]
+pub async fn get_music_library_folder(
+    library: State<'_, LibraryService>,
+) -> Result<Option<String>> {
+    library.music_library_folder()
+}
+
+#[tauri::command]
+pub async fn set_music_library_folder(
+    path: String,
+    library: State<'_, LibraryService>,
+) -> Result<String> {
+    library.set_music_library_folder(&path)
+}
+
+#[tauri::command]
+pub async fn scan_music_library_folder(
+    app: tauri::AppHandle,
+    library: State<'_, LibraryService>,
+) -> Result<LibraryFolderScanResult> {
+    // The scan is fully synchronous (hashing + SQLCipher transactions), so it must run on
+    // a blocking thread: running it on a tokio worker would stall the async runtime for
+    // the whole import. The service is cloned out of `State` so the closure owns it.
+    let library = library.inner().clone();
+    let artwork_library = library.clone();
+    let app_handle = app.clone();
+    let scan_app = app_handle.clone();
+
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        library.scan_music_library_folder_with_progress(|progress| {
+            let _ = scan_app.emit("library-scan-progress", progress);
+        })
+    })
+    .await
+    .map_err(|e| HarmonyError::InvalidOperation(format!("Library scan task failed: {e}")))??;
+
+    // Artwork is deferred by the scan: start the worker without awaiting it so the
+    // command returns the scan result immediately.
+    spawn_artwork_worker(artwork_library, app_handle);
+
+    Ok(result)
+}
+
+/// Fire-and-forget background pass that fills in artwork deferred by the folder scan.
+///
+/// Emits `library-artwork-ready` per track and `library-artwork-progress` per processed
+/// row with snake_case keys (like `library-scan-progress`), then
+/// `library-artwork-finished` with the pass totals when anything was pending. Never
+/// awaited: the scan command already returned.
+fn spawn_artwork_worker(library: LibraryService, app: tauri::AppHandle) {
+    tauri::async_runtime::spawn_blocking(move || {
+        let started = std::time::Instant::now();
+        let progress_app = app.clone();
+        let outcome = process_pending_artwork(
+            &library,
+            |track_id, artwork_path| {
+                let _ = app.emit(
+                    "library-artwork-ready",
+                    serde_json::json!({ "track_id": track_id, "artwork_path": artwork_path }),
+                );
+            },
+            move |current, total| {
+                // The first tick is the earliest point the pass length is known here;
+                // the counter starts at 1, so it fires exactly once.
+                if current == 1 {
+                    log::info!("artwork worker started: {total} pending");
+                }
+                let _ = progress_app.emit(
+                    "library-artwork-progress",
+                    serde_json::json!({ "current": current, "total": total }),
+                );
+            },
+        );
+        match outcome {
+            Ok(stats) => {
+                log::info!(
+                    "artwork worker: extracted={} cleared={} failed={} elapsed={:.1}ms",
+                    stats.extracted,
+                    stats.cleared,
+                    stats.failed,
+                    started.elapsed().as_secs_f64() * 1000.0
+                );
+                if stats.total > 0 {
+                    let _ = app.emit(
+                        "library-artwork-finished",
+                        serde_json::json!({
+                            "total": stats.total,
+                            "extracted": stats.extracted,
+                            "cleared": stats.cleared,
+                            "failed": stats.failed,
+                        }),
+                    );
+                }
+            }
+            Err(e) => log::warn!("artwork worker failed: {e}"),
+        }
+    });
+}
