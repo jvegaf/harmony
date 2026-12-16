@@ -175,6 +175,12 @@
 			"musicFolderFailed": "Failed",
 			"musicFolderScanError": "Could not scan the folder: {error}",
 			"musicFolderSetError": "Could not use that folder: {error}",
+			"organization": "Library Organization",
+			"organizationDescription": "Choose how newly imported music is stored in your collection folder.",
+			"organizationDate": "Date pattern",
+			"organizationDateDescription": "One folder per import month, e.g. 2612.",
+			"organizationGenre": "Genre pattern",
+			"organizationGenreDescription": "One folder per genre; tracks without a genre go to Undetermined.",
 			"recalcKeysTitle": "Recalculate Keys",
 			"recalcKeysDesc": "Convert every track key in your library to the currently selected notation. This does not re-run analysis.",
 			"recalcAction": "Convert All Keys",
@@ -721,6 +727,12 @@
 			"failed": "Failed to load Beatport recommendations: {error}",
 			"seekPreview": "Seek preview",
 			"playbackFailed": "Failed to play sample"
+		},
+		"importMetadata": {
+			"title": "Incomplete metadata",
+			"description": "These imported tracks have no genre tag. Find their tags so they can be moved to the right genre folder.",
+			"count": "{count, plural, =1 {1 track} other {{count} tracks}} without a genre",
+			"findTags": "Find track tags"
 		}
 	},
 	"toast": {
@@ -765,7 +777,9 @@
 		"deviceReformatFailed": "Failed to reformat: {error}",
 		"autoOrdered": "{name} ordered automatically",
 		"autoOrderFailed": "Could not reorder {name}",
-		"musicFolderSetupFailed": "Couldn't set up the music folder: {error}"
+		"musicFolderSetupFailed": "Couldn't set up the music folder: {error}",
+		"organizationRelocated": "{count, plural, =1 {1 track} other {{count} tracks}} moved to their organization folder",
+		"organizationRelocateFailed": "Couldn't move tracks to their organization folder: {error}"
 	},
 	"errors": {
 		"cannotDropIntoSelf": "Cannot drop a folder into itself",

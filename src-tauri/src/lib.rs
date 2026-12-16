@@ -165,6 +165,7 @@ pub fn run() {
       commands::library::check_file_exists,
       commands::library::validate_replacement_file,
       commands::library::relocate_track,
+      commands::library::relocate_tracks_to_organization,
       commands::library::set_track_colors,
       commands::library::update_tracks,
       commands::library::set_track_artwork,

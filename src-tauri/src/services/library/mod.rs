@@ -3,6 +3,7 @@ mod artwork_worker;
 mod duplicates;
 mod import;
 mod metadata_update;
+mod organize;
 mod query;
 mod relocation;
 mod roots;

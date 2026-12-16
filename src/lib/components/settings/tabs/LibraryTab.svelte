@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { KeyNotationFormat, ExportFormat, UsbDevice, LibraryFolderScanResult } from '$shared/types'
+	import type { KeyNotationFormat, ExportFormat, UsbDevice, LibraryFolderScanResult, Track } from '$shared/types'
 	import { Text, Checkbox, Button, Spinner } from '$lib/components/common'
 	import DeviceItem from '$lib/components/devices/DeviceItem.svelte'
 	import {
@@ -12,7 +12,8 @@
 		ignoredDeviceIds,
 	} from '$shared/stores/settings'
 	import { devices } from '$lib/stores/devices'
-	import { libraryStore } from '$lib/stores/library'
+	import { libraryStore, tracksMissingGenre } from '$lib/stores/library'
+	import { pageActions } from '$lib/stores'
 	import { recalculateAllKeys } from '$shared/api/analysis'
 	import { toastStore } from '$shared/stores/toast'
 	import { translate } from '$shared/i18n'
@@ -35,12 +36,19 @@
 		return error instanceof Error ? error.message : String(error)
 	}
 
+	function handleImportedTracks(imported: Track[]) {
+		if ($settingsStore.libraryOrganization !== 'genre') return
+		const missing = tracksMissingGenre(imported)
+		if (missing.length === 0) return
+		get(pageActions)?.getModalOrchestrator()?.openImportMetadataModal(missing)
+	}
+
 	async function runScan() {
 		scanResult = null
 		scanError = null
 		scanning = true
 		try {
-			scanResult = await libraryStore.scanMusicLibraryFolder()
+			scanResult = await libraryStore.scanMusicLibraryFolder({ onImportedTracks: handleImportedTracks })
 		} catch (error) {
 			scanError = toErrorMessage(error)
 		} finally {
@@ -59,6 +67,7 @@
 					scanError = null
 					scanning = true
 				},
+				onImportedTracks: handleImportedTracks,
 			})
 			if (result.status === 'selected') {
 				scanResult = result.scanResult
@@ -219,6 +228,40 @@
 				</div>
 			</div>
 		{/if}
+	</section>
+
+	<!-- Library Organization Section -->
+	<section>
+		<Text variant="header-3" class="mb-2">{$translate('settings.library.organization')}</Text>
+		<Text variant="caption" as="p" class="mb-2">{$translate('settings.library.organizationDescription')}</Text>
+		<div class="flex gap-3">
+			<button
+				type="button"
+				class="flex flex-1 flex-col items-center gap-2 rounded-lg border-2 p-4
+				transition-colors {$settingsStore.libraryOrganization === 'date'
+					? 'border-brand-primary bg-brand-muted'
+					: 'border-stroke hover:cursor-pointer hover:border-text-tertiary'}"
+				onclick={() => settingsStore.setLibraryOrganization('date')}
+			>
+				<Text variant="body-2" as="span">{$translate('settings.library.organizationDate')}</Text>
+				<Text variant="caption" color="secondary">
+					{$translate('settings.library.organizationDateDescription')}
+				</Text>
+			</button>
+			<button
+				type="button"
+				class="flex flex-1 flex-col items-center gap-2 rounded-lg border-2 p-4
+				transition-colors {$settingsStore.libraryOrganization === 'genre'
+					? 'border-brand-primary bg-brand-muted'
+					: 'border-stroke hover:cursor-pointer hover:border-text-tertiary'}"
+				onclick={() => settingsStore.setLibraryOrganization('genre')}
+			>
+				<Text variant="body-2" as="span">{$translate('settings.library.organizationGenre')}</Text>
+				<Text variant="caption" color="secondary">
+					{$translate('settings.library.organizationGenreDescription')}
+				</Text>
+			</button>
+		</div>
 	</section>
 
 	<!-- Key Notation Section -->

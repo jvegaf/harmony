@@ -110,6 +110,15 @@ pub async fn relocate_track(
     library.relocate_track(&track_id, &PathBuf::from(new_path), force)
 }
 
+/// Re-file tracks into their organization folders after their tags were corrected.
+#[tauri::command]
+pub async fn relocate_tracks_to_organization(
+    ids: Vec<String>,
+    library: State<'_, LibraryService>,
+) -> Result<Vec<Track>> {
+    library.relocate_tracks_to_organization(ids)
+}
+
 #[tauri::command]
 pub async fn set_track_colors(
     track_ids: Vec<String>,

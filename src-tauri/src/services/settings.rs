@@ -55,6 +55,11 @@ impl SettingsService {
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
+        let library_organization = self
+            .get_setting_value(&conn, "library_organization")?
+            .and_then(|v| v.parse().ok())
+            .unwrap_or_default();
+
         let date_format = self
             .get_setting_value(&conn, "date_format")?
             .and_then(|v| v.parse().ok())
@@ -213,6 +218,7 @@ impl SettingsService {
             audio_device,
             language,
             key_notation_format,
+            library_organization,
             date_format,
             tracklist_columns,
             auto_analyze_on_import,
@@ -268,9 +274,13 @@ impl SettingsService {
 }
 
 #[cfg(test)]
+#[path = "../test_utils.rs"]
+mod test_utils;
+
+#[cfg(test)]
 mod tests {
-    use super::parse_tracklist_columns;
-    use crate::models::TracklistColumnPref;
+    use super::{parse_tracklist_columns, test_utils, SettingsService};
+    use crate::models::{LibraryOrganization, TracklistColumnPref};
 
     #[test]
     fn parse_tracklist_columns_round_trips_valid_json() {
@@ -306,5 +316,31 @@ mod tests {
     #[test]
     fn parse_tracklist_columns_defaults_invalid_fields_to_empty() {
         assert!(parse_tracklist_columns(Some(r#"[{"id":1}]"#.to_string())).is_empty());
+    }
+
+    #[test]
+    fn get_settings_loads_library_organization_from_the_settings_table() {
+        let conn = std::sync::Arc::new(std::sync::Mutex::new(test_utils::make_memory_db()));
+        let service = SettingsService::new(conn.clone());
+        assert_eq!(
+            service.get_settings().unwrap().library_organization,
+            LibraryOrganization::Date
+        );
+
+        service
+            .set_setting("library_organization", "genre")
+            .unwrap();
+        assert_eq!(
+            service.get_settings().unwrap().library_organization,
+            LibraryOrganization::Genre
+        );
+
+        service
+            .set_setting("library_organization", "not-a-strategy")
+            .unwrap();
+        assert_eq!(
+            service.get_settings().unwrap().library_organization,
+            LibraryOrganization::Date
+        );
     }
 }

@@ -14,7 +14,7 @@ import { open } from '@tauri-apps/plugin-dialog'
 import * as libraryApi from '$shared/api/library'
 import * as playlistsApi from '$shared/api/playlists'
 import { toastStore } from '$shared/stores/toast'
-import { autoAnalyzeOnImport } from '$shared/stores/settings'
+import { autoAnalyzeOnImport, settingsStore } from '$shared/stores/settings'
 import { analysisStore } from './analysis'
 import { syncStore } from './sync'
 import { dismiss as dismissScanProgress } from './scanProgress'
@@ -50,6 +50,12 @@ const initialState: LibraryState = {
 	choosingMusicFolder: false,
 }
 
+export type ImportedTracksCallback = (tracks: Track[]) => void
+
+export interface ImportedTracksOptions {
+	onImportedTracks?: ImportedTracksCallback
+}
+
 export type ChooseMusicLibraryFolderResult =
 	| { status: 'selected'; folder: string; scanResult: LibraryFolderScanResult }
 	| { status: 'cancelled' }
@@ -58,6 +64,11 @@ export type ChooseMusicLibraryFolderResult =
 
 function toErrorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error)
+}
+
+/** Tracks whose genre tag is absent or blank — the ones to offer the tag finder for. */
+export function tracksMissingGenre(tracks: Track[]): Track[] {
+	return tracks.filter((track) => !track.genre || track.genre.trim().length === 0)
 }
 
 // =============================================================================
@@ -131,7 +142,10 @@ function createLibraryStore() {
 		 * Import tracks from file paths with duplicate detection
 		 * Returns duplicates for the caller to handle via modal
 		 */
-		async importTracks(paths: string[]): Promise<ImportResultWithDuplicates> {
+		async importTracks(
+			paths: string[],
+			options?: ImportedTracksOptions
+		): Promise<ImportResultWithDuplicates> {
 			update((state) => ({ ...state, loading: true, error: null }))
 
 			try {
@@ -155,6 +169,10 @@ function createLibraryStore() {
 				}
 
 				update((state) => ({ ...state, loading: false }))
+
+				// Callers (import dialog, folder scan) can react to the freshly imported rows,
+				// e.g. to offer metadata completion when the genre strategy is active.
+				options?.onImportedTracks?.(result.tracks)
 
 				// Show toast for non-duplicate results only if no duplicates
 				// (duplicates will be handled by the modal, toast shown after resolution)
@@ -206,9 +224,9 @@ function createLibraryStore() {
 		 * Shared choose-folder flow used by Settings → Library and the empty library view:
 		 * native directory dialog → persist folder → update observable state → scan.
 		 */
-		async chooseMusicLibraryFolder(options?: {
-			onScanStart?: () => void
-		}): Promise<ChooseMusicLibraryFolderResult> {
+		async chooseMusicLibraryFolder(
+			options?: ImportedTracksOptions & { onScanStart?: () => void }
+		): Promise<ChooseMusicLibraryFolderResult> {
 			// A second click (from either the empty view or Settings) must not open a
 			// second dialog or scan while the first run is still in flight.
 			if (get(libraryStore).choosingMusicFolder) return { status: 'busy' }
@@ -236,7 +254,9 @@ function createLibraryStore() {
 
 				options?.onScanStart?.()
 				try {
-					const scanResult = await this.scanMusicLibraryFolder()
+					const scanResult = await this.scanMusicLibraryFolder({
+						onImportedTracks: options?.onImportedTracks,
+					})
 					update((state) => ({ ...state, musicLibraryFolder: folder }))
 					return { status: 'selected', folder, scanResult }
 				} catch (error) {
@@ -252,7 +272,7 @@ function createLibraryStore() {
 		 * The library is refetched afterwards because the backend returns ids, not tracks.
 		 * Returns the scan result, or throws on failure so the caller owns the user-visible message.
 		 */
-		async scanMusicLibraryFolder(): Promise<LibraryFolderScanResult> {
+		async scanMusicLibraryFolder(options?: ImportedTracksOptions): Promise<LibraryFolderScanResult> {
 			update((state) => ({ ...state, loading: true, error: null }))
 
 			try {
@@ -260,6 +280,17 @@ function createLibraryStore() {
 
 				// The response carries ids only, so refresh the full library instead of prepending.
 				await this.loadTracks()
+
+				// The first scan may have detected and persisted the organization strategy.
+				// Callers gate on the settings store, so make the new value visible before
+				// they receive the imported tracks.
+				await settingsStore.refreshLibraryOrganization()
+
+				if (result.imported_track_ids.length > 0) {
+					const importedIds = new Set(result.imported_track_ids)
+					const importedTracks = get(libraryStore).tracks.filter((track) => importedIds.has(track.id))
+					options?.onImportedTracks?.(importedTracks)
+				}
 
 				// Auto-analyze imported tracks if enabled
 				if (result.imported_track_ids.length > 0 && get(autoAnalyzeOnImport)) {

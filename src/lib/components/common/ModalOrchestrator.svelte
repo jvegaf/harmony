@@ -40,7 +40,8 @@
 		| { type: 'deviceInfo'; device: UsbDevice }
 		| { type: 'relocate'; track: Track }
 		| { type: 'trackMetadata'; track: Track }
-		| { type: 'tagSearch'; tracks: Track[] }
+		| { type: 'tagSearch'; tracks: Track[]; relocateAfterApply?: boolean }
+		| { type: 'importMetadata'; tracks: Track[] }
 		| { type: 'beatportRecommendations'; trackId: number }
 		| {
 				type: 'moveConflict'
@@ -93,6 +94,7 @@
 	import { SettingsModal } from '$lib/components/settings'
 	import { BeatportRecommendationsModal, RelocateTrackModal } from '$lib/components/library'
 	import { TagBatchModal, TagSearchModal } from '$lib/components/tagger'
+	import ImportMetadataModal from '$lib/components/tagger/ImportMetadataModal.svelte'
 	import TrackMetadataModal, { type HarmonyArtworkChange } from './TrackMetadataModal.svelte'
 	import { SmartPlaylistModal } from '$lib/components/playlists'
 	import { ExportModal, ExportFailureModal, QuickExportModal } from '$lib/components/export'
@@ -101,6 +103,7 @@
 	import {
 		deleteTrackArtwork,
 		getTrack,
+		relocateTracksToOrganization,
 		resolveDuplicate,
 		setTrackArtwork,
 		updateTrackMetadata,
@@ -225,14 +228,32 @@
 		onModalOpenChange?.(activeModal.type !== 'none')
 	})
 
-	// Background auto-applies must refresh the library without stealing the modal:
-	// the user is still choosing for the remaining rows.
+	// Auto-applied rows are consumed here, not in TagBatchModal: the store keeps
+	// applying them after the modal unmounts, and reporting the first one must not
+	// close the modal (that would unmount the only consumer and drop the rest).
+	// The feed is cumulative, so each id is patched and relocated exactly once.
+	let reportedAppliedIds = new Set<string>()
+	// Persist past the modal's lifetime: auto rows can still arrive after the user
+	// applies manually or closes the dialog.
+	let tagBatchRelocateAfterApply = false
+
+	async function reportAppliedTracks(updated: Track[], relocate: boolean) {
+		const fresh = updated.filter((track) => !reportedAppliedIds.has(track.id))
+		if (fresh.length === 0) return
+		for (const track of fresh) reportedAppliedIds.add(track.id)
+		libraryStore.updateTracksInState(fresh)
+		syncStore.notifyTrackChanges(fresh.map((track) => track.id))
+		if (relocate) await relocateAfterTagging(fresh)
+	}
+
 	$effect(() => {
 		const updated = $taggerStore.autoApply.updated
-		if (updated.length > 0) {
-			libraryStore.updateTracksInState(updated)
-			syncStore.notifyTrackChanges(updated.map((track) => track.id))
+		if (updated.length === 0) {
+			// searchBatch resets the feed when a new batch begins.
+			reportedAppliedIds.clear()
+			return
 		}
+		void reportAppliedTracks(updated, tagBatchRelocateAfterApply)
 	})
 
 	// =========================================================================
@@ -328,8 +349,13 @@
 		activeModal = { type: 'trackMetadata', track }
 	}
 
-	export function openTagSearchModal(tracks: Track[]) {
-		activeModal = { type: 'tagSearch', tracks }
+	export function openTagSearchModal(tracks: Track[], relocateAfterApply = false) {
+		tagBatchRelocateAfterApply = relocateAfterApply
+		activeModal = { type: 'tagSearch', tracks, relocateAfterApply }
+	}
+
+	export function openImportMetadataModal(tracks: Track[]) {
+		activeModal = { type: 'importMetadata', tracks }
 	}
 
 	export function openBeatportRecommendationsModal(trackId: number) {
@@ -527,19 +553,45 @@
 		onRelocateComplete(track)
 	}
 
+	function handleImportMetadataFindTags() {
+		if (activeModal.type !== 'importMetadata') return
+		// Reuse the find-tags flow, but force the batch modal so all incomplete tracks
+		// can be fixed in one pass and relocated together afterwards.
+		openTagSearchModal(activeModal.tracks, true)
+	}
+
+	async function relocateAfterTagging(updated: Track[]) {
+		if (updated.length === 0) return
+		try {
+			const relocated = await relocateTracksToOrganization(updated.map((track) => track.id))
+			// The backend returns the moved rows with their new paths, so patch those in
+			// place instead of refetching (and flashing a loading state) for every apply.
+			libraryStore.updateTracksInState(relocated)
+			toastStore.success(get(translate)('toast.organizationRelocated', { values: { count: relocated.length } }))
+		} catch (error) {
+			toastStore.error(
+				get(translate)('toast.organizationRelocateFailed', { values: { error: errorMessage(error) } })
+			)
+		}
+	}
+
 	// Tag search apply reuses the metadata-editor refresh path: patch the store's
 	// copy and notify sync so every view sees the new tags without a full reload.
-	function handleTagSearchApplied(track: Track) {
+	async function handleTagSearchApplied(track: Track) {
+		const relocate = activeModal.type === 'tagSearch' && activeModal.relocateAfterApply === true
 		closeAll()
 		libraryStore.updateTracksInState([track])
 		syncStore.notifyTrackChanges([track.id])
+		if (relocate) await relocateAfterTagging([track])
 	}
 
-	// Batch variant: refresh the library for every track that was updated.
-	function handleTagBatchApplied(updated: Track[]) {
+	// Manual apply keeps its behaviour (patch, relocate, toast, close). Rows already
+	// reported from the auto feed are filtered out so a mixed batch reports each
+	// track exactly once.
+	async function handleTagBatchApplied(updated: Track[]) {
+		const relocate = tagBatchRelocateAfterApply
 		closeAll()
-		libraryStore.updateTracksInState(updated)
-		syncStore.notifyTrackChanges(updated.map((track) => track.id))
+		await reportAppliedTracks(updated, relocate)
 	}
 
 	// Move conflict handlers
@@ -1083,11 +1135,21 @@
 
 <!-- Find Track Tags Modal -->
 {#if activeModal.type === 'tagSearch'}
-	{#if activeModal.tracks.length === 1}
+	{#if activeModal.tracks.length === 1 && !activeModal.relocateAfterApply}
 		<TagSearchModal open={true} track={activeModal.tracks[0]} onClose={closeAll} onApplied={handleTagSearchApplied} />
 	{:else}
 		<TagBatchModal open={true} tracks={activeModal.tracks} onClose={closeAll} onApplied={handleTagBatchApplied} />
 	{/if}
+{/if}
+
+<!-- Incomplete metadata after an import with the genre strategy -->
+{#if activeModal.type === 'importMetadata'}
+	<ImportMetadataModal
+		open={true}
+		tracks={activeModal.tracks}
+		onClose={closeAll}
+		onFindTags={handleImportMetadataFindTags}
+	/>
 {/if}
 
 <!-- Beatport Recommendations Modal -->

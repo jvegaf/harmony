@@ -131,6 +131,12 @@
 			"musicFolderFailed": "Fallidos",
 			"musicFolderScanError": "No se pudo analizar la carpeta: {error}",
 			"musicFolderSetError": "No se pudo usar esa carpeta: {error}",
+			"organization": "Organización de la biblioteca",
+			"organizationDescription": "Elige cómo se guarda la música recién importada en la carpeta de tu colección.",
+			"organizationDate": "Por fecha",
+			"organizationDateDescription": "Una carpeta por mes de importación, p. ej. 2612.",
+			"organizationGenre": "Por género",
+			"organizationGenreDescription": "Una carpeta por género; las pistas sin género van a Undetermined.",
 			"analysis": "Análisis",
 			"keyNotation": "Notación de tonalidad",
 			"keyNotationCamelot": "Camelot",
@@ -597,6 +603,12 @@
 			"replaceNotAvailable": "No disponible: solo se pueden reemplazar elementos del mismo tipo.",
 			"replaceFolderWarning": "Reemplazar eliminará permanentemente la carpeta existente y todo su contenido.",
 			"replacePlaylistWarning": "Reemplazar eliminará permanentemente la lista de reproducción existente y sus asociaciones de pistas."
+		},
+		"importMetadata": {
+			"title": "Metadatos incompletos",
+			"description": "Estas pistas importadas no tienen etiqueta de género. Busca sus etiquetas para poder moverlas a la carpeta de género correcta.",
+			"count": "{count, plural, =1 {1 pista} other {{count} pistas}} sin género",
+			"findTags": "Buscar etiquetas de la pista"
 		}
 	},
 	"toast": {
@@ -641,7 +653,9 @@
 		"deviceReformatFailed": "Error al formatear: {error}",
 		"autoOrdered": "{name} ordenada automáticamente",
 		"autoOrderFailed": "No se pudo reordenar {name}",
-		"musicFolderSetupFailed": "No se pudo configurar la carpeta de música: {error}"
+		"musicFolderSetupFailed": "No se pudo configurar la carpeta de música: {error}",
+		"organizationRelocated": "{count, plural, =1 {1 pista} other {{count} pistas}} movida(s) a su carpeta de organización",
+		"organizationRelocateFailed": "No se pudieron mover las pistas a su carpeta de organización: {error}"
 	},
 	"tagger": {
 		"title": "Buscar etiquetas de la pista",

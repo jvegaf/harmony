@@ -241,6 +241,38 @@ impl std::str::FromStr for KeyNotationFormat {
     }
 }
 
+/// How newly imported audio files are filed into the device's music collection.
+///
+/// The storage form (`date` / `genre`) is shared with the frontend settings store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum LibraryOrganization {
+    #[default]
+    Date,
+    Genre,
+}
+
+impl std::fmt::Display for LibraryOrganization {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LibraryOrganization::Date => write!(f, "date"),
+            LibraryOrganization::Genre => write!(f, "genre"),
+        }
+    }
+}
+
+impl std::str::FromStr for LibraryOrganization {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "date" => Ok(LibraryOrganization::Date),
+            "genre" => Ok(LibraryOrganization::Genre),
+            _ => Err(format!("Unknown library organization: {s}")),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum DateFormat {
@@ -403,6 +435,7 @@ pub struct AppSettings {
     pub audio_device: Option<String>,
     pub language: Language,
     pub key_notation_format: KeyNotationFormat,
+    pub library_organization: LibraryOrganization,
     pub date_format: DateFormat,
     pub auto_analyze_on_import: bool,
     pub auto_sync_on_connect: bool,
@@ -454,6 +487,7 @@ impl Default for AppSettings {
             audio_device: None,
             language: Language::default(),
             key_notation_format: KeyNotationFormat::default(),
+            library_organization: LibraryOrganization::default(),
             date_format: DateFormat::default(),
             auto_analyze_on_import: true,
             auto_sync_on_connect: false,
@@ -486,6 +520,43 @@ impl Default for AppSettings {
 }
 
 // Audio output device — only surfaced by the desktop playback/audio service.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn library_organization_round_trips_its_storage_values() {
+        assert_eq!(LibraryOrganization::default(), LibraryOrganization::Date);
+        assert_eq!(LibraryOrganization::Date.to_string(), "date");
+        assert_eq!(LibraryOrganization::Genre.to_string(), "genre");
+        assert_eq!(
+            "date".parse::<LibraryOrganization>().unwrap(),
+            LibraryOrganization::Date
+        );
+        assert_eq!(
+            "GENRE".parse::<LibraryOrganization>().unwrap(),
+            LibraryOrganization::Genre
+        );
+        assert_eq!(
+            serde_json::to_string(&LibraryOrganization::Genre).unwrap(),
+            "\"genre\""
+        );
+        assert_eq!(
+            serde_json::from_str::<LibraryOrganization>("\"date\"").unwrap(),
+            LibraryOrganization::Date
+        );
+    }
+
+    #[test]
+    fn library_organization_rejects_unknown_values() {
+        assert_eq!(
+            "techno".parse::<LibraryOrganization>().unwrap_err(),
+            "Unknown library organization: techno"
+        );
+        assert!("genre ".parse::<LibraryOrganization>().is_err());
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AudioDevice {

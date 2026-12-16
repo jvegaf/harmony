@@ -105,6 +105,13 @@ export async function relocateTrack(trackId: string, newPath: string, force: boo
 }
 
 /**
+ * Move tracks into their configured collection folders (date or genre pattern).
+ */
+export async function relocateTracksToOrganization(ids: string[]): Promise<Track[]> {
+	return invoke<Track[]>('relocate_tracks_to_organization', { ids })
+}
+
+/**
  * Set color for multiple tracks
  * @param trackIds - Array of track IDs to update
  * @param color - Color to set (null to remove color)

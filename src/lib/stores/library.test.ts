@@ -8,6 +8,9 @@ const getMusicLibraryFolderApi = vi.hoisted(() => vi.fn())
 const setMusicLibraryFolderApi = vi.hoisted(() => vi.fn())
 const scanMusicLibraryFolderApi = vi.hoisted(() => vi.fn())
 const getTracksApi = vi.hoisted(() => vi.fn(async () => [] as Track[]))
+const importTracksWithDuplicatesApi = vi.hoisted(() => vi.fn())
+const setSettingApi = vi.hoisted(() => vi.fn(async () => {}))
+const getSettingsApi = vi.hoisted(() => vi.fn())
 const dialogOpen = vi.hoisted(() => vi.fn())
 
 vi.mock('@tauri-apps/plugin-dialog', () => ({
@@ -29,9 +32,17 @@ vi.mock('$shared/api/library', () => ({
 	setMusicLibraryFolder: setMusicLibraryFolderApi,
 	scanMusicLibraryFolder: scanMusicLibraryFolderApi,
 	getTracks: getTracksApi,
+	importTracksWithDuplicates: importTracksWithDuplicatesApi,
 }))
 
-import { libraryStore } from '$lib/stores/library'
+vi.mock('$shared/api/settings', () => ({
+	setSetting: setSettingApi,
+	getSettings: getSettingsApi,
+	getAudioDevices: vi.fn(async () => []),
+}))
+
+import { libraryStore, tracksMissingGenre } from '$lib/stores/library'
+import { settingsStore } from '$shared/stores/settings'
 
 /** Minimal track fixture: the patch action only reads `id` and `artwork_path`. */
 function track(id: string, artworkPath: string | null = null): Track {
@@ -252,5 +263,148 @@ describe('libraryStore music folder', () => {
 
 		const retried = await libraryStore.chooseMusicLibraryFolder()
 		expect(retried.status).toBe('selected')
+	})
+})
+
+describe('tracksMissingGenre', () => {
+	function withGenre(id: string, genre: string | null): Track {
+		return { id, genre } as Track
+	}
+
+	it('returns only tracks whose genre is null, empty or whitespace', () => {
+		const noGenre = withGenre('t1', null)
+		const empty = withGenre('t2', '')
+		const blank = withGenre('t3', '   ')
+		const withRealGenre = withGenre('t4', 'Techno')
+		const padded = withGenre('t5', ' House ')
+
+		const result = tracksMissingGenre([noGenre, withRealGenre, empty, padded, blank])
+
+		expect(result).toEqual([noGenre, empty, blank])
+		expect(result[0]).toBe(noGenre)
+	})
+
+	it('returns an empty array for no input', () => {
+		expect(tracksMissingGenre([])).toEqual([])
+	})
+})
+
+describe('libraryStore onImportedTracks', () => {
+	beforeEach(() => {
+		libraryStore.reset()
+		settingsStore.reset()
+		importTracksWithDuplicatesApi.mockReset()
+		scanMusicLibraryFolderApi.mockReset()
+		getTracksApi.mockReset()
+		getTracksApi.mockResolvedValue([])
+	})
+
+	it('invokes the callback with the imported tracks after a successful import', async () => {
+		const imported = [track('t1'), track('t2')]
+		importTracksWithDuplicatesApi.mockResolvedValue({
+			tracks: imported,
+			failed_count: 0,
+			errors: [],
+			duplicates: [],
+		})
+		const onImportedTracks = vi.fn()
+
+		const result = await libraryStore.importTracks(['/t1.mp3', '/t2.mp3'], { onImportedTracks })
+
+		expect(result.tracks).toEqual(imported)
+		expect(onImportedTracks).toHaveBeenCalledTimes(1)
+		expect(onImportedTracks).toHaveBeenCalledWith(imported)
+	})
+
+	it('does not invoke the callback when the import API fails', async () => {
+		importTracksWithDuplicatesApi.mockRejectedValue(new Error('import failed'))
+		const onImportedTracks = vi.fn()
+
+		await libraryStore.importTracks(['/t1.mp3'], { onImportedTracks })
+
+		expect(onImportedTracks).not.toHaveBeenCalled()
+	})
+
+	it('invokes the callback with only the scanned tracks imported after the scan', async () => {
+		const existing = track('existing')
+		const scanned = track('scanned')
+		scanMusicLibraryFolderApi.mockResolvedValue({
+			scanned_count: 2,
+			imported_count: 1,
+			skipped_existing_count: 1,
+			failed_count: 0,
+			imported_track_ids: ['scanned'],
+		})
+		getTracksApi.mockResolvedValue([existing, scanned])
+		const onImportedTracks = vi.fn()
+
+		await libraryStore.scanMusicLibraryFolder({ onImportedTracks })
+
+		expect(onImportedTracks).toHaveBeenCalledTimes(1)
+		expect(onImportedTracks).toHaveBeenCalledWith([scanned])
+	})
+
+	it('refreshes the strategy the scan detected before notifying scan callers', async () => {
+		getSettingsApi.mockReset()
+		getSettingsApi.mockResolvedValue({ libraryOrganization: 'genre' })
+		const scanned = track('scanned')
+		scanMusicLibraryFolderApi.mockResolvedValue({
+			scanned_count: 1,
+			imported_count: 1,
+			skipped_existing_count: 0,
+			failed_count: 0,
+			imported_track_ids: ['scanned'],
+		})
+		getTracksApi.mockResolvedValue([scanned])
+		const strategiesSeenByCaller: string[] = []
+		const onImportedTracks = vi.fn(() => {
+			strategiesSeenByCaller.push(get(settingsStore).libraryOrganization)
+		})
+
+		await libraryStore.scanMusicLibraryFolder({ onImportedTracks })
+
+		expect(getSettingsApi).toHaveBeenCalledTimes(1)
+		expect(strategiesSeenByCaller).toEqual(['genre'])
+		expect(get(settingsStore).libraryOrganization).toBe('genre')
+		expect(onImportedTracks).toHaveBeenCalledWith([scanned])
+	})
+
+	it('does not invoke the callback when the scan fails', async () => {
+		scanMusicLibraryFolderApi.mockRejectedValue(new Error('scan failed'))
+		const onImportedTracks = vi.fn()
+
+		await expect(libraryStore.scanMusicLibraryFolder({ onImportedTracks })).rejects.toThrow('scan failed')
+
+		expect(onImportedTracks).not.toHaveBeenCalled()
+	})
+
+	it('forwards the callback through chooseMusicLibraryFolder to the scan', async () => {
+		dialogOpen.mockResolvedValue('/picked/music')
+		setMusicLibraryFolderApi.mockResolvedValue('/picked/music')
+		scanMusicLibraryFolderApi.mockResolvedValue({
+			scanned_count: 1,
+			imported_count: 1,
+			skipped_existing_count: 0,
+			failed_count: 0,
+			imported_track_ids: ['t1'],
+		})
+		getTracksApi.mockResolvedValue([track('t1')])
+		const onImportedTracks = vi.fn()
+
+		await libraryStore.chooseMusicLibraryFolder({ onImportedTracks })
+
+		expect(onImportedTracks).toHaveBeenCalledWith([track('t1')])
+	})
+})
+
+describe('settingsStore.setLibraryOrganization', () => {
+	it('updates state and persists the library_organization setting', async () => {
+		setSettingApi.mockReset()
+		setSettingApi.mockResolvedValue(undefined)
+
+		await settingsStore.setLibraryOrganization('genre')
+
+		expect(get(settingsStore).libraryOrganization).toBe('genre')
+		expect(setSettingApi).toHaveBeenCalledWith('library_organization', 'genre')
 	})
 })

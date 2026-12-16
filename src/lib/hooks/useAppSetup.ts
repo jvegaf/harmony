@@ -78,6 +78,7 @@ interface ModalOrchestratorRef {
 		duplicates: import('$shared/types').DuplicateTrack[],
 		onComplete: (updatedTracks: Track[], newTracks: Track[], replacedTrackIds: string[]) => void
 	) => void
+	openImportMetadataModal: (tracks: Track[]) => void
 	openDeviceInfoModal: (device: UsbDevice) => void
 	openReformatDeviceModal: (device: UsbDevice) => void
 	openExportToDeviceModal: (device: UsbDevice) => void
@@ -160,6 +161,7 @@ export function createAppSetup(config: AppSetupConfig): AppSetupResult {
 			openDeleteFromDiskModal: (trackIds) => getModalOrchestrator()?.openDeleteFromDiskModal(trackIds),
 			openDuplicateTrackModal: (duplicates, onComplete) =>
 				getModalOrchestrator()?.openDuplicateTrackModal(duplicates, onComplete),
+			openImportMetadataModal: (tracks) => getModalOrchestrator()?.openImportMetadataModal(tracks),
 		}
 	)
 
@@ -210,6 +212,7 @@ export function createAppSetup(config: AppSetupConfig): AppSetupResult {
 				getModalOrchestrator()?.openDeletePlaylistModal(playlist, hasChildren),
 			openMoveConflictModal: (playlist, conflict, targetId) =>
 				getModalOrchestrator()?.openMoveConflictModal(playlist, conflict, targetId),
+			openImportMetadataModal: (tracks) => getModalOrchestrator()?.openImportMetadataModal(tracks),
 		}
 	)
 

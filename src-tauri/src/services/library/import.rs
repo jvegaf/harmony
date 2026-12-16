@@ -117,10 +117,11 @@ impl LibraryService {
             track.file_hash = Some(hash);
         }
 
-        // Insert into database
+        // Insert into database, then file the audio into the collection. The original
+        // artwork handling above is untouched; organization only moves the source file.
         self.insert_track(&track)?;
 
-        Ok(track)
+        Ok(self.organize_track(&track)?.unwrap_or(track))
     }
 
     /// Build a `Track` from a file on disk, stamping a pre-computed content hash.
@@ -227,10 +228,10 @@ impl LibraryService {
     ) -> Result<Track> {
         let track = self.build_track_from_file(path, file_hash)?;
 
-        // Insert into database
+        // Insert into database, then file the audio into the collection.
         self.insert_track(&track)?;
 
-        Ok(track)
+        Ok(self.organize_track(&track)?.unwrap_or(track))
     }
 
     /// Import tracks with duplicate detection based on content hash
@@ -583,8 +584,11 @@ mod test_utils;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::SettingsService;
+    use chrono::Local;
     use lofty::id3::v2::PopularimeterFrame;
     use lofty::tag::{TagItem, TagType};
+    use std::path::Path;
 
     /// The tag path needs no database state and no real artwork directory, so an
     /// in-memory connection and a throwaway path are enough.
@@ -849,6 +853,136 @@ mod tests {
         assert_eq!(pcm_bitrate_kbps(Some(44_100), Some(0), Some(16)), None);
         assert_eq!(pcm_bitrate_kbps(Some(44_100), Some(2), Some(0)), None);
         assert_eq!(pcm_bitrate_kbps(Some(1), Some(1), Some(1)), None);
+    }
+
+    /// Minimal decodable 16-bit mono PCM WAV, matching the scan test fixture.
+    fn write_wav(path: &Path, seed: u8, frames: u32) {
+        let sample_rate: u32 = 44_100;
+        let data_len = frames * 2;
+        let mut bytes: Vec<u8> = Vec::with_capacity(44 + data_len as usize);
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16u32.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&sample_rate.to_le_bytes());
+        bytes.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+        bytes.extend_from_slice(&2u16.to_le_bytes());
+        bytes.extend_from_slice(&16u16.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&data_len.to_le_bytes());
+        for frame in 0..frames {
+            let sample = i16::from(seed).wrapping_mul(257).wrapping_add(frame as i16);
+            bytes.extend_from_slice(&sample.to_le_bytes());
+        }
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    /// Manual imports file the source into the collection on both import routes, and the
+    /// returned track is the one whose row was repointed.
+    #[test]
+    fn manual_imports_organize_the_newly_inserted_track() {
+        let tmp = std::env::temp_dir().join(format!("harmony-import-org-{}", uuid::Uuid::new_v4()));
+        let root = tmp.join("music");
+        let outside = tmp.join("outside");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+
+        let service = LibraryService::new(
+            Arc::new(Mutex::new(test_utils::make_memory_db())),
+            tmp.join("appdata"),
+            crate::services::FileTagsService::new(),
+        );
+        service
+            .set_music_library_folder(root.to_str().unwrap())
+            .unwrap();
+        SettingsService::new(service.conn.clone())
+            .set_setting("library_organization", "date")
+            .unwrap();
+
+        let folder = Local::now().format("%y%m").to_string();
+        let first = outside.join("first.wav");
+        let second = outside.join("second.wav");
+        write_wav(&first, 3, 512);
+        write_wav(&second, 4, 512);
+
+        let plain = service.import_tracks(vec![first.clone()]).unwrap();
+        assert_eq!(plain.failed_count, 0, "errors: {:?}", plain.errors);
+        assert_eq!(plain.tracks.len(), 1);
+        let first_destination = root.join(&folder).join("first.wav");
+        assert_eq!(plain.tracks[0].file_path, first_destination.to_string_lossy());
+        assert!(!first.exists());
+        assert!(first_destination.exists());
+        assert_eq!(
+            service.get_track(&plain.tracks[0].id).unwrap().file_path,
+            first_destination.to_string_lossy()
+        );
+
+        let hashed = service
+            .import_tracks_with_duplicate_detection(vec![second.clone()])
+            .unwrap();
+        assert_eq!(hashed.failed_count, 0, "errors: {:?}", hashed.errors);
+        assert_eq!(hashed.tracks.len(), 1);
+        let second_destination = root.join(&folder).join("second.wav");
+        assert_eq!(hashed.tracks[0].file_path, second_destination.to_string_lossy());
+        assert!(!second.exists());
+        assert!(second_destination.exists());
+
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// `import_single_track_with_hash` is shared with duplicate replacement: resolving a
+    /// duplicate must still return a fresh track whose row points at the replacement.
+    #[test]
+    fn duplicate_replacement_still_repoints_to_the_replacement_file() {
+        let tmp = std::env::temp_dir().join(format!("harmony-import-dup-{}", uuid::Uuid::new_v4()));
+        let root = tmp.join("music");
+        let outside = tmp.join("outside");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+
+        let service = LibraryService::new(
+            Arc::new(Mutex::new(test_utils::make_memory_db())),
+            tmp.join("appdata"),
+            crate::services::FileTagsService::new(),
+        );
+        service
+            .set_music_library_folder(root.to_str().unwrap())
+            .unwrap();
+        SettingsService::new(service.conn.clone())
+            .set_setting("library_organization", "date")
+            .unwrap();
+
+        let original = root.join("original.wav");
+        write_wav(&original, 9, 512);
+        let imported = service.import_tracks(vec![original.clone()]).unwrap();
+        let old_id = imported.tracks[0].id.clone();
+
+        let replacement = outside.join("replacement.wav");
+        write_wav(&replacement, 9, 512);
+        let hash = compute_audio_hash(&replacement).unwrap();
+        let resolved = service
+            .resolve_duplicate(DuplicateResolution::Replace {
+                new_path: replacement.to_string_lossy().into_owned(),
+                new_hash: hash,
+            })
+            .unwrap()
+            .unwrap();
+
+        assert_ne!(resolved.id, old_id);
+        assert!(service.get_track(&old_id).is_err());
+        let folder = Local::now().format("%y%m").to_string();
+        let expected = root.join(&folder).join("replacement.wav");
+        assert_eq!(resolved.file_path, expected.to_string_lossy());
+        assert_eq!(
+            service.get_track(&resolved.id).unwrap().file_path,
+            expected.to_string_lossy()
+        );
+        assert!(expected.exists());
+        assert!(!replacement.exists());
+
+        std::fs::remove_dir_all(&tmp).ok();
     }
 
     /// S2: [`LibraryService::insert_track_in`] is the write path that persists a `Track`

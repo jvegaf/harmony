@@ -5,6 +5,8 @@ import { translate } from '$shared/i18n'
 import { withNativeDialog } from '$shared/utils'
 import { toastPlaylistAdd } from '$shared/utils'
 import type { Track, TrackColor, Playlist, DuplicateTrack } from '$shared/types'
+import { settingsStore } from '$shared/stores/settings'
+import { tracksMissingGenre } from '$lib/stores/library'
 import type { playerStore as PlayerStoreType } from '$shared/stores/player'
 import type { libraryStore as LibraryStoreType } from '$lib/stores/library'
 import type { playlistsStore as PlaylistsStoreType } from '$shared/stores/playlists'
@@ -41,6 +43,7 @@ export interface TrackControllerModalActions {
 		duplicates: DuplicateTrack[],
 		onComplete: (updatedTracks: Track[], newTracks: Track[], replacedTrackIds: string[]) => void
 	) => void
+	openImportMetadataModal: (tracks: Track[]) => void
 }
 
 export interface TrackController {
@@ -92,6 +95,21 @@ export function createTrackController(
 		getMissingTrackIds,
 		getPlaybackContext,
 	} = deps
+
+	// Manual imports remember the freshly inserted rows here. The metadata dialog is
+	// offered only after duplicate resolution finishes, so the duplicate modal cannot
+	// replace it (and the new rows produced by a `replace` resolution are included).
+	let importedTracks: Track[] = []
+
+	const onImportedTracks = (tracks: Track[]): void => {
+		importedTracks = tracks
+	}
+
+	function offerMetadataCompletion(newTracks: Track[] = []): void {
+		if (get(settingsStore).libraryOrganization !== 'genre') return
+		const missing = tracksMissingGenre([...importedTracks, ...newTracks])
+		if (missing.length > 0) modalActions?.openImportMetadataModal(missing)
+	}
 
 	/**
 	 * Play a track, or open relocate modal if the track file is missing. A user-initiated play seeds
@@ -168,7 +186,8 @@ export function createTrackController(
 		)
 
 		if (selected && Array.isArray(selected)) {
-			const result = await libraryStore.importTracks(selected)
+			importedTracks = []
+			const result = await libraryStore.importTracks(selected, { onImportedTracks })
 
 			// Nothing imported and no duplicates — nothing to do
 			if (result.tracks.length === 0 && result.duplicates.length === 0) {
@@ -211,14 +230,19 @@ export function createTrackController(
 					if (totalImported > 0) {
 						uiStore.setActiveView('library')
 					}
+
+					// Open the metadata dialog only now: opening it in onImportedTracks
+					// would be overwritten by the duplicate modal above.
+					offerMetadataCompletion(newTracks)
 				}
 
 				modalActions.openDuplicateTrackModal(result.duplicates, handleDuplicateResolution)
 			}
 
-			// No duplicates — navigate to library view
+			// No duplicates — navigate to library view and offer metadata completion
 			if (result.duplicates.length === 0 && result.tracks.length > 0) {
 				uiStore.setActiveView('library')
+				offerMetadataCompletion()
 			}
 		}
 	}
@@ -231,7 +255,8 @@ export function createTrackController(
 		const playlists = getPlaylists()
 
 		// Use the standard import flow which handles duplicates
-		const result = await libraryStore.importTracks(audioPaths)
+		importedTracks = []
+		const result = await libraryStore.importTracks(audioPaths, { onImportedTracks })
 
 		if (selectedPlaylistId) {
 			// Add successfully imported tracks to playlist
@@ -289,6 +314,8 @@ export function createTrackController(
 							toastStore.success(get(translate)('toast.trackAdded', { values: { count: totalImported, playlistName } }))
 						}
 					}
+
+					offerMetadataCompletion(newTracks)
 				})
 			} else if (result.duplicates.length === 0) {
 				// No duplicates - show toast now
@@ -308,6 +335,7 @@ export function createTrackController(
 						get(translate)('toast.failedToImport', { values: { error: result.errors[0] || 'Unknown error' } })
 					)
 				}
+				offerMetadataCompletion()
 			}
 		} else {
 			// Library/folder view - handle duplicates
@@ -341,7 +369,11 @@ export function createTrackController(
 							toastStore.success(get(translate)('toast.tracksImported', { values: { count: totalImported } }))
 						}
 					}
+
+					offerMetadataCompletion(newTracks)
 				})
+			} else if (result.duplicates.length === 0) {
+				offerMetadataCompletion()
 			}
 		}
 	}

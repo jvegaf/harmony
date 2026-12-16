@@ -1,10 +1,12 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import { get } from 'svelte/store'
 import { translate } from '$shared/i18n'
-import type { Playlist, TrackFilter } from '$shared/types'
+import type { Playlist, Track, TrackFilter } from '$shared/types'
 import { withNativeDialog } from '$shared/utils'
+import { settingsStore } from '$shared/stores/settings'
 import type { playlistsStore as PlaylistsStoreType } from '$shared/stores/playlists'
 import type { libraryStore as LibraryStoreType } from '$lib/stores/library'
+import { tracksMissingGenre } from '$lib/stores/library'
 import type { uiStore as UIStoreType } from '$shared/stores/ui'
 import type { toastStore as ToastStoreType } from '$shared/stores/toast'
 import { autoOrderTracks, findConflictingItem, getPlaylistById, hasChildren } from '$shared/utils'
@@ -35,6 +37,7 @@ export interface PlaylistControllerModalActions {
 	openRenamePlaylistModal: (playlist: Playlist) => void
 	openDeletePlaylistModal: (playlist: Playlist, hasChildren: boolean) => void
 	openMoveConflictModal: (playlist: Playlist, conflict: Playlist, targetId: string | null) => void
+	openImportMetadataModal: (tracks: Track[]) => void
 }
 
 export interface PlaylistController {
@@ -194,7 +197,13 @@ export function createPlaylistController(
 		)
 
 		if (selected && Array.isArray(selected)) {
-			const result = await libraryStore.importTracks(selected)
+			const result = await libraryStore.importTracks(selected, {
+				onImportedTracks: (imported) => {
+					if (get(settingsStore).libraryOrganization !== 'genre') return
+					const missing = tracksMissingGenre(imported)
+					if (missing.length > 0) modalActions.openImportMetadataModal(missing)
+				},
+			})
 			if (result.tracks.length > 0) {
 				const trackIds = result.tracks.map((t) => t.id)
 				await playlistsStore.addTracks(playlist.id, trackIds)

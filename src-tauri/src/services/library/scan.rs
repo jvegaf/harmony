@@ -271,6 +271,12 @@ impl LibraryService {
             )));
         }
 
+        // One detection per scan, before any file is imported. Detection is best-effort:
+        // an unreadable collection must not stop an otherwise valid scan.
+        if let Err(e) = self.detect_and_store_organization() {
+            log::warn!("library: organization detection skipped: {e}");
+        }
+
         let mut result = LibraryFolderScanResult {
             scanned_count: 0,
             imported_count: 0,
@@ -528,7 +534,7 @@ impl LibraryService {
                                         match timed!(insert, Self::insert_track_in(&tx, &track)) {
                                             Ok(()) => {
                                                 result.imported_count += 1;
-                                                result.imported_track_ids.push(track.id);
+                                                result.imported_track_ids.push(track.id.clone());
                                             }
                                             Err(e) => {
                                                 result.failed_count += 1;

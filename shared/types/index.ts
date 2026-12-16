@@ -620,6 +620,8 @@ export type Language =
 
 export type KeyNotationFormat = 'standard' | 'camelot' | 'openkey'
 
+export type LibraryOrganization = 'date' | 'genre'
+
 export type DateFormat = 'locale' | 'iso' | 'us' | 'eu' | 'dot'
 
 export type ExportFormat = 'pdb' | 'device_library_plus'
@@ -646,6 +648,7 @@ export interface AppSettings {
 	audioDevice: string | null
 	language: Language
 	keyNotationFormat: KeyNotationFormat
+	libraryOrganization: LibraryOrganization
 	dateFormat: DateFormat
 	exportFormat: ExportFormat
 	autoAnalyzeOnImport: boolean

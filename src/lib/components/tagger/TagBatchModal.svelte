@@ -25,6 +25,9 @@
 
 	// Search once when the modal opens (or when the selection changes while open).
 	// The cleanup clears the batch so a closed modal never keeps stale rows.
+	// Auto-applied rows are consumed by ModalOrchestrator from the store's feed:
+	// that pass keeps running after this modal unmounts, so forwarding from here
+	// would drop every row after the first (the first report closes the modal).
 	$effect(() => {
 		if (open) {
 			void taggerStore.searchBatch(tracks)

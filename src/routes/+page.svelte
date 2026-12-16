@@ -39,6 +39,8 @@
 	import { isPlaying } from '$shared/stores/player'
 	import { buildBreadcrumbItems, getPlaylistChildren } from '$shared/stores/playlists'
 	import { createAppSetup } from '$lib/hooks'
+	import { tracksMissingGenre } from '$lib/stores/library'
+	import { settingsStore } from '$shared/stores/settings'
 
 	import { translate } from '$shared/i18n'
 	import { toastStore } from '$shared/stores/toast'
@@ -221,8 +223,17 @@
 		await analysisStore.cancelTrackAnalysis(trackId)
 	}
 
+	function handleImportedTracks(imported: Track[]) {
+		if (get(settingsStore).libraryOrganization !== 'genre') return
+		const missing = tracksMissingGenre(imported)
+		if (missing.length === 0) return
+		orchestratorLayer?.getModalOrchestrator()?.openImportMetadataModal(missing)
+	}
+
 	async function handleChooseMusicFolder() {
-		const result = await libraryStore.chooseMusicLibraryFolder()
+		const result = await libraryStore.chooseMusicLibraryFolder({
+			onImportedTracks: handleImportedTracks,
+		})
 		if (result.status === 'error') {
 			toastStore.error(get(translate)('toast.musicFolderSetupFailed', { values: { error: result.error } }))
 		}

@@ -7,6 +7,7 @@ import type {
 	AudioDevice,
 	Language,
 	KeyNotationFormat,
+	LibraryOrganization,
 	DateFormat,
 	ExportFormat,
 	BackupFrequency,
@@ -36,6 +37,7 @@ interface SettingsState {
 	audioDevices: AudioDevice[]
 	language: Language
 	keyNotationFormat: KeyNotationFormat
+	libraryOrganization: LibraryOrganization
 	dateFormat: DateFormat
 	exportFormat: ExportFormat
 	autoAnalyzeOnImport: boolean
@@ -79,6 +81,7 @@ const initialState: SettingsState = {
 	audioDevices: [],
 	language: 'en',
 	keyNotationFormat: 'openkey',
+	libraryOrganization: 'date',
 	dateFormat: 'locale',
 	exportFormat: 'pdb',
 	autoAnalyzeOnImport: true,
@@ -310,6 +313,7 @@ function createSettingsStore() {
 					audioDevices,
 					language: settings.language,
 					keyNotationFormat: settings.keyNotationFormat,
+					libraryOrganization: settings.libraryOrganization ?? 'date',
 					dateFormat: settings.dateFormat ?? 'locale',
 					exportFormat: settings.exportFormat ?? 'pdb',
 					autoAnalyzeOnImport: settings.autoAnalyzeOnImport,
@@ -461,6 +465,34 @@ function createSettingsStore() {
 				await settingsApi.setSetting('key_notation_format', format)
 			} catch (error) {
 				console.error('Failed to save key notation format setting:', error)
+			}
+		},
+
+		/**
+		 * Set how newly imported music is stored in the collection folder
+		 */
+		async setLibraryOrganization(value: LibraryOrganization) {
+			update((s) => ({ ...s, libraryOrganization: value }))
+
+			try {
+				await settingsApi.setSetting('library_organization', value)
+			} catch (error) {
+				console.error('Failed to save library organization setting:', error)
+			}
+		},
+
+		/**
+		 * Re-read the effective organization strategy after a scan may have detected
+		 * and persisted it. Deliberately lighter than `load()`: no theme, language or
+		 * menu side effects, and a failed read keeps the last known value.
+		 */
+		async refreshLibraryOrganization() {
+			try {
+				const settings = await settingsApi.getSettings()
+				const value = settings?.libraryOrganization ?? 'date'
+				update((s) => (s.libraryOrganization === value ? s : { ...s, libraryOrganization: value }))
+			} catch (error) {
+				console.error('Failed to refresh library organization:', error)
 			}
 		},
 
