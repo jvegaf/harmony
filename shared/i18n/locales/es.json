@@ -289,6 +289,7 @@
 	"library": {
 		"searchPlaceholder": "Buscar pistas...",
 		"importTracks": "Importar pistas",
+		"chooseMusicFolder": "Elegir carpeta de música",
 		"matching": "Coincidencia",
 		"matchOr": "O",
 		"matchAnd": "Y",

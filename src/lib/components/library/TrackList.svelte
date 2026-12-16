@@ -9,6 +9,7 @@
 	import TrackRow from './TrackRow.svelte'
 	import Icon from '$lib/components/common/Icon.svelte'
 	import Text from '$lib/components/common/Text.svelte'
+	import { Button } from '$lib/components/common'
 
 	const importShortcut = $derived(navigator.userAgent.includes('Mac') ? '⌘L' : 'Ctrl+L')
 
@@ -30,6 +31,7 @@
 		onTrackRatingChange?: (trackId: string, rating: number) => void
 		onCancelAnalysis?: (trackId: string) => void
 		onScrollChange?: (offset: number) => void
+		onChooseMusicFolder?: () => void
 	}
 
 	let {
@@ -50,6 +52,7 @@
 		onTrackRatingChange,
 		onCancelAnalysis,
 		onScrollChange,
+		onChooseMusicFolder,
 	}: Props = $props()
 
 	let lastClickedId: string | null = $state(null)
@@ -182,6 +185,11 @@
 				<Text color="tertiary" class="max-w-sm text-center">
 					{$translate('library.dragDropHint', { values: { shortcut: importShortcut } })}
 				</Text>
+				{#if onChooseMusicFolder}
+					<Button variant="primary" size="sm" class="mt-4" onclick={onChooseMusicFolder}>
+						{$translate('library.chooseMusicFolder')}
+					</Button>
+				{/if}
 			</div>
 		{:else}
 			<div class="bg-surface-0" style="height: {virtualList.totalSize}px; position: relative; pointer-events: none;">

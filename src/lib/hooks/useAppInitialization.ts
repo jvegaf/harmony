@@ -81,6 +81,7 @@ export async function useAppInitialization(config: AppInitConfig): Promise<() =>
 	await Promise.all([
 		appStore.load(),
 		libraryStore.loadTracks(),
+		libraryStore.loadMusicLibraryFolder(),
 		tagsStore.load(),
 		playlistsStore.load(),
 		settingsStore.load(),

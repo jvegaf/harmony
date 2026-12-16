@@ -438,6 +438,7 @@
 			onToggleEditor={() => uiLayoutStore.toggleRightSidebar()}
 			scrollOffset={$scrollOffset}
 			onScrollChange={(offset) => uiStore.setScrollOffset(offset)}
+			onChooseMusicFolder={() => void libraryStore.chooseMusicLibraryFolder()}
 		/>
 	{/if}
 </div>

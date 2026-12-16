@@ -40,6 +40,7 @@
 		onToggleEditor?: () => void
 		scrollOffset?: number
 		onScrollChange?: (offset: number) => void
+		onChooseMusicFolder?: () => void
 	}
 
 	let {
@@ -73,6 +74,7 @@
 		onToggleEditor,
 		scrollOffset = 0,
 		onScrollChange,
+		onChooseMusicFolder,
 	}: Props = $props()
 </script>
 
@@ -138,6 +140,7 @@
 			{onTrackRatingChange}
 			{onCancelAnalysis}
 			{onScrollChange}
+			{onChooseMusicFolder}
 		/>
 	</div>
 </div>

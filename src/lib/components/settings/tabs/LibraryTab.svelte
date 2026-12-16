@@ -13,16 +13,13 @@
 	} from '$shared/stores/settings'
 	import { devices } from '$lib/stores/devices'
 	import { libraryStore } from '$lib/stores/library'
-	import * as libraryApi from '$shared/api/library'
 	import { recalculateAllKeys } from '$shared/api/analysis'
 	import { toastStore } from '$shared/stores/toast'
 	import { translate } from '$shared/i18n'
-	import { withNativeDialog } from '$shared/utils'
 	import { get } from 'svelte/store'
-	import { open } from '@tauri-apps/plugin-dialog'
 	// Dialog confirm rendered natively — avoids Tauri dialog-plugin confirm ACL issue.
 
-	let musicFolderPath = $state<string | null>(null)
+	const musicFolderPath = $derived($libraryStore.musicLibraryFolder)
 	let busy = $state(false)
 	let scanning = $state(false)
 	let scanResult = $state<LibraryFolderScanResult | null>(null)
@@ -37,18 +34,6 @@
 	function toErrorMessage(error: unknown): string {
 		return error instanceof Error ? error.message : String(error)
 	}
-
-	$effect(() => {
-		// Load the stored folder once so Settings shows the current path when reopened.
-		libraryApi
-			.getMusicLibraryFolder()
-			.then((folder) => {
-				musicFolderPath = folder
-			})
-			.catch((error) => {
-				console.error('Failed to load music library folder:', error)
-			})
-	})
 
 	async function runScan() {
 		scanResult = null
@@ -68,15 +53,21 @@
 		busy = true
 		folderError = null
 		try {
-			const selected = await withNativeDialog(() => open({ directory: true, multiple: false }))
-			const path = typeof selected === 'string' ? selected : null
-			if (!path) return
-			// Persist the choice, then import what it contains.
-			musicFolderPath = await libraryApi.setMusicLibraryFolder(path)
-			await runScan()
-		} catch (error) {
-			folderError = toErrorMessage(error)
+			const result = await libraryStore.chooseMusicLibraryFolder({
+				onScanStart: () => {
+					scanResult = null
+					scanError = null
+					scanning = true
+				},
+			})
+			if (result.status === 'selected') {
+				scanResult = result.scanResult
+			} else if (result.status === 'error') {
+				if (result.stage === 'set') folderError = result.error
+				else scanError = result.error
+			}
 		} finally {
+			scanning = false
 			busy = false
 		}
 	}

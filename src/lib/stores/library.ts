@@ -9,6 +9,8 @@ import type {
 	LibraryFolderScanResult,
 } from '$shared/types'
 import { sortTracks } from '$shared/utils/sorting'
+import { withNativeDialog } from '$shared/utils'
+import { open } from '@tauri-apps/plugin-dialog'
 import * as libraryApi from '$shared/api/library'
 import * as playlistsApi from '$shared/api/playlists'
 import { toastStore } from '$shared/stores/toast'
@@ -29,6 +31,7 @@ interface LibraryState {
 	sort: SortConfig
 	playlistTracks: Track[]
 	selectedPlaylistId: string | null
+	musicLibraryFolder: string | null
 }
 
 const initialState: LibraryState = {
@@ -42,6 +45,16 @@ const initialState: LibraryState = {
 	},
 	playlistTracks: [],
 	selectedPlaylistId: null,
+	musicLibraryFolder: null,
+}
+
+export type ChooseMusicLibraryFolderResult =
+	| { status: 'selected'; folder: string; scanResult: LibraryFolderScanResult }
+	| { status: 'cancelled' }
+	| { status: 'error'; error: string; stage: 'set' | 'scan' }
+
+function toErrorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error)
 }
 
 // =============================================================================
@@ -170,6 +183,55 @@ function createLibraryStore() {
 				}))
 				toastStore.error(errorMessage)
 				return { tracks: [], failed_count: paths.length, errors: [errorMessage], duplicates: [] }
+			}
+		},
+
+		/**
+		 * Load the configured music folder from the backend. Tolerates a null value
+		 * (no folder configured yet) and backend errors.
+		 */
+		async loadMusicLibraryFolder() {
+			try {
+				const folder = await libraryApi.getMusicLibraryFolder()
+				update((state) => ({ ...state, musicLibraryFolder: folder ?? null }))
+			} catch (error) {
+				console.error('Failed to load music library folder:', error)
+			}
+		},
+
+		/**
+		 * Shared choose-folder flow used by Settings → Library and the empty library view:
+		 * native directory dialog → persist folder → update observable state → scan.
+		 */
+		async chooseMusicLibraryFolder(options?: {
+			onScanStart?: () => void
+		}): Promise<ChooseMusicLibraryFolderResult> {
+			let selected: string | string[] | null
+			try {
+				selected = await withNativeDialog(() => open({ directory: true, multiple: false }))
+			} catch (error) {
+				return { status: 'error', error: toErrorMessage(error), stage: 'set' }
+			}
+
+			const path = typeof selected === 'string' ? selected : null
+			if (!path) return { status: 'cancelled' }
+
+			let folder: string
+			try {
+				folder = (await libraryApi.setMusicLibraryFolder(path)) || path
+			} catch (error) {
+				return { status: 'error', error: toErrorMessage(error), stage: 'set' }
+			}
+
+			update((state) => ({ ...state, musicLibraryFolder: folder }))
+
+			options?.onScanStart?.()
+			try {
+				const scanResult = await this.scanMusicLibraryFolder()
+				update((state) => ({ ...state, musicLibraryFolder: folder }))
+				return { status: 'selected', folder, scanResult }
+			} catch (error) {
+				return { status: 'error', error: toErrorMessage(error), stage: 'scan' }
 			}
 		},
 
