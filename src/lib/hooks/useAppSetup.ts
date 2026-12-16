@@ -73,6 +73,7 @@ interface ModalOrchestratorRef {
 	openRelocateModal: (track: Track) => void
 	openRemoveFromPlaylistModal: (trackIds: string[], playlistId: string) => void
 	openRemoveFromLibraryModal: (trackIds: string[]) => void
+	openDeleteFromDiskModal: (trackIds: string[]) => void
 	openDuplicateTrackModal: (
 		duplicates: import('$shared/types').DuplicateTrack[],
 		onComplete: (updatedTracks: Track[], newTracks: Track[], replacedTrackIds: string[]) => void
@@ -156,6 +157,7 @@ export function createAppSetup(config: AppSetupConfig): AppSetupResult {
 			openRemoveFromPlaylistModal: (trackIds, playlistId) =>
 				getModalOrchestrator()?.openRemoveFromPlaylistModal(trackIds, playlistId),
 			openRemoveFromLibraryModal: (trackIds) => getModalOrchestrator()?.openRemoveFromLibraryModal(trackIds),
+			openDeleteFromDiskModal: (trackIds) => getModalOrchestrator()?.openDeleteFromDiskModal(trackIds),
 			openDuplicateTrackModal: (duplicates, onComplete) =>
 				getModalOrchestrator()?.openDuplicateTrackModal(duplicates, onComplete),
 		}

@@ -733,6 +733,7 @@
 		"trackRemoved": "{count, plural, =1 {1 track} other {{count} tracks}} removed from playlist",
 		"trackRemovedFromLibrary": "{count, plural, =1 {1 track} other {{count} tracks}} removed from library",
 		"trackDeletedFromDisk": "{count, plural, =1 {1 track deleted from disk} other {{count} tracks deleted from disk}}",
+		"deleteFromDiskFailed": "Couldn't delete the selected tracks from disk",
 		"movedSuccessfully": "Moved successfully",
 		"mergedSuccessfully": "Merged successfully",
 		"mergeCompleted": "Merge completed",

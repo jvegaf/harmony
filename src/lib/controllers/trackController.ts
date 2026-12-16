@@ -36,6 +36,7 @@ export interface TrackControllerModalActions {
 	openRelocateModal: (track: Track) => void
 	openRemoveFromPlaylistModal: (trackIds: string[], playlistId: string) => void
 	openRemoveFromLibraryModal: (trackIds: string[]) => void
+	openDeleteFromDiskModal: (trackIds: string[]) => void
 	openDuplicateTrackModal: (
 		duplicates: DuplicateTrack[],
 		onComplete: (updatedTracks: Track[], newTracks: Track[], replacedTrackIds: string[]) => void
@@ -61,6 +62,7 @@ export interface TrackController {
 	// Removal operations
 	removeFromPlaylistClick: (tracks: Track[]) => void
 	removeFromLibraryClick: (tracks: Track[]) => void
+	deleteFromDiskClick: (tracks: Track[]) => void
 
 	// Color operations
 	setColor: (trackIds: string[], color: TrackColor | null) => Promise<void>
@@ -370,6 +372,18 @@ export function createTrackController(
 	}
 
 	/**
+	 * Open the delete from disk confirmation modal
+	 */
+	function deleteFromDiskClick(tracks: Track[]): void {
+		if (modalActions) {
+			const trackIds = tracks.map((t) => t.id)
+			modalActions.openDeleteFromDiskModal(trackIds)
+		} else {
+			console.warn('TrackController: modalActions not provided, cannot open delete from disk modal')
+		}
+	}
+
+	/**
 	 * Set color for tracks
 	 */
 	async function setColor(trackIds: string[], color: TrackColor | null): Promise<void> {
@@ -401,6 +415,7 @@ export function createTrackController(
 		handleExternalFileDrop,
 		removeFromPlaylistClick,
 		removeFromLibraryClick,
+		deleteFromDiskClick,
 		setColor,
 		setColorFromContextMenu,
 		setRating,

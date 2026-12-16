@@ -136,7 +136,7 @@
 	onTrackRevealInExplorer={trackController.revealInExplorer}
 	onTrackRemoveFromPlaylist={trackController.removeFromPlaylistClick}
 	onTrackRemoveFromLibrary={trackController.removeFromLibraryClick}
-	onTrackDeleteFromDisk={(tracks) => modalOrchestrator.openDeleteFromDiskModal(tracks.map((t) => t.id))}
+	onTrackDeleteFromDisk={trackController.deleteFromDiskClick}
 	onTrackRelocate={(track) => modalOrchestrator.openRelocateModal(track)}
 	onTrackEditMetadata={(track) => modalOrchestrator.openTrackMetadataModal(track)}
 	onTrackFindTags={(tracks) => modalOrchestrator.openTagSearchModal(tracks)}
@@ -344,7 +344,10 @@
 	}}
 	onDeleteFromDisk={async (trackIds) => {
 		const deleted = await libraryStore.deleteTracks(trackIds, true)
-		if (!deleted) return
+		if (!deleted) {
+			toastStore.error($translate('toast.deleteFromDiskFailed'))
+			return
+		}
 		uiStore.clearSelection()
 		if (selectedPlaylistId) {
 			await libraryStore.loadPlaylistTracks(selectedPlaylistId)
