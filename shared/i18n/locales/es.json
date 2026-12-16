@@ -610,6 +610,7 @@
 		"trackRemovedFromLibrary": "{count, plural, =1 {1 pista} other {{count} pistas}} quitada(s) de la biblioteca",
 		"trackDeletedFromDisk": "{count, plural, =1 {1 pista eliminada del disco} other {{count} pistas eliminadas del disco}}",
 		"deleteFromDiskFailed": "No se pudieron eliminar las pistas seleccionadas del disco",
+		"tracksDeleteFailed": "No se pudieron eliminar las pistas seleccionadas",
 		"movedSuccessfully": "Movido correctamente",
 		"mergedSuccessfully": "Fusionado correctamente",
 		"mergeCompleted": "Fusión completada",

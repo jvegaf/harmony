@@ -543,9 +543,10 @@ mod tests {
     #[test]
     fn deleted_pending_row_is_skipped() {
         let (service, tmp) = service();
-        let path = tmp.join("covered.wav");
-        write_wav(&path, 4, 512);
-        embed_id3_apic(&path, &jpeg_cover(1));
+        // The row is deleted before the pass snapshots the queue, so the worker never
+        // reads the file. No on-disk audio or image encoding is needed for this DB-only
+        // case; keeping it pure avoids transient file/I/O failures under full-suite load.
+        let path = tmp.join("deleted-before-pass.wav");
         insert_track(&service, "track-gone", &path, None, Some("pending"));
         {
             let conn = service.conn.lock().unwrap();

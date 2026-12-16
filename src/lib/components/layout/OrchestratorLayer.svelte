@@ -322,18 +322,30 @@
 	}}
 	onRemoveFromPlaylist={async (trackIds, playlistId, deleteFromCollection) => {
 		await playlistsStore.removeTracks(playlistId, trackIds)
+		let deleteSucceeded = true
 		if (deleteFromCollection) {
-			await libraryStore.deleteTracks(trackIds)
+			deleteSucceeded = await libraryStore.deleteTracks(trackIds)
+			if (!deleteSucceeded) {
+				toastStore.error($translate('toast.tracksDeleteFailed'))
+			}
 			await playlistsStore.load()
+			await libraryStore.loadPlaylistTracks(playlistId)
 		} else {
 			await libraryStore.loadPlaylistTracks(playlistId)
+		}
+		if (!deleteSucceeded) {
+			return
 		}
 		uiStore.clearSelection()
 		const count = trackIds.length
 		toastStore.success($translate('toast.trackRemoved', { values: { count } }))
 	}}
 	onRemoveFromLibrary={async (trackIds, deleteFilesFromDisk) => {
-		await libraryStore.deleteTracks(trackIds, deleteFilesFromDisk)
+		const deleted = await libraryStore.deleteTracks(trackIds, deleteFilesFromDisk)
+		if (!deleted) {
+			toastStore.error($translate('toast.tracksDeleteFailed'))
+			return
+		}
 		uiStore.clearSelection()
 		if (selectedPlaylistId) {
 			await libraryStore.loadPlaylistTracks(selectedPlaylistId)
