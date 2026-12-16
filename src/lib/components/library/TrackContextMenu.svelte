@@ -26,6 +26,7 @@
 		onCreatePlaylistWithTracks?: (tracks: Track[]) => void
 		onRemoveFromPlaylist: () => void
 		onRemoveFromLibrary: () => void
+		onDeleteFromDisk: () => void
 		onRelocate?: (track: Track) => void
 		onSetColor?: (color: TrackColor | null) => void
 		onAnalyze?: () => void
@@ -50,6 +51,7 @@
 		onCreatePlaylistWithTracks,
 		onRemoveFromPlaylist,
 		onRemoveFromLibrary,
+		onDeleteFromDisk,
 		onRelocate,
 		onSetColor,
 		onAnalyze,
@@ -238,6 +240,14 @@
 			variant: 'danger',
 			disabled: isAnalyzing,
 			action: onRemoveFromLibrary,
+		})
+		destructive.push({
+			id: 'delete-from-disk',
+			label: get(translate)('contextMenu.deleteFromDisk'),
+			icon: 'trash',
+			variant: 'danger',
+			disabled: isAnalyzing,
+			action: onDeleteFromDisk,
 		})
 		groups.push(destructive)
 

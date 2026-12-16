@@ -52,6 +52,7 @@
 		onTrackRevealInExplorer: (track: Track) => void
 		onTrackRemoveFromPlaylist: (tracks: Track[]) => void
 		onTrackRemoveFromLibrary: (tracks: Track[]) => void
+		onTrackDeleteFromDisk: (tracks: Track[]) => void
 		onTrackRelocate: (track: Track) => void
 		onTrackEditMetadata: (track: Track) => void
 		onTrackFindTags: (tracks: Track[]) => void
@@ -132,6 +133,7 @@
 		onTrackRevealInExplorer,
 		onTrackRemoveFromPlaylist,
 		onTrackRemoveFromLibrary,
+		onTrackDeleteFromDisk,
 		onTrackRelocate,
 		onTrackEditMetadata,
 		onTrackFindTags,
@@ -376,6 +378,14 @@
 			const tracks = activeMenu.tracks
 			closeAll()
 			onTrackRemoveFromLibrary(tracks)
+		}
+	}
+
+	function handleTrackDeleteFromDisk() {
+		if (activeMenu.type === 'track') {
+			const tracks = activeMenu.tracks
+			closeAll()
+			onTrackDeleteFromDisk(tracks)
 		}
 	}
 
@@ -685,6 +695,7 @@
 		onCreatePlaylistWithTracks={handleTrackCreatePlaylistWithTracks}
 		onRemoveFromPlaylist={handleTrackRemoveFromPlaylist}
 		onRemoveFromLibrary={handleTrackRemoveFromLibrary}
+		onDeleteFromDisk={handleTrackDeleteFromDisk}
 		onRelocate={handleTrackRelocate}
 		onEditMetadata={handleTrackEditMetadata}
 		onFindTags={handleTrackFindTags}

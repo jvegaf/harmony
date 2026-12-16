@@ -531,4 +531,65 @@ mod tests {
         assert!(!file_a.exists(), "first batched file must be gone");
         assert!(!file_b.exists(), "second batched file must be gone");
     }
+
+    /// Pins the S3 backend contract: deleting a track that belongs to a playlist
+    /// removes its row (FK cascade clears `playlist_tracks`) and, with
+    /// `delete_files = true`, the audio file too.
+    #[test]
+    fn delete_tracks_with_delete_files_cascades_playlist_membership_and_removes_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("song-cascade.mp3");
+        std::fs::write(&file, b"fake audio bytes").unwrap();
+
+        let conn = Arc::new(Mutex::new(test_utils::make_memory_db()));
+        {
+            let conn = conn.lock().unwrap();
+            insert_local_track(&conn, "delete-cascade", &file);
+            conn.execute(
+                "INSERT INTO playlists (id, name, date_created, date_modified) \
+                 VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![
+                    "playlist-cascade",
+                    "Cascade playlist",
+                    "2024-01-01T00:00:00Z",
+                    "2024-01-01T00:00:00Z"
+                ],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO playlist_tracks (playlist_id, track_id, position, date_added) \
+                 VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![
+                    "playlist-cascade",
+                    "delete-cascade",
+                    0,
+                    "2024-01-01T00:00:00Z"
+                ],
+            )
+            .unwrap();
+        }
+        let library = LibraryService::new(conn.clone(), dir.path().to_path_buf(), FileTagsService::new());
+
+        library
+            .delete_tracks(vec!["delete-cascade".to_string()], true)
+            .unwrap();
+
+        assert!(
+            library.get_track("delete-cascade").is_err(),
+            "track row must be gone"
+        );
+        assert!(
+            !file.exists(),
+            "audio file must be gone when delete_files is true"
+        );
+        let conn = conn.lock().unwrap();
+        let memberships: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM playlist_tracks WHERE track_id = ?1",
+                ["delete-cascade"],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(memberships, 0, "cascade must clear every playlist membership");
+    }
 }

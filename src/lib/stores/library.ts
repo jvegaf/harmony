@@ -214,9 +214,10 @@ function createLibraryStore() {
 
 		/**
 		 * Delete tracks by IDs. When `deleteFiles` is true the audio files are also
-		 * removed from disk (default: false, library entry only).
+		 * removed from disk (default: false, library entry only). Returns true when the
+		 * backend delete succeeded, false when it failed (the error is stored in state).
 		 */
-		async deleteTracks(ids: string[], deleteFiles: boolean = false) {
+		async deleteTracks(ids: string[], deleteFiles: boolean = false): Promise<boolean> {
 			try {
 				await libraryApi.deleteTracks(ids, deleteFiles)
 				update((state) => ({
@@ -224,11 +225,13 @@ function createLibraryStore() {
 					tracks: state.tracks.filter((t) => !ids.includes(t.id)),
 					playlistTracks: state.playlistTracks.filter((t) => !ids.includes(t.id)),
 				}))
+				return true
 			} catch (error) {
 				update((state) => ({
 					...state,
 					error: error instanceof Error ? error.message : 'Failed to delete tracks',
 				}))
+				return false
 			}
 		},
 

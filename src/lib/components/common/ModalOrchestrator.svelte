@@ -34,6 +34,7 @@
 		| { type: 'deleteCategory'; category: TagCategory }
 		| { type: 'removeFromPlaylist'; trackIds: string[]; playlistId: string }
 		| { type: 'removeFromLibrary'; trackIds: string[] }
+		| { type: 'deleteFromDisk'; trackIds: string[] }
 		// Feature modals
 		| { type: 'tagInput' }
 		| { type: 'deviceInfo'; device: UsbDevice }
@@ -138,6 +139,7 @@
 		onDeleteCategory: (id: string) => Promise<void>
 		onRemoveFromPlaylist: (trackIds: string[], playlistId: string, deleteFromCollection: boolean) => Promise<void>
 		onRemoveFromLibrary: (trackIds: string[], deleteFilesFromDisk: boolean) => Promise<void>
+		onDeleteFromDisk: (trackIds: string[]) => Promise<void>
 
 		// Move conflict callbacks
 		onMoveConflictOverwrite: (movingItemId: string, targetParentId: string | null) => Promise<boolean>
@@ -188,6 +190,7 @@
 		onDeleteCategory,
 		onRemoveFromPlaylist,
 		onRemoveFromLibrary,
+		onDeleteFromDisk,
 		onMoveConflictOverwrite,
 		onMoveConflictMerge,
 		onTagInputSubmit,
@@ -301,6 +304,10 @@
 	export function openRemoveFromLibraryModal(trackIds: string[]) {
 		deleteFilesFromDisk = false
 		activeModal = { type: 'removeFromLibrary', trackIds }
+	}
+
+	export function openDeleteFromDiskModal(trackIds: string[]) {
+		activeModal = { type: 'deleteFromDisk', trackIds }
 	}
 
 
@@ -495,6 +502,14 @@
 			const trackIds = activeModal.trackIds
 			closeAll()
 			await onRemoveFromLibrary(trackIds, deleteFilesToo)
+		}
+	}
+
+	async function handleDeleteFromDiskConfirm() {
+		if (activeModal.type === 'deleteFromDisk') {
+			const trackIds = activeModal.trackIds
+			closeAll()
+			await onDeleteFromDisk(trackIds)
 		}
 	}
 
@@ -1025,6 +1040,21 @@
 		confirmLabel={$translate('common.remove')}
 		destructive={true}
 		onConfirm={handleRemoveFromLibraryConfirm}
+		onCancel={closeAll}
+	/>
+{/if}
+
+<!-- Delete from Disk Confirmation -->
+{#if activeModal.type === 'deleteFromDisk'}
+	<ConfirmModal
+		open={true}
+		title={$translate('modals.confirm.deleteFromDiskTitle')}
+		message={$translate('modals.confirm.deleteFromDiskMessage', { values: { count: activeModal.trackIds.length } })}
+		warnings={[$translate('modals.confirm.deleteFromDiskWarning')]}
+		confirmLabel={$translate('contextMenu.deleteFromDisk')}
+		cancelLabel={$translate('common.cancel')}
+		destructive={true}
+		onConfirm={handleDeleteFromDiskConfirm}
 		onCancel={closeAll}
 	/>
 {/if}

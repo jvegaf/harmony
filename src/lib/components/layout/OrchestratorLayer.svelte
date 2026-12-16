@@ -136,6 +136,7 @@
 	onTrackRevealInExplorer={trackController.revealInExplorer}
 	onTrackRemoveFromPlaylist={trackController.removeFromPlaylistClick}
 	onTrackRemoveFromLibrary={trackController.removeFromLibraryClick}
+	onTrackDeleteFromDisk={(tracks) => modalOrchestrator.openDeleteFromDiskModal(tracks.map((t) => t.id))}
 	onTrackRelocate={(track) => modalOrchestrator.openRelocateModal(track)}
 	onTrackEditMetadata={(track) => modalOrchestrator.openTrackMetadataModal(track)}
 	onTrackFindTags={(tracks) => modalOrchestrator.openTagSearchModal(tracks)}
@@ -340,6 +341,17 @@
 		await playlistsStore.load()
 		const count = trackIds.length
 		toastStore.success($translate('toast.trackRemovedFromLibrary', { values: { count } }))
+	}}
+	onDeleteFromDisk={async (trackIds) => {
+		const deleted = await libraryStore.deleteTracks(trackIds, true)
+		if (!deleted) return
+		uiStore.clearSelection()
+		if (selectedPlaylistId) {
+			await libraryStore.loadPlaylistTracks(selectedPlaylistId)
+		}
+		await playlistsStore.load()
+		const count = trackIds.length
+		toastStore.success($translate('toast.trackDeletedFromDisk', { values: { count } }))
 	}}
 	onMoveConflictOverwrite={async (movingItemId, targetParentId) => {
 		const result = await playlistsStore.moveWithResolution(movingItemId, targetParentId, 'overwrite')
