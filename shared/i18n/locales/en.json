@@ -764,7 +764,8 @@
 		"deviceReformatted": "Device reformatted as \"{name}\"",
 		"deviceReformatFailed": "Failed to reformat: {error}",
 		"autoOrdered": "{name} ordered automatically",
-		"autoOrderFailed": "Could not reorder {name}"
+		"autoOrderFailed": "Could not reorder {name}",
+		"musicFolderSetupFailed": "Couldn't set up the music folder: {error}"
 	},
 	"errors": {
 		"cannotDropIntoSelf": "Cannot drop a folder into itself",

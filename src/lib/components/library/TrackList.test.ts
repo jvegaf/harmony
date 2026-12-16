@@ -1,4 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
+import { tick } from 'svelte'
+import type { Writable } from 'svelte/store'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('$shared/i18n', async () => {
@@ -7,17 +9,19 @@ vi.mock('$shared/i18n', async () => {
 })
 
 vi.mock('$lib/stores', async () => {
-	const { readable } = await import('svelte/store')
+	const { readable, writable } = await import('svelte/store')
 	const { defaultTracklistColumns } = await import('$shared/utils/tracklistColumns')
 	return {
 		analyzingTrackIds: readable(new Set<string>()),
 		pendingScrollTrackId: readable<string | null>(null),
 		locateStore: { clear: vi.fn() },
+		libraryStore: writable({ choosingMusicFolder: false }),
 		settingsStore: { setTracklistColumns: vi.fn() },
 		tracklistColumns: readable(defaultTracklistColumns()),
 	}
 })
 
+import { libraryStore } from '$lib/stores'
 import TrackList from './TrackList.svelte'
 
 const sortConfig = { field: 'date_added' as const, direction: 'desc' as const }
@@ -48,5 +52,22 @@ describe('TrackList empty state', () => {
 		await fireEvent.click(button)
 
 		expect(onChooseMusicFolder).toHaveBeenCalledTimes(1)
+	})
+
+	it('disables the choose-folder button while a choose run is busy', async () => {
+		const onChooseMusicFolder = vi.fn()
+		render(TrackList, {
+			props: { tracks: [], selectedIds: new Set<string>(), sortConfig, onChooseMusicFolder },
+		})
+
+		const button = screen.getByRole('button', { name: 'library.chooseMusicFolder' })
+		expect(button.hasAttribute('disabled')).toBe(false)
+
+		;(libraryStore as unknown as Writable<{ choosingMusicFolder: boolean }>).set({
+			choosingMusicFolder: true,
+		})
+		await tick()
+
+		expect(button.hasAttribute('disabled')).toBe(true)
 	})
 })

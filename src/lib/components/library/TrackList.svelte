@@ -3,7 +3,7 @@
 	import { tick } from 'svelte'
 	import { handleSelection } from '$shared/utils'
 	import { createVirtualList } from '$shared/utils/virtualizer.svelte'
-	import { analyzingTrackIds, pendingScrollTrackId, locateStore } from '$lib/stores'
+	import { analyzingTrackIds, pendingScrollTrackId, locateStore, libraryStore } from '$lib/stores'
 	import { translate } from '$shared/i18n'
 	import TrackListHeader from './TrackListHeader.svelte'
 	import TrackRow from './TrackRow.svelte'
@@ -186,7 +186,13 @@
 					{$translate('library.dragDropHint', { values: { shortcut: importShortcut } })}
 				</Text>
 				{#if onChooseMusicFolder}
-					<Button variant="primary" size="sm" class="mt-4" onclick={onChooseMusicFolder}>
+					<Button
+						variant="primary"
+						size="sm"
+						class="mt-4"
+						onclick={onChooseMusicFolder}
+						disabled={$libraryStore.choosingMusicFolder}
+					>
 						{$translate('library.chooseMusicFolder')}
 					</Button>
 				{/if}

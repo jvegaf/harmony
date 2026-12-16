@@ -174,4 +174,83 @@ describe('libraryStore music folder', () => {
 		expect(get(libraryStore).musicLibraryFolder).toBeNull()
 		expect(result).toEqual({ status: 'cancelled' })
 	})
+
+	it('reports set errors and does not scan or change the folder', async () => {
+		dialogOpen.mockResolvedValue('/picked/music')
+		setMusicLibraryFolderApi.mockRejectedValue(new Error('set failed'))
+
+		const result = await libraryStore.chooseMusicLibraryFolder()
+
+		expect(result).toEqual({ status: 'error', error: 'set failed', stage: 'set' })
+		expect(scanMusicLibraryFolderApi).not.toHaveBeenCalled()
+		expect(get(libraryStore).musicLibraryFolder).toBeNull()
+	})
+
+	it('reports scan errors after persisting the folder', async () => {
+		dialogOpen.mockResolvedValue('/picked/music')
+		setMusicLibraryFolderApi.mockResolvedValue('/picked/music')
+		scanMusicLibraryFolderApi.mockRejectedValue(new Error('scan failed'))
+
+		const result = await libraryStore.chooseMusicLibraryFolder()
+
+		expect(result).toEqual({ status: 'error', error: 'scan failed', stage: 'scan' })
+		expect(get(libraryStore).musicLibraryFolder).toBe('/picked/music')
+	})
+
+	it('ignores a second choose-folder call while one is in flight', async () => {
+		const scanResult = {
+			scanned_count: 1,
+			imported_count: 1,
+			skipped_existing_count: 0,
+			failed_count: 0,
+			imported_track_ids: [],
+		}
+		let releaseSet!: (folder: string) => void
+		dialogOpen.mockResolvedValue('/picked/music')
+		setMusicLibraryFolderApi.mockImplementation(
+			() => new Promise<string>((resolve) => (releaseSet = resolve))
+		)
+		scanMusicLibraryFolderApi.mockResolvedValue(scanResult)
+		getTracksApi.mockResolvedValue([])
+
+		const first = libraryStore.chooseMusicLibraryFolder()
+		await vi.waitFor(() => expect(releaseSet).toBeTypeOf('function'))
+
+		const second = await libraryStore.chooseMusicLibraryFolder()
+
+		expect(second).toEqual({ status: 'busy' })
+		expect(dialogOpen).toHaveBeenCalledTimes(1)
+		expect(setMusicLibraryFolderApi).toHaveBeenCalledTimes(1)
+
+		releaseSet('/picked/music')
+		await expect(first).resolves.toEqual({
+			status: 'selected',
+			folder: '/picked/music',
+			scanResult,
+		})
+		expect(get(libraryStore).choosingMusicFolder).toBe(false)
+	})
+
+	it('releases the busy flag after a failed set so a later run can proceed', async () => {
+		const scanResult = {
+			scanned_count: 1,
+			imported_count: 1,
+			skipped_existing_count: 0,
+			failed_count: 0,
+			imported_track_ids: [],
+		}
+		dialogOpen.mockResolvedValue('/picked/music')
+		setMusicLibraryFolderApi
+			.mockRejectedValueOnce(new Error('set failed'))
+			.mockResolvedValueOnce('/picked/music')
+		scanMusicLibraryFolderApi.mockResolvedValue(scanResult)
+		getTracksApi.mockResolvedValue([])
+
+		const failed = await libraryStore.chooseMusicLibraryFolder()
+		expect(failed).toEqual({ status: 'error', error: 'set failed', stage: 'set' })
+		expect(get(libraryStore).choosingMusicFolder).toBe(false)
+
+		const retried = await libraryStore.chooseMusicLibraryFolder()
+		expect(retried.status).toBe('selected')
+	})
 })

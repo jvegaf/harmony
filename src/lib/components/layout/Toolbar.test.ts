@@ -35,6 +35,14 @@ describe('Toolbar', () => {
 		expect(screen.queryByRole('button', { name: /library\.importTracks/ })).toBeNull()
 	})
 
+	it('hides the import button when the folder is an empty string', () => {
+		setFolder('')
+
+		render(Toolbar)
+
+		expect(screen.queryByRole('button', { name: /library\.importTracks/ })).toBeNull()
+	})
+
 	it('shows the import button when a music folder is configured', () => {
 		setFolder('/music')
 

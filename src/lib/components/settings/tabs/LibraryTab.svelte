@@ -171,7 +171,12 @@
 				{/if}
 			</div>
 			<div class="flex flex-shrink-0 items-center gap-2">
-				<Button variant="secondary" size="sm" onclick={handleChooseFolder} disabled={busy}>
+				<Button
+					variant="secondary"
+					size="sm"
+					onclick={handleChooseFolder}
+					disabled={busy || $libraryStore.choosingMusicFolder}
+				>
 					{$translate(musicFolderPath ? 'settings.library.musicFolderChange' : 'settings.library.musicFolderChoose')}
 				</Button>
 				<Button variant="secondary" size="sm" onclick={handleRescan} disabled={busy || !musicFolderPath}>

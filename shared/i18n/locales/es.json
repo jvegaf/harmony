@@ -640,7 +640,8 @@
 		"deviceReformatted": "Dispositivo formateado como \"{name}\"",
 		"deviceReformatFailed": "Error al formatear: {error}",
 		"autoOrdered": "{name} ordenada automáticamente",
-		"autoOrderFailed": "No se pudo reordenar {name}"
+		"autoOrderFailed": "No se pudo reordenar {name}",
+		"musicFolderSetupFailed": "No se pudo configurar la carpeta de música: {error}"
 	},
 	"tagger": {
 		"title": "Buscar etiquetas de la pista",

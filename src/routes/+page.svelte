@@ -221,6 +221,13 @@
 		await analysisStore.cancelTrackAnalysis(trackId)
 	}
 
+	async function handleChooseMusicFolder() {
+		const result = await libraryStore.chooseMusicLibraryFolder()
+		if (result.status === 'error') {
+			toastStore.error(get(translate)('toast.musicFolderSetupFailed', { values: { error: result.error } }))
+		}
+	}
+
 	// =============================================================================
 	// Locate Playing Track
 	// =============================================================================
@@ -438,7 +445,7 @@
 			onToggleEditor={() => uiLayoutStore.toggleRightSidebar()}
 			scrollOffset={$scrollOffset}
 			onScrollChange={(offset) => uiStore.setScrollOffset(offset)}
-			onChooseMusicFolder={() => void libraryStore.chooseMusicLibraryFolder()}
+			onChooseMusicFolder={handleChooseMusicFolder}
 		/>
 	{/if}
 </div>

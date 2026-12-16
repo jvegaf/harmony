@@ -32,6 +32,7 @@ interface LibraryState {
 	playlistTracks: Track[]
 	selectedPlaylistId: string | null
 	musicLibraryFolder: string | null
+	choosingMusicFolder: boolean
 }
 
 const initialState: LibraryState = {
@@ -46,11 +47,13 @@ const initialState: LibraryState = {
 	playlistTracks: [],
 	selectedPlaylistId: null,
 	musicLibraryFolder: null,
+	choosingMusicFolder: false,
 }
 
 export type ChooseMusicLibraryFolderResult =
 	| { status: 'selected'; folder: string; scanResult: LibraryFolderScanResult }
 	| { status: 'cancelled' }
+	| { status: 'busy' }
 	| { status: 'error'; error: string; stage: 'set' | 'scan' }
 
 function toErrorMessage(error: unknown): string {
@@ -206,32 +209,41 @@ function createLibraryStore() {
 		async chooseMusicLibraryFolder(options?: {
 			onScanStart?: () => void
 		}): Promise<ChooseMusicLibraryFolderResult> {
-			let selected: string | string[] | null
+			// A second click (from either the empty view or Settings) must not open a
+			// second dialog or scan while the first run is still in flight.
+			if (get(libraryStore).choosingMusicFolder) return { status: 'busy' }
+
+			update((state) => ({ ...state, choosingMusicFolder: true }))
 			try {
-				selected = await withNativeDialog(() => open({ directory: true, multiple: false }))
-			} catch (error) {
-				return { status: 'error', error: toErrorMessage(error), stage: 'set' }
-			}
+				let selected: string | string[] | null
+				try {
+					selected = await withNativeDialog(() => open({ directory: true, multiple: false }))
+				} catch (error) {
+					return { status: 'error', error: toErrorMessage(error), stage: 'set' }
+				}
 
-			const path = typeof selected === 'string' ? selected : null
-			if (!path) return { status: 'cancelled' }
+				const path = typeof selected === 'string' ? selected : null
+				if (!path) return { status: 'cancelled' }
 
-			let folder: string
-			try {
-				folder = (await libraryApi.setMusicLibraryFolder(path)) || path
-			} catch (error) {
-				return { status: 'error', error: toErrorMessage(error), stage: 'set' }
-			}
+				let folder: string
+				try {
+					folder = (await libraryApi.setMusicLibraryFolder(path)) || path
+				} catch (error) {
+					return { status: 'error', error: toErrorMessage(error), stage: 'set' }
+				}
 
-			update((state) => ({ ...state, musicLibraryFolder: folder }))
-
-			options?.onScanStart?.()
-			try {
-				const scanResult = await this.scanMusicLibraryFolder()
 				update((state) => ({ ...state, musicLibraryFolder: folder }))
-				return { status: 'selected', folder, scanResult }
-			} catch (error) {
-				return { status: 'error', error: toErrorMessage(error), stage: 'scan' }
+
+				options?.onScanStart?.()
+				try {
+					const scanResult = await this.scanMusicLibraryFolder()
+					update((state) => ({ ...state, musicLibraryFolder: folder }))
+					return { status: 'selected', folder, scanResult }
+				} catch (error) {
+					return { status: 'error', error: toErrorMessage(error), stage: 'scan' }
+				}
+			} finally {
+				update((state) => ({ ...state, choosingMusicFolder: false }))
 			}
 		},
 
