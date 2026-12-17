@@ -441,6 +441,37 @@ mod tests {
         assert_eq!(fs::read(&audio_path).unwrap(), original_bytes);
     }
 
+    /// A rating-only patch must stage and install a tagged copy, not merely update SQLite.
+    #[test]
+    fn rating_only_patch_reaches_the_audio_file() {
+        let dir = tempdir().unwrap();
+        let audio_path = dir.path().join("rating-only.wav");
+        write_minimal_wav(&audio_path);
+        let conn = test_utils::make_memory_db();
+        insert_track(&conn, &audio_path);
+        let library = service(conn, dir.path());
+
+        library
+            .update_track_metadata(
+                "metadata-test",
+                TrackMetadataPatch {
+                    rating: MetadataField::Set(3),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let tagged_file = lofty::read_from_path(&audio_path).unwrap();
+        let raw = crate::services::library::adapters::harmony_popm_rating(
+            tagged_file.primary_tag().unwrap(),
+        )
+        .expect("a rating-only patch must embed the rating in the audio file");
+        assert_eq!(
+            crate::services::library::adapters::popm_rating_to_stars(raw),
+            3
+        );
+    }
+
     #[test]
     fn database_failure_after_media_replacement_restores_original_audio() {
         let dir = tempdir().unwrap();

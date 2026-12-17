@@ -283,6 +283,7 @@ impl TrackMetadataPatch {
             || !matches!(&self.url, MetadataField::Unchanged)
             || !matches!(&self.bpm, MetadataField::Unchanged)
             || !matches!(&self.key, MetadataField::Unchanged)
+            || !matches!(&self.rating, MetadataField::Unchanged)
             || !matches!(&self.embedded_artwork, MetadataField::Unchanged)
     }
 }
@@ -373,5 +374,18 @@ mod metadata_patch_tests {
         assert_eq!(patch.title, MetadataField::Clear);
         assert_eq!(patch.artist, MetadataField::Set("Artist".to_string()));
         assert_eq!(patch.album, MetadataField::Unchanged);
+    }
+
+    /// A rating-only patch is an embedded edit: without this the staging path skips the
+    /// file entirely and the rating never reaches the audio file.
+    #[test]
+    fn rating_only_patch_counts_as_embedded_edit() {
+        let patch = TrackMetadataPatch {
+            rating: MetadataField::Set(4),
+            ..Default::default()
+        };
+
+        assert!(patch.has_embedded_edits());
+        assert!(!TrackMetadataPatch::default().has_embedded_edits());
     }
 }
