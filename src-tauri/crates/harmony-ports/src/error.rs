@@ -29,6 +29,10 @@ pub enum PortError {
     #[error("IO error: {0}")]
     Io(String),
 
+    /// Message-only discovery error, matching `HarmonyError::Discovery` word for word.
+    #[error("Discovery error: {0}")]
+    Discovery(String),
+
     /// Message-only metadata error, matching `HarmonyError::Metadata`.
     #[error("Metadata error: {0}")]
     Metadata(String),

@@ -1,3 +1,5 @@
+use harmony_ports::{HttpClient, HttpRequest};
+
 use crate::error::{HarmonyError, Result};
 
 use super::youtube::parse_youtube_url;
@@ -102,29 +104,26 @@ pub(super) fn parse_discogs_duration(s: &str) -> Option<i64> {
 ///
 /// Returns the parsed JSON body, or a descriptive error for rate-limiting (429),
 /// other non-success status codes, or Discogs-level `message` errors.
-async fn discogs_api_get(client: &reqwest::Client, url: &str) -> Result<serde_json::Value> {
+async fn discogs_api_get(client: &dyn HttpClient, url: &str) -> Result<serde_json::Value> {
     let response = client
-        .get(url)
-        .header("User-Agent", "HarmonyApp/0.1")
-        .send()
+        .send(HttpRequest::get(url).header("User-Agent", "HarmonyApp/0.1"))
         .await
         .map_err(|e| HarmonyError::Discovery(format!("Discogs API request failed: {e}")))?;
 
     let status = response.status();
-    if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+    if status == 429 {
         return Err(HarmonyError::Discovery(
             "Discogs API rate limit exceeded — please wait a moment and try again".into(),
         ));
     }
-    if !status.is_success() {
+    if !(200..300).contains(&status) {
         return Err(HarmonyError::Discovery(format!(
-            "Discogs API returned status {status}"
+            "Discogs API returned status {}",
+            response.status_text()
         )));
     }
 
-    let body: serde_json::Value = response
-        .json()
-        .await
+    let body: serde_json::Value = serde_json::from_slice(&response.body)
         .map_err(|e| HarmonyError::Discovery(format!("Failed to parse Discogs API response: {e}")))?;
 
     if let Some(msg) = body.get("message").and_then(|m| m.as_str()) {
@@ -217,7 +216,7 @@ pub(super) fn join_discogs_artists(artists: &[serde_json::Value]) -> Option<Stri
     }
 }
 
-pub(super) async fn fetch_discogs(client: &reqwest::Client, url: &str) -> Result<FetchedMetadata> {
+pub(super) async fn fetch_discogs(client: &dyn HttpClient, url: &str) -> Result<FetchedMetadata> {
     let kind = parse_discogs_url(url)
         .ok_or_else(|| HarmonyError::Discovery("Could not parse Discogs URL".into()))?;
 
@@ -421,7 +420,7 @@ pub(super) async fn fetch_discogs(client: &reqwest::Client, url: &str) -> Result
 /// Paginates through the Discogs API, extracting release items and constructing
 /// canonical URLs. Returns (releases, page_artist, page_label).
 pub(super) async fn scan_discogs_page(
-    client: &reqwest::Client,
+    client: &dyn HttpClient,
     kind: &DiscogsUrlKind,
     cancel_flag: &std::sync::atomic::AtomicBool,
     app_handle: Option<&tauri::AppHandle>,

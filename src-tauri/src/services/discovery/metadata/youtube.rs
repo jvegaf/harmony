@@ -1,5 +1,7 @@
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
+
+use harmony_ports::{HttpClient, HttpRequest, HttpResponse};
 
 use crate::error::{HarmonyError, Result};
 
@@ -116,29 +118,34 @@ pub(crate) const YT_CLIENTS: &[YtClientConfig] = &[
     },
 ];
 
-/// Build a reqwest client with a specific YouTube client config's user-agent
-/// and optional persistent cookie jar for session continuity.
-pub(crate) fn build_yt_client_with_config(
-    config: &YtClientConfig,
-    jar: Option<Arc<reqwest::cookie::Jar>>,
-) -> Result<reqwest::Client> {
-    let mut builder = reqwest::Client::builder()
-        .timeout(Duration::from_secs(15))
-        .user_agent(config.user_agent);
-    if let Some(jar) = jar {
-        builder = builder.cookie_provider(jar);
-    }
-    builder
-        .build()
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to create YouTube client: {e}")))
+/// Start a session with the same consent cookie the old jar was pre-seeded with.
+fn new_cookie_header() -> String {
+    YT_CONSENT_COOKIE.to_string()
 }
 
-/// Create a new cookie jar pre-seeded with the YouTube consent cookie.
-fn new_yt_cookie_jar() -> Arc<reqwest::cookie::Jar> {
-    let jar = reqwest::cookie::Jar::default();
-    let yt_url = "https://www.youtube.com".parse::<reqwest::Url>().unwrap();
-    jar.add_cookie_str(YT_CONSENT_COOKIE, &yt_url);
-    Arc::new(jar)
+/// Merge response `Set-Cookie` headers into the session's `Cookie` header value,
+/// replacing same-name cookies and dropping expired ones. This is the value-level
+/// equivalent of the jar the old client owned.
+fn merge_cookies(cookies: &mut String, response: &HttpResponse) {
+    for header in response.set_cookies() {
+        let pair = header.split(';').next().unwrap_or("").trim();
+        let Some((name, _)) = pair.split_once('=') else {
+            continue;
+        };
+        let lower = header.to_lowercase();
+        let expired = lower.contains("max-age=0")
+            || lower.contains("expires=thu, 01 jan 1970");
+        let prefix = format!("{name}=");
+        let mut parts: Vec<String> = cookies
+            .split("; ")
+            .filter(|part| !part.starts_with(&prefix))
+            .map(str::to_string)
+            .collect();
+        if !expired {
+            parts.push(pair.to_string());
+        }
+        *cookies = parts.join("; ");
+    }
 }
 
 // =============================================================================
@@ -154,7 +161,8 @@ fn new_yt_cookie_jar() -> Arc<reqwest::cookie::Jar> {
 /// set alongside it succeeds. So the process keeps one browser-like session and reuses it.
 #[derive(Clone)]
 pub(crate) struct YtSession {
-    pub jar: Arc<reqwest::cookie::Jar>,
+    /// Value-level `Cookie` header, including the cookies that came with `visitor_data`.
+    pub cookies: String,
     pub visitor_data: String,
     established_at: Instant,
 }
@@ -170,40 +178,39 @@ fn session_slot() -> &'static tokio::sync::Mutex<Option<YtSession>> {
 }
 
 /// Return the shared session, establishing one on first use or after it expires.
-pub(crate) async fn yt_session() -> YtSession {
+pub(crate) async fn yt_session_with(client: &dyn HttpClient) -> YtSession {
     let mut slot = session_slot().lock().await;
     if let Some(session) = slot.as_ref() {
         if session.established_at.elapsed() < YT_SESSION_TTL {
             return session.clone();
         }
     }
-    let session = establish_session().await;
+    let session = establish_session(client).await;
     *slot = Some(session.clone());
     session
 }
 
-/// Replace the shared session after YouTube answered a player request with a bot check,
-/// which marks the visitor identity as burned. `stale` is the session the caller used: if
-/// another caller already replaced it, the replacement is returned as-is so concurrent
-/// failures don't trigger a bootstrap storm.
-pub(crate) async fn reset_yt_session(stale: &YtSession) -> YtSession {
+/// Replace the shared session after YouTube answered a player request with a bot check.
+pub(crate) async fn reset_yt_session_with(
+    stale: &YtSession,
+    client: &dyn HttpClient,
+) -> YtSession {
     let mut slot = session_slot().lock().await;
     if let Some(current) = slot.as_ref() {
         if current.established_at != stale.established_at {
             return current.clone();
         }
     }
-    let session = establish_session().await;
+    let session = establish_session(client).await;
     *slot = Some(session.clone());
     session
 }
 
 /// Load youtube.com like a browser would to obtain a YouTube-issued visitor identity and its
-/// accompanying cookies. Falls back to a synthetic identity if the page can't be read, which
-/// keeps extraction attempting (and logging) rather than failing outright.
-async fn establish_session() -> YtSession {
-    let jar = new_yt_cookie_jar();
-    let visitor_data = match fetch_visitor_data(&jar).await {
+/// accompanying cookies. Falls back to a synthetic identity if the page can't be read.
+async fn establish_session(client: &dyn HttpClient) -> YtSession {
+    let mut cookies = new_cookie_header();
+    let visitor_data = match fetch_visitor_data(client, &mut cookies).await {
         Ok(vd) => {
             log::info!("Established YouTube session with page-issued visitorData");
             vd
@@ -216,24 +223,26 @@ async fn establish_session() -> YtSession {
         }
     };
     YtSession {
-        jar,
+        cookies,
         visitor_data,
         established_at: Instant::now(),
     }
 }
 
-async fn fetch_visitor_data(jar: &Arc<reqwest::cookie::Jar>) -> Result<String> {
-    let client = build_yt_client_with_config(&YT_CLIENTS[0], Some(jar.clone()))?;
-    let html = client
-        .get("https://www.youtube.com/")
-        .header("Accept-Language", "en-US,en;q=0.9")
-        .send()
+async fn fetch_visitor_data(
+    client: &dyn HttpClient,
+    cookies: &mut String,
+) -> Result<String> {
+    let response = client
+        .send(
+            HttpRequest::get("https://www.youtube.com/")
+                .header("Accept-Language", "en-US,en;q=0.9")
+                .header("Cookie", cookies.clone()),
+        )
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube homepage: {e}")))?
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read YouTube homepage: {e}")))?;
-    parse_visitor_data(&html)
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube homepage: {e}")))?;
+    merge_cookies(cookies, &response);
+    parse_visitor_data(&response.text())
         .ok_or_else(|| HarmonyError::Discovery("No VISITOR_DATA in YouTube homepage".into()))
 }
 
@@ -313,15 +322,12 @@ fn generate_visitor_data() -> String {
 }
 
 /// Call YouTube's internal player API with a specific client configuration.
-///
-/// `client` must carry the session's cookie jar: cookies are sent from the jar rather than
-/// an explicit header because reqwest drops jar cookies whenever a request sets `Cookie`
-/// itself, and the bot check wants the cookies that came with `visitor_data`.
+/// The session's cookie string and visitor id ride as request headers.
 pub(crate) async fn fetch_yt_player_response_with_config(
-    client: &reqwest::Client,
+    client: &dyn HttpClient,
+    session: &mut YtSession,
     video_id: &str,
     config: &YtClientConfig,
-    visitor_data: &str,
 ) -> Result<serde_json::Value> {
     let mut client_ctx = serde_json::json!({
         "clientName": config.client_name,
@@ -329,7 +335,7 @@ pub(crate) async fn fetch_yt_player_response_with_config(
         "hl": "en",
         "timeZone": "UTC",
         "utcOffsetMinutes": 0,
-        "visitorData": visitor_data,
+        "visitorData": session.visitor_data,
     });
 
     // Add extra context fields for native app clients (device info, OS version, etc.)
@@ -366,27 +372,36 @@ pub(crate) async fn fetch_yt_player_response_with_config(
         }
     });
 
-    client
-        .post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-        .header("Origin", "https://www.youtube.com")
-        .header("X-YouTube-Client-Name", config.client_id)
-        .header("X-YouTube-Client-Version", config.client_version)
-        .header("X-Goog-Visitor-Id", visitor_data)
-        .json(&body)
-        .send()
+    let body = serde_json::to_vec(&body)
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to encode YouTube player request: {e}")))?;
+    let response = client
+        .send(
+            HttpRequest::post(
+                "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                body,
+            )
+            .header("User-Agent", config.user_agent)
+            .header("Origin", "https://www.youtube.com")
+            .header("X-YouTube-Client-Name", config.client_id)
+            .header("X-YouTube-Client-Version", config.client_version)
+            .header("X-Goog-Visitor-Id", &session.visitor_data)
+            .header("Cookie", &session.cookies),
+        )
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube player data: {e}")))?
-        .json()
-        .await
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube player data: {e}")))?;
+    merge_cookies(&mut session.cookies, &response);
+    serde_json::from_slice(&response.body)
         .map_err(|e| HarmonyError::Discovery(format!("Failed to parse YouTube player response: {e}")))
 }
 
 /// Call YouTube's internal player API using the primary client config and the shared session.
-async fn fetch_yt_player_response(video_id: &str) -> Result<serde_json::Value> {
-    let session = yt_session().await;
+async fn fetch_yt_player_response(
+    client: &dyn HttpClient,
+    video_id: &str,
+) -> Result<serde_json::Value> {
     let config = &YT_CLIENTS[0];
-    let client = build_yt_client_with_config(config, Some(session.jar))?;
-    fetch_yt_player_response_with_config(&client, video_id, config, &session.visitor_data).await
+    let mut session = yt_session_with(client).await;
+    fetch_yt_player_response_with_config(client, &mut session, video_id, config).await
 }
 
 /// Extract `var ytInitialData = {...}` from YouTube page HTML.
@@ -649,7 +664,7 @@ pub(crate) fn parse_playlist_header(
     (None, None)
 }
 
-pub(super) async fn fetch_youtube(client: &reqwest::Client, url: &str) -> Result<FetchedMetadata> {
+pub(super) async fn fetch_youtube(client: &dyn HttpClient, url: &str) -> Result<FetchedMetadata> {
     let parsed = parse_youtube_url(url);
 
     // Playlist path (including video+playlist URLs — treat as playlist)
@@ -668,19 +683,18 @@ pub(super) async fn fetch_youtube(client: &reqwest::Client, url: &str) -> Result
 }
 
 async fn fetch_youtube_playlist(
-    client: &reqwest::Client,
+    client: &dyn HttpClient,
     playlist_id: &str,
 ) -> Result<FetchedMetadata> {
     let playlist_url = format!("https://www.youtube.com/playlist?list={playlist_id}");
-    let html = client
-        .get(&playlist_url)
-        .header("Cookie", YT_CONSENT_COOKIE)
-        .send()
+    let response = client
+        .send(
+            HttpRequest::get(&playlist_url)
+                .header("Cookie", YT_CONSENT_COOKIE),
+        )
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube playlist page: {e}")))?
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read YouTube playlist page: {e}")))?;
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube playlist page: {e}")))?;
+    let html = response.text();
 
     let yt_data = parse_yt_initial_data(&html).ok_or_else(|| {
         HarmonyError::Discovery("Could not find ytInitialData on playlist page".into())
@@ -800,20 +814,18 @@ fn strip_youtube_track_artist_prefix(
 }
 
 async fn fetch_youtube_single(
-    client: &reqwest::Client,
+    client: &dyn HttpClient,
     url: &str,
     video_id: &str,
 ) -> Result<FetchedMetadata> {
     // Use oEmbed for basic metadata
     let oembed_url = format!("https://www.youtube.com/oembed?url={url}&format=json");
 
-    let resp: serde_json::Value = client
-        .get(&oembed_url)
-        .send()
+    let response = client
+        .send(HttpRequest::get(&oembed_url))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube oEmbed: {e}")))?
-        .json()
-        .await
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube oEmbed: {e}")))?;
+    let resp: serde_json::Value = serde_json::from_slice(&response.body)
         .map_err(|e| HarmonyError::Discovery(format!("Failed to parse YouTube oEmbed: {e}")))?;
 
     let title = resp
@@ -829,7 +841,7 @@ async fn fetch_youtube_single(
     let artwork_url = Some(format!("https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"));
 
     // Get duration from youtubei player API
-    let duration_ms = match fetch_yt_player_response(video_id).await {
+    let duration_ms = match fetch_yt_player_response(client, video_id).await {
         Ok(player) => player
             .get("videoDetails")
             .and_then(|vd| vd.get("lengthSeconds"))

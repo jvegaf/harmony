@@ -79,32 +79,10 @@ pub fn attach_track_tags(conn: &Connection, tracks: &mut [DiscoveryTrack]) -> Re
 
 impl DiscoveryService {
     pub fn assign_track_tags(&self, track_ids: Vec<String>, tag_ids: Vec<String>) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        for track_id in &track_ids {
-            for tag_id in &tag_ids {
-                conn.execute(
-                    "INSERT OR IGNORE INTO discovery_track_tags (track_id, tag_id) VALUES (?1, ?2)",
-                    rusqlite::params![track_id, tag_id],
-                )?;
-            }
-        }
-
-        Ok(())
+        Ok(self.repo.assign_track_tags(&track_ids, &tag_ids)?)
     }
 
     pub fn remove_track_tags(&self, track_ids: Vec<String>, tag_ids: Vec<String>) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        for track_id in &track_ids {
-            for tag_id in &tag_ids {
-                conn.execute(
-                    "DELETE FROM discovery_track_tags WHERE track_id = ?1 AND tag_id = ?2",
-                    rusqlite::params![track_id, tag_id],
-                )?;
-            }
-        }
-
-        Ok(())
+        Ok(self.repo.remove_track_tags(&track_ids, &tag_ids)?)
     }
 }

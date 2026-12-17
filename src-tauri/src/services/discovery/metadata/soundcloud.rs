@@ -1,3 +1,5 @@
+use harmony_ports::{HttpClient, HttpRequest};
+
 use crate::error::{HarmonyError, Result};
 use crate::models::ScannedRelease;
 
@@ -238,18 +240,15 @@ pub(super) fn parse_sc_playlist_hydration(html: &str) -> Option<FetchedMetadata>
 }
 
 pub(super) async fn fetch_soundcloud(
-    client: &reqwest::Client,
+    client: &dyn HttpClient,
     url: &str,
 ) -> Result<FetchedMetadata> {
     // HTML-first strategy: fetch the page and try hydration data
-    let html = client
-        .get(url)
-        .send()
+    let response = client
+        .send(HttpRequest::get(url))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch SoundCloud page: {e}")))?
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read SoundCloud response: {e}")))?;
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch SoundCloud page: {e}")))?;
+    let html = response.text();
 
     // Try playlist hydration first for set URLs
     if is_soundcloud_set(url) {
@@ -266,16 +265,16 @@ pub(super) async fn fetch_soundcloud(
     fetch_soundcloud_oembed(client, url).await
 }
 
-async fn fetch_soundcloud_oembed(client: &reqwest::Client, url: &str) -> Result<FetchedMetadata> {
+async fn fetch_soundcloud_oembed(
+    client: &dyn HttpClient,
+    url: &str,
+) -> Result<FetchedMetadata> {
     let oembed_url = format!("https://soundcloud.com/oembed?url={url}&format=json");
-
-    let resp: serde_json::Value = client
-        .get(&oembed_url)
-        .send()
+    let response = client
+        .send(HttpRequest::get(oembed_url))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch SoundCloud oEmbed: {e}")))?
-        .json()
-        .await
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch SoundCloud oEmbed: {e}")))?;
+    let resp: serde_json::Value = serde_json::from_slice(&response.body)
         .map_err(|e| HarmonyError::Discovery(format!("Failed to parse SoundCloud oEmbed: {e}")))?;
 
     let full_title = resp
@@ -367,26 +366,26 @@ pub(super) fn is_soundcloud_page_url(url: &str) -> bool {
 /// `/users/{id}/tracks` endpoint, which returns only the profile's own tracks — reposts
 /// are excluded by construction, so the follow feed isn't polluted with reposts.
 pub(super) async fn scan_soundcloud_page(
-    client: &reqwest::Client,
+    client: &dyn HttpClient,
     url: &str,
 ) -> Result<(Vec<ScannedRelease>, Option<String>, Option<String>)> {
     let client_id = crate::services::discovery::streams::resolve_sc_client_id(client).await?;
 
     // Resolve the profile URL to a user object.
     let resolve_resp = client
-        .get("https://api-v2.soundcloud.com/resolve")
-        .query(&[("url", url), ("client_id", client_id.as_str())])
-        .send()
+        .send(
+            HttpRequest::get("https://api-v2.soundcloud.com/resolve")
+                .query("url", url)
+                .query("client_id", &client_id),
+        )
         .await
         .map_err(|e| HarmonyError::Discovery(format!("Failed to resolve SoundCloud profile: {e}")))?;
-    if resolve_resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
+    if resolve_resp.status() == 429 {
         return Err(HarmonyError::Discovery(
             "SoundCloud rate limit exceeded (429)".into(),
         ));
     }
-    let user: serde_json::Value = resolve_resp
-        .json()
-        .await
+    let user: serde_json::Value = serde_json::from_slice(&resolve_resp.body)
         .map_err(|e| HarmonyError::Discovery(format!("Failed to parse SoundCloud profile: {e}")))?;
 
     if user.get("kind").and_then(|k| k.as_str()) != Some("user") {
@@ -410,25 +409,22 @@ pub(super) async fn scan_soundcloud_page(
 
     // Own uploads only (this endpoint excludes reposts).
     let tracks_resp = client
-        .get(format!(
-            "https://api-v2.soundcloud.com/users/{user_id}/tracks"
-        ))
-        .query(&[
-            ("client_id", client_id.as_str()),
-            ("limit", "50"),
-            ("linked_partitioning", "1"),
-        ])
-        .send()
+        .send(
+            HttpRequest::get(format!(
+                "https://api-v2.soundcloud.com/users/{user_id}/tracks"
+            ))
+            .query("client_id", &client_id)
+            .query("limit", "50")
+            .query("linked_partitioning", "1"),
+        )
         .await
         .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch SoundCloud tracks: {e}")))?;
-    if tracks_resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
+    if tracks_resp.status() == 429 {
         return Err(HarmonyError::Discovery(
             "SoundCloud rate limit exceeded (429)".into(),
         ));
     }
-    let resp: serde_json::Value = tracks_resp
-        .json()
-        .await
+    let resp: serde_json::Value = serde_json::from_slice(&tracks_resp.body)
         .map_err(|e| HarmonyError::Discovery(format!("Failed to parse SoundCloud tracks: {e}")))?;
 
     let mut releases = Vec::new();

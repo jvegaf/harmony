@@ -1,3 +1,5 @@
+use harmony_ports::{HttpClient, HttpRequest};
+
 use crate::error::{HarmonyError, Result};
 
 use super::metadata::{self, build_client, YT_CONSENT_COOKIE};
@@ -18,14 +20,19 @@ pub struct StreamInfo {
 /// to find `trackinfo[].file["mp3-128"]` URLs.
 pub async fn extract_bandcamp_streams(url: &str) -> Result<Vec<StreamInfo>> {
     let client = build_client()?;
-    let html = client
-        .get(url)
-        .send()
+    extract_bandcamp_streams_with(&client, url).await
+}
+
+/// Injectable form used by tests with a fake HTTP client.
+pub async fn extract_bandcamp_streams_with(
+    client: &dyn HttpClient,
+    url: &str,
+) -> Result<Vec<StreamInfo>> {
+    let response = client
+        .send(HttpRequest::get(url))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch Bandcamp page: {e}")))?
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read Bandcamp response: {e}")))?;
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch Bandcamp page: {e}")))?;
+    let html = response.text();
 
     // Try data-tralbum attribute first, then TralbumData JS variable
     let tralbum_json = extract_tralbum_data(&html)
@@ -79,14 +86,20 @@ pub async fn extract_soundcloud_streams(
     cached_client_id: Option<String>,
 ) -> Result<(Vec<StreamInfo>, String)> {
     let client = build_client()?;
-    let html = client
-        .get(url)
-        .send()
+    extract_soundcloud_streams_with(&client, url, cached_client_id).await
+}
+
+/// Injectable form used by tests with a fake HTTP client.
+pub async fn extract_soundcloud_streams_with(
+    client: &dyn HttpClient,
+    url: &str,
+    cached_client_id: Option<String>,
+) -> Result<(Vec<StreamInfo>, String)> {
+    let response = client
+        .send(HttpRequest::get(url))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch SoundCloud page: {e}")))?
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read SoundCloud response: {e}")))?;
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch SoundCloud page: {e}")))?;
+    let html = response.text();
 
     // Extract track data (progressive transcoding URLs + auth tokens) from hydration
     let track_data = extract_sc_track_data(&html)?;
@@ -103,18 +116,18 @@ pub async fn extract_soundcloud_streams(
     // Resolve client_id
     let mut client_id = match cached_client_id {
         Some(cid) => cid,
-        None => resolve_sc_client_id(&client).await?,
+        None => resolve_sc_client_id(client).await?,
     };
 
     // Try to resolve streams; on auth failure, re-resolve client_id and retry once
-    match resolve_sc_streams(&client, &track_data, &client_id).await {
+    match resolve_sc_streams(client, &track_data, &client_id).await {
         Ok(streams) => Ok((streams, client_id)),
         Err(e) => {
             let err_str = e.to_string();
             if err_str.contains("401") || err_str.contains("403") {
                 log::warn!("SoundCloud client_id rejected, re-resolving...");
-                client_id = resolve_sc_client_id(&client).await?;
-                let streams = resolve_sc_streams(&client, &track_data, &client_id).await?;
+                client_id = resolve_sc_client_id(client).await?;
+                let streams = resolve_sc_streams(client, &track_data, &client_id).await?;
                 Ok((streams, client_id))
             } else {
                 Err(e)
@@ -124,15 +137,12 @@ pub async fn extract_soundcloud_streams(
 }
 
 /// Resolve the SoundCloud client_id by fetching JS bundles from soundcloud.com.
-pub async fn resolve_sc_client_id(client: &reqwest::Client) -> Result<String> {
-    let html = client
-        .get("https://soundcloud.com")
-        .send()
+pub async fn resolve_sc_client_id(client: &dyn HttpClient) -> Result<String> {
+    let response = client
+        .send(HttpRequest::get("https://soundcloud.com"))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch SoundCloud homepage: {e}")))?
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read SoundCloud homepage: {e}")))?;
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch SoundCloud homepage: {e}")))?;
+    let html = response.text();
 
     // Find <script crossorigin src="..."> tags pointing to JS bundles
     let script_re = regex::Regex::new(r#"<script[^>]+src="(https://[^"]*\.js)"[^>]*>"#)
@@ -148,11 +158,8 @@ pub async fn resolve_sc_client_id(client: &reqwest::Client) -> Result<String> {
 
     // Check bundles in reverse order (client_id is usually in the last few bundles)
     for script_url in script_urls.iter().rev() {
-        let js = match client.get(script_url).send().await {
-            Ok(resp) => match resp.text().await {
-                Ok(text) => text,
-                Err(_) => continue,
-            },
+        let js = match client.send(HttpRequest::get(script_url)).await {
+            Ok(resp) => resp.text(),
             Err(_) => continue,
         };
 
@@ -414,7 +421,7 @@ fn parse_soundcloud_expiry(stream_url: &str) -> String {
 
 /// Resolve stream URLs by fetching each track's progressive transcoding endpoint.
 async fn resolve_sc_streams(
-    client: &reqwest::Client,
+    client: &dyn HttpClient,
     tracks: &[ScTrackData],
     client_id: &str,
 ) -> Result<Vec<StreamInfo>> {
@@ -437,19 +444,18 @@ async fn resolve_sc_streams(
             format!("{progressive_url}?client_id={client_id}&track_authorization={track_auth}");
 
         let resp = client
-            .get(&api_url)
-            .send()
+            .send(HttpRequest::get(&api_url))
             .await
             .map_err(|e| HarmonyError::Discovery(format!("Failed to resolve SC stream: {e}")))?;
 
-        let status = resp.status();
-        if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
+        if resp.status() == 401 || resp.status() == 403 {
             return Err(HarmonyError::Discovery(format!(
-                "SoundCloud API returned {status}"
+                "SoundCloud API returned {}",
+                resp.status_text()
             )));
         }
 
-        let data: serde_json::Value = resp.json().await.map_err(|e| {
+        let data: serde_json::Value = serde_json::from_slice(&resp.body).map_err(|e| {
             HarmonyError::Discovery(format!("Failed to parse SC stream response: {e}"))
         })?;
 
@@ -494,15 +500,13 @@ pub async fn extract_youtube_streams(url: &str) -> Result<Vec<StreamInfo>> {
     let video_list = if let Some(ref playlist_id) = parsed.playlist_id {
         let client = build_client()?;
         let playlist_url = format!("https://www.youtube.com/playlist?list={playlist_id}");
-        let html = client
-            .get(&playlist_url)
-            .header("Cookie", YT_CONSENT_COOKIE)
-            .send()
+        let response = client
+            .send(
+                HttpRequest::get(&playlist_url).header("Cookie", YT_CONSENT_COOKIE),
+            )
             .await
-            .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube playlist: {e}")))?
-            .text()
-            .await
-            .map_err(|e| HarmonyError::Discovery(format!("Failed to read YouTube playlist: {e}")))?;
+            .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube playlist: {e}")))?;
+        let html = response.text();
 
         let yt_data = metadata::parse_yt_initial_data(&html).ok_or_else(|| {
             HarmonyError::Discovery("Could not find ytInitialData on playlist page".into())
@@ -569,9 +573,10 @@ pub async fn extract_youtube_streams(url: &str) -> Result<Vec<StreamInfo>> {
 pub async fn extract_single_youtube_stream(video_id: &str, position: i32) -> Result<StreamInfo> {
     const MAX_ATTEMPTS: u32 = 2;
 
+    let client = build_client()?;
     let mut last_error =
         HarmonyError::Discovery(format!("All YouTube clients failed for video {video_id}"));
-    let mut session = metadata::yt_session().await;
+    let mut session = metadata::yt_session_with(&client).await;
 
     for config in metadata::YT_CLIENTS {
         for attempt in 0..MAX_ATTEMPTS {
@@ -579,20 +584,11 @@ pub async fn extract_single_youtube_stream(video_id: &str, position: i32) -> Res
                 tokio::time::sleep(metadata::jittered_delay(2000)).await;
             }
 
-            let client =
-                match metadata::build_yt_client_with_config(config, Some(session.jar.clone())) {
-                    Ok(c) => c,
-                    Err(e) => {
-                        last_error = e;
-                        break;
-                    }
-                };
-
             let player = match metadata::fetch_yt_player_response_with_config(
                 &client,
+                &mut session,
                 video_id,
                 config,
-                &session.visitor_data,
             )
             .await
             {
@@ -638,7 +634,7 @@ pub async fn extract_single_youtube_stream(video_id: &str, position: i32) -> Res
             ));
 
             if status == "LOGIN_REQUIRED" {
-                session = metadata::reset_yt_session(&session).await;
+                session = metadata::reset_yt_session_with(&session, &client).await;
                 continue;
             }
             break;

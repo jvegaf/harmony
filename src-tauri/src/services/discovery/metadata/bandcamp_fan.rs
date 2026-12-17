@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use harmony_ports::{HttpClient, HttpRequest};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{HarmonyError, Result};
@@ -179,28 +180,24 @@ struct CollectionItemsRequest<'a> {
 }
 
 /// Fetch a fan page and parse its profile + first collection batch.
-pub async fn fetch_fan_page(client: &reqwest::Client, url: &str) -> Result<FanPage> {
-    let response =
-        client.get(url).send().await.map_err(|e| {
-            HarmonyError::Discovery(format!("Failed to fetch Bandcamp fan page: {e}"))
-        })?;
+pub async fn fetch_fan_page(client: &dyn HttpClient, url: &str) -> Result<FanPage> {
+    let response = client.send(HttpRequest::get(url)).await.map_err(|e| {
+        HarmonyError::Discovery(format!("Failed to fetch Bandcamp fan page: {e}"))
+    })?;
 
-    if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
+    if response.status() == 429 {
         return Err(HarmonyError::Discovery(
             "Bandcamp rate limit exceeded (429)".into(),
         ));
     }
-    if !response.status().is_success() {
+    if !response.is_success() {
         return Err(HarmonyError::Discovery(format!(
             "Bandcamp fan page returned status {}",
-            response.status()
+            response.status_text()
         )));
     }
 
-    let html = response
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read Bandcamp response: {e}")))?;
+    let html = response.text();
 
     let blob = extract_pagedata_blob(&html).ok_or_else(|| {
         HarmonyError::Discovery("No collection data found — is this a Bandcamp fan page URL?".into())
@@ -217,39 +214,35 @@ pub async fn fetch_fan_page(client: &reqwest::Client, url: &str) -> Result<FanPa
 
 /// Fetch one page of collection items past `older_than_token`.
 pub async fn fetch_collection_batch(
-    client: &reqwest::Client,
+    client: &dyn HttpClient,
     fan_id: i64,
     older_than_token: &str,
     count: u32,
 ) -> Result<FanCollectionBatch> {
+    let body = serde_json::to_vec(&CollectionItemsRequest {
+        fan_id,
+        older_than_token,
+        count,
+    })
+    .map_err(|e| HarmonyError::Discovery(format!("Failed to encode collection request: {e}")))?;
     let response = client
-        .post(FAN_COLLECTION_API_URL)
-        .json(&CollectionItemsRequest {
-            fan_id,
-            older_than_token,
-            count,
-        })
-        .send()
+        .send(HttpRequest::post(FAN_COLLECTION_API_URL, body))
         .await
         .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch Bandcamp collection: {e}")))?;
 
-    if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
+    if response.status() == 429 {
         return Err(HarmonyError::Discovery(
             "Bandcamp rate limit exceeded (429)".into(),
         ));
     }
-    if !response.status().is_success() {
+    if !response.is_success() {
         return Err(HarmonyError::Discovery(format!(
             "Bandcamp collection API returned status {}",
-            response.status()
+            response.status_text()
         )));
     }
 
-    let body = response
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read Bandcamp response: {e}")))?;
-    parse_collection_batch(&body)
+    parse_collection_batch(&response.text())
 }
 
 /// Extract the JSON string from the fan page's `<div id="pagedata" data-blob="...">`.

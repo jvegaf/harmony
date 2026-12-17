@@ -11,6 +11,8 @@
 //! caller's IP (common for datacenter ranges) rather than a protocol change; the workflow
 //! reports those as warnings instead of opening an issue.
 
+use harmony_ports::HttpRequest;
+
 use super::discogs::fetch_discogs;
 use super::youtube::{extract_playlist_videos, parse_playlist_header, parse_yt_initial_data};
 use super::{build_client, YT_CONSENT_COOKIE};
@@ -40,27 +42,20 @@ async fn canary_youtube_stream_extraction() {
         match extract_single_youtube_stream(video_id, 1).await {
             Ok(stream) => {
                 let client = build_client().expect("client");
-                let mut req = client
-                    .get(&stream.stream_url)
-                    .header("Range", "bytes=0-1023");
+                let mut req = HttpRequest::get(&stream.stream_url).header("Range", "bytes=0-1023");
                 if let Some(ua) = &stream.proxy_ua {
                     req = req.header("User-Agent", ua);
                 }
-                match req.send().await {
-                    Ok(resp) if resp.status().as_u16() == 206 => {
-                        let ct = resp
-                            .headers()
-                            .get("Content-Type")
-                            .and_then(|v| v.to_str().ok())
-                            .unwrap_or_default()
-                            .to_string();
+                match client.send(req).await {
+                    Ok(resp) if resp.status() == 206 => {
+                        let ct = resp.header("Content-Type").unwrap_or_default().to_string();
                         if !ct.starts_with("audio/") {
                             failures.push(format!("{video_id}: CDN served content-type {ct:?}"));
                         }
                     }
                     Ok(resp) => failures.push(format!(
                         "{video_id}: CDN range request answered {}",
-                        resp.status()
+                        resp.status_text()
                     )),
                     Err(e) => failures.push(format!("{video_id}: CDN request failed: {e}")),
                 }
@@ -92,17 +87,14 @@ async fn canary_youtube_stream_extraction() {
 #[ignore]
 async fn canary_youtube_playlist_page() {
     let client = build_client().expect("client");
-    let html = client
-        .get(format!(
+    let response = client
+        .send(HttpRequest::get(format!(
             "https://www.youtube.com/playlist?list={CANARY_PLAYLIST_ID}"
         ))
-        .header("Cookie", YT_CONSENT_COOKIE)
-        .send()
+        .header("Cookie", YT_CONSENT_COOKIE))
         .await
-        .expect("playlist page request")
-        .text()
-        .await
-        .expect("playlist page body");
+        .expect("playlist page request");
+    let html = response.text();
 
     let yt_data = parse_yt_initial_data(&html).expect("ytInitialData missing from playlist page");
     let (title, owner) = parse_playlist_header(&yt_data);

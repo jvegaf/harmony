@@ -45,14 +45,17 @@ impl DiscoveryService {
     /// its thumb 404s, which lands on the idempotent fast path and heals the thumb here.
     async fn ensure_artwork_thumb(&self, release_id: &str, ext: &str) {
         let thumb_path = self.artwork_thumb_path(release_id);
-        if thumb_path.exists() {
+        if self.files.exists(&thumb_path) {
             return;
+        }
+        if let Some(dir) = thumb_path.parent() {
+            if let Err(e) = self.files.create_dir_all(dir) {
+                log::warn!("Artwork thumb backfill for {release_id} failed: {e}");
+                return;
+            }
         }
         let full_path = self.artwork_cache_path(release_id, ext);
         let result = tokio::task::spawn_blocking(move || {
-            if let Some(dir) = thumb_path.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
             let img = image::open(&full_path)
                 .map_err(|e| std::io::Error::other(format!("decode failed: {e}")))?;
             img.thumbnail(THUMB_SIZE, THUMB_SIZE)
@@ -70,19 +73,7 @@ impl DiscoveryService {
     /// `(ext, file_size)` if a cover is cached on disk for this release. Called per
     /// visible row while scrolling — runs on a pooled reader.
     pub fn get_cached_artwork_meta(&self, release_id: &str) -> Result<Option<(String, i64)>> {
-        self.db.read(|conn| {
-            let result = conn.query_row(
-                "SELECT ext, file_size FROM discovery_artwork_cache WHERE release_id = ?1",
-                [release_id],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
-            );
-
-            match result {
-                Ok(meta) => Ok(Some(meta)),
-                Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-                Err(e) => Err(HarmonyError::Database(e)),
-            }
-        })
+        Ok(self.repo.cached_artwork_meta(release_id)?)
     }
 
     /// Record that a cover was cached to disk (sets `cached_at` + `last_accessed_at` to now).
@@ -92,29 +83,17 @@ impl DiscoveryService {
         ext: &str,
         file_size: i64,
     ) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
         let now = chrono::Utc::now().to_rfc3339();
-        conn.execute(
-            "INSERT OR REPLACE INTO discovery_artwork_cache
-             (release_id, ext, file_size, cached_at, last_accessed_at)
-             VALUES (?1, ?2, ?3, ?4, ?4)",
-            rusqlite::params![release_id, ext, file_size, now],
-        )?;
-
-        Ok(())
+        Ok(self
+            .repo
+            .save_artwork_cache_entry(release_id, ext, file_size, &now)?)
     }
 
     /// Bump `last_accessed_at` for a cached cover so LRU eviction reflects real display.
     /// Best-effort: a missing row (never cached) is a silent no-op.
     pub fn touch_artwork_cache_access(&self, release_id: &str) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
         let now = chrono::Utc::now().to_rfc3339();
-        conn.execute(
-            "UPDATE discovery_artwork_cache SET last_accessed_at = ?2 WHERE release_id = ?1",
-            rusqlite::params![release_id, now],
-        )?;
-        Ok(())
+        Ok(self.repo.touch_artwork_cache_access(release_id, &now)?)
     }
 
     /// Total cached bytes as tracked in the DB (`SUM(file_size)`). Microseconds vs the
@@ -122,12 +101,7 @@ impl DiscoveryService {
     /// EVERY cover write (i.e. while scrolling an uncached feed), so it must not touch
     /// the filesystem.
     fn artwork_cache_tracked_size(&self) -> Result<i64> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        Ok(conn.query_row(
-            "SELECT COALESCE(SUM(file_size), 0) FROM discovery_artwork_cache",
-            [],
-            |r| r.get(0),
-        )?)
+        Ok(self.repo.artwork_cache_tracked_size()?)
     }
 
     /// Evict least-recently-accessed covers until the total on-disk artwork cache is under the
@@ -145,39 +119,18 @@ impl DiscoveryService {
         // Oldest-accessed first, bounded — one enforce pass never needs more victims
         // than this (covers are small), and an unbounded full-table scan per write
         // amplifies exactly the scroll that triggers it.
-        let victims: Vec<(String, String, i64)> = {
-            let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-            let mut stmt = conn.prepare(
-                "SELECT release_id, ext, file_size FROM discovery_artwork_cache
-                 ORDER BY last_accessed_at ASC LIMIT 50",
-            )?;
-            let rows = stmt.query_map([], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, i64>(2)?,
-                ))
-            })?;
-            rows.collect::<std::result::Result<Vec<_>, _>>()?
-        };
+        let victims = self.repo.artwork_cache_victims()?;
 
         for (release_id, ext, file_size) in victims {
             if total <= cap {
                 break;
             }
             let path = self.artwork_cache_path(&release_id, &ext);
-            if let Err(e) = std::fs::remove_file(&path) {
-                if e.kind() != std::io::ErrorKind::NotFound {
-                    log::warn!("Failed to evict cached artwork {}: {e}", path.display());
-                }
+            if let Err(e) = self.files.remove_file(&path) {
+                log::warn!("Failed to evict cached artwork {}: {e}", path.display());
             }
-            let _ = std::fs::remove_file(self.artwork_thumb_path(&release_id));
-            if let Ok(conn) = self.conn.lock() {
-                let _ = conn.execute(
-                    "DELETE FROM discovery_artwork_cache WHERE release_id = ?1",
-                    [release_id.as_str()],
-                );
-            }
+            let _ = self.files.remove_file(&self.artwork_thumb_path(&release_id));
+            let _ = self.repo.delete_artwork_cache_entry(&release_id);
             total -= file_size;
         }
 
@@ -197,19 +150,11 @@ impl DiscoveryService {
             .unwrap_or_else(|| "webp".to_string());
 
         let path = self.artwork_cache_path(release_id, &ext);
-        if let Err(e) = std::fs::remove_file(&path) {
-            if e.kind() != std::io::ErrorKind::NotFound {
-                log::warn!("Failed to delete cached artwork {}: {e}", path.display());
-            }
+        if let Err(e) = self.files.remove_file(&path) {
+            log::warn!("Failed to delete cached artwork {}: {e}", path.display());
         }
-        let _ = std::fs::remove_file(self.artwork_thumb_path(release_id));
-
-        if let Ok(conn) = self.conn.lock() {
-            let _ = conn.execute(
-                "DELETE FROM discovery_artwork_cache WHERE release_id = ?1",
-                [release_id],
-            );
-        }
+        let _ = self.files.remove_file(&self.artwork_thumb_path(release_id));
+        let _ = self.repo.delete_artwork_cache_entry(release_id);
 
         Ok(())
     }
@@ -218,13 +163,9 @@ impl DiscoveryService {
     pub fn get_artwork_cache_total_size(&self) -> Result<i64> {
         let cache_dir = self.artwork_cache_dir();
         let mut total: i64 = 0;
-        if let Ok(entries) = std::fs::read_dir(&cache_dir) {
-            for entry in entries.flatten() {
-                if entry.path().is_file() {
-                    if let Ok(meta) = entry.metadata() {
-                        total += meta.len() as i64;
-                    }
-                }
+        for path in self.files.read_dir_files(&cache_dir) {
+            if self.files.is_file(&path) {
+                total += self.files.metadata_len(&path).unwrap_or(0) as i64;
             }
         }
         Ok(total)
@@ -233,34 +174,24 @@ impl DiscoveryService {
     /// Delete all cached cover files from disk and clear the DB table.
     pub fn clear_artwork_cache(&self) -> Result<()> {
         let cache_dir = self.artwork_cache_dir();
-        if let Ok(entries) = std::fs::read_dir(&cache_dir) {
-            for entry in entries.flatten() {
-                if entry.path().is_file() {
-                    if let Err(e) = std::fs::remove_file(entry.path()) {
-                        log::warn!(
-                            "Failed to delete cached artwork {}: {e}",
-                            entry.path().display()
-                        );
-                    }
+        for path in self.files.read_dir_files(&cache_dir) {
+            if self.files.is_file(&path) {
+                if let Err(e) = self.files.remove_file(&path) {
+                    log::warn!("Failed to delete cached artwork {}: {e}", path.display());
                 }
             }
         }
         // Derived thumbnails live in a subdirectory the file loop above doesn't descend into.
-        if let Err(e) = std::fs::remove_dir_all(cache_dir.join("thumbs")) {
-            if e.kind() != std::io::ErrorKind::NotFound {
-                log::warn!("Failed to clear artwork thumbnails: {e}");
-            }
+        if let Err(e) = self.files.remove_dir_all(&cache_dir.join("thumbs")) {
+            log::warn!("Failed to clear artwork thumbnails: {e}");
         }
 
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        conn.execute("DELETE FROM discovery_artwork_cache", [])?;
-
-        Ok(())
+        Ok(self.repo.clear_artwork_cache()?)
     }
 
     /// Download-to-disk workhorse for offline album art. Idempotent: if a cover is already
     /// cached, just bumps its access time and returns the relative path. Otherwise fetches the
-    /// release's remote `artwork_url` via reqwest, re-encodes to 500x500 WEBP (falling back to
+    /// release's remote `artwork_url` via the HTTP port, re-encodes to 500x500 WEBP (falling back to
     /// the original bytes if decode/encode fails), writes it under `discovery/artwork/`, records
     /// the entry, and enforces the cache cap. Returns the relative cache path, or `None` when the
     /// release has no `artwork_url` or the fetch fails — the UI then falls back to the remote URL.
@@ -313,27 +244,24 @@ impl DiscoveryService {
         }
 
         // Look up the remote URL (skip silently if the release is gone or has none).
-        let artwork_url: Option<String> = self.db.read(|conn| {
-            match conn.query_row(
-                "SELECT artwork_url FROM discovery_releases WHERE id = ?1",
-                [release_id],
-                |row| row.get::<_, Option<String>>(0),
-            ) {
-                Ok(v) => Ok(v),
-                Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-                Err(e) => Err(HarmonyError::Database(e)),
-            }
-        })?;
+        let artwork_url = self.repo.release_artwork_url(release_id)?;
         let Some(artwork_url) = artwork_url.filter(|u| !u.is_empty()) else {
             return Ok(None);
         };
 
         // Fetch the bytes server-side (JS can't persist to app-data, and the WebView CSP
         // `connect-src` won't allow the fetch).
-        let resp = match self.artwork_http.get(&artwork_url).send().await {
-            Ok(r) if r.status().is_success() => r,
+        let resp = match self
+            .http
+            .send(harmony_ports::HttpRequest::get(&artwork_url))
+            .await
+        {
+            Ok(r) if r.is_success() => r,
             Ok(r) => {
-                log::warn!("Artwork fetch for {release_id} returned {}", r.status());
+                log::warn!(
+                    "Artwork fetch for {release_id} returned {}",
+                    r.status_text()
+                );
                 return Ok(None);
             }
             Err(e) => {
@@ -341,21 +269,11 @@ impl DiscoveryService {
                 return Ok(None);
             }
         };
-        let content_type = resp
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_string);
-        let bytes = match resp.bytes().await {
-            Ok(b) => b.to_vec(),
-            Err(e) => {
-                log::warn!("Artwork read for {release_id} failed: {e}");
-                return Ok(None);
-            }
-        };
+        let content_type = resp.header("content-type").map(str::to_string);
+        let bytes = resp.body;
 
         let cache_dir = self.artwork_cache_dir();
-        if let Err(e) = std::fs::create_dir_all(&cache_dir) {
+        if let Err(e) = self.files.create_dir_all(&cache_dir) {
             log::warn!("Failed to create artwork cache dir: {e}");
             return Ok(None);
         }
@@ -368,6 +286,9 @@ impl DiscoveryService {
         // back to the full cover and re-requests the thumb, which heals via `ensure_artwork_thumb`).
         let webp_path = self.artwork_cache_path(release_id, "webp");
         let thumb_path = self.artwork_thumb_path(release_id);
+        if let Some(dir) = thumb_path.parent() {
+            let _ = self.files.create_dir_all(dir);
+        }
         let (bytes, encoded) = match tokio::task::spawn_blocking(move || {
             let encoded = image::load_from_memory(&bytes).ok().and_then(|img| {
                 let thumb = img.thumbnail(THUMB_SIZE, THUMB_SIZE);
@@ -378,9 +299,6 @@ impl DiscoveryService {
                 };
                 let saved = img.save_with_format(&webp_path, ImageFormat::WebP).ok();
                 if saved.is_some() {
-                    if let Some(dir) = thumb_path.parent() {
-                        let _ = std::fs::create_dir_all(dir);
-                    }
                     let _ = thumb.save_with_format(&thumb_path, ImageFormat::WebP);
                 }
                 saved
@@ -398,14 +316,16 @@ impl DiscoveryService {
 
         let (ext, file_size) = if encoded.is_some() {
             let path = self.artwork_cache_path(release_id, "webp");
-            let size = std::fs::metadata(&path)
-                .map(|m| m.len() as i64)
+            let size = self
+                .files
+                .metadata_len(&path)
+                .map(|len| len as i64)
                 .unwrap_or(bytes.len() as i64);
             ("webp".to_string(), size)
         } else {
             let ext = ext_from_content_type(content_type.as_deref());
             let path = self.artwork_cache_path(release_id, &ext);
-            if let Err(e) = std::fs::write(&path, &bytes) {
+            if let Err(e) = self.files.write(&path, &bytes) {
                 log::warn!("Failed to write cached artwork {}: {e}", path.display());
                 return Ok(None);
             }
