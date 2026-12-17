@@ -1963,7 +1963,9 @@ dependencies = [
  "env_logger",
  "flate2",
  "harmony-codec",
+ "harmony-db",
  "harmony-domain",
+ "harmony-error",
  "harmony-ports",
  "image",
  "lofty",
@@ -2014,6 +2016,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "harmony-db"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "harmony-domain",
+ "harmony-error",
+ "harmony-ports",
+ "log",
+ "rusqlite",
+ "serde_json",
+ "uuid",
+ "walkdir",
+]
+
+[[package]]
 name = "harmony-domain"
 version = "0.1.0"
 dependencies = [
@@ -2022,6 +2039,17 @@ dependencies = [
  "serde_json",
  "ts-rs",
  "uuid",
+]
+
+[[package]]
+name = "harmony-error"
+version = "0.1.0"
+dependencies = [
+ "harmony-codec",
+ "harmony-ports",
+ "rusqlite",
+ "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

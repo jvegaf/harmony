@@ -2,16 +2,21 @@ pub mod analysis_repo;
 pub mod backup_repo;
 pub mod collection_repo;
 pub mod cue_repo;
+pub mod dedupe;
 pub mod diagnostics_repo;
 pub mod discovery_repo;
+pub mod discovery_sql;
+pub mod expansion;
 pub mod export_repo;
 pub mod follow_repo;
 pub mod handle;
 mod key_provider;
 pub mod library_repo;
 pub mod playlist_repo;
+pub mod renormalize;
 pub mod schema;
 pub mod settings_repo;
+pub mod smart_rules;
 pub mod sync_repo;
 pub mod tag_repo;
 pub mod traktor_repo;
@@ -20,7 +25,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use crate::error::{HarmonyError, Result};
+use harmony_error::{HarmonyError, Result};
 
 /// Database file name. Renamed from the legacy product name; see [`adopt_legacy_db_files`].
 pub const DB_FILE: &str = "harmony.db";

@@ -1,18 +1,17 @@
 pub mod adapters;
 mod artwork_cache;
 mod audio_cache;
-mod dedupe;
 #[cfg(test)]
 mod fake_tests;
 mod release_crud;
 mod release_ops;
-mod renormalize;
 mod stream_cache;
 mod track_tags;
 
-pub use dedupe::dedupe_discovery_tracks;
-pub use renormalize::renormalize_release_urls;
-pub use track_tags::{attach_track_tags, repoint_track_junctions};
+// The launch-heal SQL and the tag/repoint queries now live in `harmony-db`.
+// These thin aliases keep the existing composition-root call paths unchanged.
+pub use crate::db::dedupe::dedupe_discovery_tracks;
+pub use crate::db::renormalize::renormalize_release_urls;
 
 pub mod metadata;
 pub mod n_transform;
@@ -32,7 +31,7 @@ use crate::db::Db;
 use crate::error::{HarmonyError, Result};
 use crate::models::{
     DiscoveryFilter, DiscoveryRelease, DiscoveryReleaseCreate, DiscoveryReleaseUpdate,
-    DiscoveryTrack, DiscoveryTrackCreate, Tag,
+    DiscoveryTrack, DiscoveryTrackCreate,
 };
 use crate::services::ArtworkService;
 
@@ -187,20 +186,7 @@ impl DiscoveryService {
 /// normalized URL. Stored on imported releases as `source_page_url` so a label follow
 /// matches every release scanned from the page, even those on other artist subdomains.
 pub(crate) fn followable_page_url(page_url: &str, source_type: &str) -> Option<String> {
-    let normalized = normalize_url(page_url);
-    let (scheme, rest) = normalized.split_once("://")?;
-    let (authority, path) = match rest.split_once('/') {
-        Some((a, p)) => (a, p),
-        None => (rest, ""),
-    };
-    match source_type {
-        "bandcamp" => Some(format!("{scheme}://{authority}")),
-        "soundcloud" => {
-            let seg = path.split('/').find(|s| !s.is_empty())?;
-            Some(format!("{scheme}://{authority}/{seg}"))
-        }
-        _ => Some(normalized),
-    }
+    harmony_domain::followable_page_url(page_url, source_type)
 }
 
 /// Normalize a URL for consistent storage and deduplication.
@@ -211,92 +197,11 @@ pub(crate) fn followable_page_url(page_url: &str, source_type: &str) -> Option<S
 ///   (never identity-bearing there — label pages link with `?label=…&tab=music`)
 /// - Removes common tracking query parameters everywhere else
 pub(crate) fn normalize_url(url: &str) -> String {
-    let url = url.trim();
-    let decoded;
-    let url = if url.contains("&amp;") || url.contains("&#38;") || url.contains("&#x26;") {
-        decoded = url
-            .replace("&amp;", "&")
-            .replace("&#38;", "&")
-            .replace("&#x26;", "&");
-        decoded.as_str()
-    } else {
-        url
-    };
-
-    // Parse into parts: scheme, domain, path+query
-    let (scheme, rest) = match url.find("://") {
-        Some(i) => (&url[..i], &url[i + 3..]),
-        None => return url.to_string(),
-    };
-
-    let (authority, path_and_query) = match rest.find('/') {
-        Some(i) => (&rest[..i], &rest[i..]),
-        None => (rest, "/"),
-    };
-
-    // Lowercase the authority (domain + optional port)
-    let authority_lower = authority.to_lowercase();
-
-    // Split path from query
-    let (path, query) = match path_and_query.find('?') {
-        Some(i) => (&path_and_query[..i], Some(&path_and_query[i + 1..])),
-        None => (path_and_query, None),
-    };
-
-    // Strip trailing slashes from path (but keep at least "/")
-    let path = path.trim_end_matches('/');
-    let path = if path.is_empty() { "" } else { path };
-
-    // Bandcamp album/track pages (including custom artist domains) are fully
-    // identified by host + path; any query is navigation chrome.
-    if path.starts_with("/album/") || path.starts_with("/track/") {
-        return format!("{scheme}://{authority_lower}{path}");
-    }
-
-    // Filter out tracking query params
-    let tracking_params: &[&str] = &[
-        "utm_source",
-        "utm_medium",
-        "utm_campaign",
-        "utm_content",
-        "utm_term",
-        "ref",
-        "fbclid",
-        "si",
-        "feature",
-    ];
-
-    let filtered_query = query
-        .map(|q| {
-            q.split('&')
-                .filter(|param| {
-                    let key = param.split('=').next().unwrap_or("");
-                    !tracking_params.contains(&key)
-                })
-                .collect::<Vec<_>>()
-                .join("&")
-        })
-        .filter(|q| !q.is_empty());
-
-    match filtered_query {
-        Some(q) => format!("{scheme}://{authority_lower}{path}?{q}"),
-        None => format!("{scheme}://{authority_lower}{path}"),
-    }
+    harmony_domain::normalize_url(url)
 }
 
 pub(crate) fn detect_source_type(url: &str) -> String {
-    let url_lower = url.to_lowercase();
-    if url_lower.contains("bandcamp.com") {
-        "bandcamp".to_string()
-    } else if url_lower.contains("soundcloud.com") {
-        "soundcloud".to_string()
-    } else if url_lower.contains("youtube.com") || url_lower.contains("youtu.be") {
-        "youtube".to_string()
-    } else if url_lower.contains("discogs.com") {
-        "discogs".to_string()
-    } else {
-        "other".to_string()
-    }
+    harmony_domain::detect_source_type(url)
 }
 
 #[cfg(test)]

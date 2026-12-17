@@ -5,7 +5,6 @@ use std::sync::{Arc, Mutex};
 use harmony_ports::{PortError, Result, SettingValue, SettingsRepository};
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::services::settings::IntoSettingsRepository;
 
 /// Adapts the app's shared SQLite connection to the settings port.
 pub struct SqliteSettingsRepository {
@@ -53,12 +52,6 @@ impl SettingsRepository for SqliteSettingsRepository {
         )
         .map_err(|e| PortError::Database(e.to_string()))?;
         Ok(())
-    }
-}
-
-impl IntoSettingsRepository for Arc<Mutex<Connection>> {
-    fn into_settings_repository(self) -> Arc<dyn SettingsRepository> {
-        Arc::new(SqliteSettingsRepository::new(self))
     }
 }
 

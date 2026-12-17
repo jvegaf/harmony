@@ -1,13 +1,14 @@
 mod crud;
 #[cfg(test)]
 mod fake_repo;
-mod expansion;
 mod movement;
 mod releases;
 mod smart;
 mod tracks;
 
-pub use expansion::{expand_release_memberships, expand_release_memberships_for};
+// Membership-expansion SQL now lives in `harmony-db`; keep the existing
+// composition-root call path unchanged.
+pub use crate::db::expansion::expand_release_memberships;
 
 use std::sync::Arc;
 
@@ -18,7 +19,6 @@ use crate::models::{
     AddToPlaylistResult, DiscoveryRelease, MoveConflict, MovePlaylistResult, Playlist,
     PlaylistCoverArt, SmartRules, Track,
 };
-use crate::services::smart_rules;
 
 pub struct PlaylistService {
     repo: Arc<dyn PlaylistRepository>,

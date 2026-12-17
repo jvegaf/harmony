@@ -1,7 +1,7 @@
 pub mod heal;
 pub mod state;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use harmony_ports::{
     AnalysisRepository, AudioOutputPort, BackupRepository, CollectionRepository, CueRepository,
@@ -38,6 +38,168 @@ use crate::{
     AvatarCache, BulkImportCancelFlag, EnrichmentSkipIds, ProxyRestartSignal, ProxyServerPort,
     ScanEnrichmentCache, ScanPageCancelFlag, StreamFetchPermits,
 };
+
+// Construction bridges for legacy callers that still hold the shared connection.
+// The traits live with their services; the concrete SQLite adapters live in harmony-db,
+// so the wiring belongs here in the composition root, not in either crate.
+impl crate::services::library::IntoLibraryPorts for Arc<Mutex<rusqlite::Connection>> {
+    fn into_library_ports(
+        self,
+        app_data_dir: &std::path::Path,
+        file_tags: FileTagsService,
+    ) -> crate::services::library::LibraryPorts {
+        use crate::services::library::adapters::{
+            RealArtworkStore, RealAudioFileReader, RealAudioFileWriter, RealFileSystem,
+        };
+        let repo = Arc::new(crate::db::library_repo::SqliteLibraryRepository::new(
+            self.clone(),
+        ));
+        let dir = app_data_dir.to_path_buf();
+        crate::services::library::LibraryPorts {
+            tracks: repo.clone(),
+            writes: repo.clone(),
+            imports: repo.clone(),
+            artwork_db: repo.clone(),
+            roots: repo,
+            settings: Arc::new(crate::db::settings_repo::SqliteSettingsRepository::new(
+                self.clone(),
+            )),
+            files: Arc::new(RealFileSystem),
+            audio_reader: Arc::new(RealAudioFileReader),
+            audio_writer: Arc::new(RealAudioFileWriter::new(file_tags.clone())),
+            artwork: Arc::new(RealArtworkStore::new(dir)),
+            #[cfg(test)]
+            legacy_conn: Some(self),
+        }
+    }
+}
+
+impl crate::services::analysis::IntoAnalysisPorts for Arc<Mutex<rusqlite::Connection>> {
+    fn into_analysis_ports(self) -> AnalysisPorts {
+        let repo: Arc<dyn AnalysisRepository> = Arc::new(
+            crate::db::analysis_repo::SqliteAnalysisRepository::new(self.clone()),
+        );
+        AnalysisPorts {
+            repo,
+            legacy: Some(self),
+        }
+    }
+}
+
+impl crate::services::collection::IntoCollectionPorts for Arc<Mutex<rusqlite::Connection>> {
+    fn into_collection_ports(self, _app_data_dir: &std::path::Path) -> CollectionPorts {
+        CollectionPorts {
+            repo: Arc::new(crate::db::collection_repo::SqliteCollectionRepository::new(
+                self.clone(),
+            )),
+            legacy: Some(self),
+        }
+    }
+}
+
+impl crate::services::follow::IntoFollowPorts for Arc<Mutex<rusqlite::Connection>> {
+    fn into_follow_ports(self, _app_data_dir: &std::path::Path) -> FollowPorts {
+        FollowPorts {
+            repo: Arc::new(crate::db::follow_repo::SqliteFollowRepository::new(
+                self.clone(),
+            )),
+            legacy: Some(self),
+        }
+    }
+}
+
+impl crate::services::playlist::IntoPlaylistRepository for Arc<Mutex<rusqlite::Connection>> {
+    fn into_playlist_repository(self) -> Arc<dyn PlaylistRepository> {
+        Arc::new(crate::db::playlist_repo::SqlitePlaylistRepository::new(self))
+    }
+}
+
+impl crate::services::settings::IntoSettingsRepository for Arc<Mutex<rusqlite::Connection>> {
+    fn into_settings_repository(self) -> Arc<dyn SettingsRepository> {
+        Arc::new(crate::db::settings_repo::SqliteSettingsRepository::new(self))
+    }
+}
+
+impl crate::services::tag::IntoTagsRepository for Arc<Mutex<rusqlite::Connection>> {
+    fn into_tags_repository(self) -> Arc<dyn TagRepository> {
+        Arc::new(crate::db::tag_repo::SqliteTagRepository::new(self))
+    }
+}
+
+impl crate::services::cue::IntoCueRepository for Arc<Mutex<rusqlite::Connection>> {
+    fn into_cue_repository(self) -> Arc<dyn CueRepository> {
+        Arc::new(crate::db::cue_repo::SqliteCueRepository::new(self))
+    }
+}
+
+impl crate::services::export::IntoExportRepository for Arc<Mutex<rusqlite::Connection>> {
+    fn into_export_repository(self) -> Arc<dyn ExportRepository> {
+        Arc::new(crate::db::export_repo::SqliteExportRepository::new(self))
+    }
+}
+
+impl crate::services::export::IntoExportPorts for Arc<Mutex<rusqlite::Connection>> {
+    fn into_export_ports(self) -> ExportPorts {
+        let repo: Arc<dyn ExportRepository> = Arc::new(
+            crate::db::export_repo::SqliteExportRepository::new(self.clone()),
+        );
+        ExportPorts {
+            repo,
+            files: Arc::new(RealExportFileSystem),
+            device: Arc::new(RealExportDevice),
+        }
+    }
+}
+
+impl crate::services::discovery::IntoDiscoveryPorts for Arc<Mutex<rusqlite::Connection>> {
+    fn into_discovery_ports(self, _app_data_dir: &std::path::Path) -> DiscoveryPorts {
+        DiscoveryPorts {
+            repo: Arc::new(crate::db::discovery_repo::SqliteDiscoveryRepository::with_db(
+                crate::db::Db::from_writer(self.clone()),
+            )),
+            http: Arc::new(RealHttpClient::new().unwrap_or_default()),
+            files: Arc::new(RealDiscoveryFileSystem),
+            settings: Arc::new(crate::db::settings_repo::SqliteSettingsRepository::new(
+                self.clone(),
+            )),
+            legacy: Some(DiscoveryLegacy {
+                db: crate::db::Db::from_writer(self.clone()),
+                conn: self,
+            }),
+        }
+    }
+}
+
+impl crate::services::discovery::IntoDiscoveryPorts for crate::db::Db {
+    fn into_discovery_ports(self, _app_data_dir: &std::path::Path) -> DiscoveryPorts {
+        let conn = self.writer();
+        DiscoveryPorts {
+            repo: Arc::new(crate::db::discovery_repo::SqliteDiscoveryRepository::with_db(self)),
+            http: Arc::new(RealHttpClient::new().unwrap_or_default()),
+            files: Arc::new(RealDiscoveryFileSystem),
+            settings: Arc::new(crate::db::settings_repo::SqliteSettingsRepository::new(
+                conn.clone(),
+            )),
+            legacy: Some(DiscoveryLegacy {
+                db: crate::db::Db::from_writer(conn.clone()),
+                conn,
+            }),
+        }
+    }
+}
+
+impl crate::services::backup::IntoBackupPorts for Arc<Mutex<rusqlite::Connection>> {
+    fn into_backup_ports(self) -> BackupPorts {
+        let repo: Arc<dyn BackupRepository> = Arc::new(
+            crate::db::backup_repo::SqliteBackupRepository::new(self.clone()),
+        );
+        BackupPorts {
+            repo,
+            files: Arc::new(RealBackupFileSystem),
+            legacy: Some(self),
+        }
+    }
+}
 
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Get Tauri's app data directory
@@ -84,7 +246,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Composition root for Traktor import: the service holds only the import port; the
     // SQLite adapter owns the two direct writes and delegates to the ported services.
     let traktor_repository: Arc<dyn TraktorImportRepository> = Arc::new(
-        db::traktor_repo::SqliteTraktorRepository::new(conn.clone(), library_service.clone()),
+        services::traktor_import::SqliteTraktorRepository::new(conn.clone(), library_service.clone()),
     );
     let traktor_import_service =
         services::traktor_import::TraktorImportService::with_repo(traktor_repository);

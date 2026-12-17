@@ -18,7 +18,6 @@ use harmony_domain::{
 use harmony_ports::{BackupArtworkPaths, BackupRepository, PortError, Result};
 use rusqlite::{params, Connection};
 
-use crate::services::backup::{BackupPorts, IntoBackupPorts, RealBackupFileSystem};
 
 /// Adapts the app's shared SQLite connection to the backup port.
 pub struct SqliteBackupRepository {
@@ -1135,16 +1134,4 @@ fn topological_sort_playlists(playlists: &[Playlist]) -> Vec<Playlist> {
     }
 
     result
-}
-
-impl IntoBackupPorts for Arc<Mutex<Connection>> {
-    fn into_backup_ports(self) -> BackupPorts {
-        let repo: Arc<dyn BackupRepository> =
-            Arc::new(SqliteBackupRepository::new(self.clone()));
-        BackupPorts {
-            repo,
-            files: Arc::new(RealBackupFileSystem),
-            legacy: Some(self),
-        }
-    }
 }

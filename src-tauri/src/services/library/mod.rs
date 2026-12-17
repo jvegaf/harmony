@@ -13,9 +13,10 @@ mod roots;
 mod scan;
 mod update;
 
-use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+#[cfg(test)]
+use rusqlite::Connection;
 #[cfg(test)]
 use std::sync::Mutex;
 
@@ -71,13 +72,6 @@ pub trait IntoLibraryPorts {
     fn into_library_ports(self, app_data_dir: &Path, file_tags: FileTagsService) -> LibraryPorts;
 }
 
-/// Bridge for callers that still open their own SQLite transaction and need to insert
-/// one track. Implemented by the SQLite adapter; the service keeps no SQL and no
-/// dependency on the database crate.
-pub(crate) trait InsertTrackRow {
-    fn insert_track_row(&self, track: &Track) -> harmony_ports::Result<()>;
-}
-
 impl IntoLibraryPorts for LibraryPorts {
     fn into_library_ports(self, _app_data_dir: &Path, _file_tags: FileTagsService) -> LibraryPorts {
         self
@@ -108,15 +102,6 @@ impl LibraryService {
         file_tags: FileTagsService,
     ) -> Self {
         Self::with_ports(ports.into_library_ports(&app_data_dir, file_tags))
-    }
-
-    /// Insert or update a track row on a caller-supplied connection.
-    ///
-    /// Kept for out-of-scope callers that still hold a connection (e.g. the Traktor
-    /// import service). They must open their own transaction; this helper preserves the
-    /// original statement and its root-assignment semantics.
-    pub fn insert_track_in(conn: &Connection, track: &Track) -> Result<()> {
-        Ok(InsertTrackRow::insert_track_row(conn, track)?)
     }
 
     /// Insert one track through the import port (used by tests).

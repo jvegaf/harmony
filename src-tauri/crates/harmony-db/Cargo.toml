@@ -1,0 +1,17 @@
+[package]
+name = "harmony-db"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+harmony-domain = { path = "../harmony-domain" }
+harmony-error = { path = "../harmony-error" }
+harmony-ports = { path = "../harmony-ports" }
+chrono = { version = "0.4.42", features = ["serde"] }
+log = "0.4.29"
+rusqlite = { version = "0.38.0", features = [
+  "bundled-sqlcipher-vendored-openssl",
+] }
+serde_json = "1.0.145"
+uuid = { version = "1.19.0", features = ["v4", "v5", "serde"] }
+walkdir = { version = "2.5.0" }

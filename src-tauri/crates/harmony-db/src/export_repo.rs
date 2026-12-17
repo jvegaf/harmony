@@ -11,8 +11,6 @@ use harmony_ports::{CheckpointRow, ExportRepository, PortError, Result};
 use rusqlite::{Connection, OptionalExtension};
 use uuid::Uuid;
 
-use crate::services::export::adapters::{RealExportDevice, RealExportFileSystem};
-use crate::services::export::{ExportPorts, IntoExportPorts, IntoExportRepository};
 
 /// Adapts the app's shared SQLite connection to the export ports.
 pub struct SqliteExportRepository {
@@ -180,9 +178,9 @@ impl ExportRepository for SqliteExportRepository {
             Some(json) => json,
             None => return Ok(Vec::new()),
         };
-        let rules: crate::models::SmartRules = serde_json::from_str(json)
+        let rules: harmony_domain::SmartRules = serde_json::from_str(json)
             .map_err(|e| PortError::InvalidOperation(format!("Invalid smart rules JSON: {e}")))?;
-        let (where_clause, params) = crate::services::smart_rules::build_smart_query_library(&rules)?;
+        let (where_clause, params) = crate::smart_rules::build_smart_query_library(&rules)?;
         let params_refs: Vec<&dyn rusqlite::ToSql> =
             params.iter().map(|p| p as &dyn rusqlite::ToSql).collect();
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
@@ -420,22 +418,5 @@ impl ExportRepository for SqliteExportRepository {
         conn.execute("DELETE FROM export_checkpoints WHERE id = ?1", [id])
             .map_err(|e| PortError::Export(format!("Failed to delete checkpoint: {e}")))?;
         Ok(())
-    }
-}
-
-impl IntoExportPorts for Arc<Mutex<Connection>> {
-    fn into_export_ports(self) -> ExportPorts {
-        let repo: Arc<dyn ExportRepository> = Arc::new(SqliteExportRepository::new(self.clone()));
-        ExportPorts {
-            repo,
-            files: Arc::new(RealExportFileSystem),
-            device: Arc::new(RealExportDevice),
-        }
-    }
-}
-
-impl IntoExportRepository for Arc<Mutex<Connection>> {
-    fn into_export_repository(self) -> Arc<dyn ExportRepository> {
-        Arc::new(SqliteExportRepository::new(self))
     }
 }

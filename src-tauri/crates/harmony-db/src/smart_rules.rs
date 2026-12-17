@@ -1,84 +1,31 @@
+//! SQL fragments for smart playlists. Field metadata and rule validation live in
+//! `harmony-domain`; this module owns only the query-building SQL.
+
 use rusqlite::types::Value;
 
-use crate::error::{HarmonyError, Result};
-use crate::models::{
+use harmony_domain::{
+    discovery_field_column, discovery_sort_column, library_field_column, library_sort_column,
     DateOperator, EnumOperator, MatchMode, NumericOperator, SmartCondition, SmartLimit, SmartRules,
     SortDirection, TagOperator, TextOperator,
 };
+use harmony_error::{HarmonyError, Result};
 
-/// Map a field name to its SQL column for the library (tracks) context.
-fn library_field_column(field: &str) -> Result<&'static str> {
-    match field {
-        "title" => Ok("t.title"),
-        "artist" => Ok("t.artist"),
-        "album" => Ok("t.album"),
-        "genre" => Ok("t.genre"),
-        "label" => Ok("t.label"),
-        "catalog_number" => Ok("t.catalog_number"),
-        "bpm" => Ok("t.bpm"),
-        "rating" => Ok("t.rating"),
-        "play_count" => Ok("t.play_count"),
-        "year" => Ok("t.year"),
-        "duration_ms" => Ok("t.duration_ms"),
-        "bitrate" => Ok("t.bitrate"),
-        "sample_rate" => Ok("t.sample_rate"),
-        "date_added" => Ok("t.date_added"),
-        "last_played" => Ok("t.last_played"),
-        "date_modified" => Ok("t.date_modified"),
-        "color" => Ok("t.color"),
-        "format" => Ok("t.format"),
-        "key" => Ok("t.key"),
-        _ => Err(HarmonyError::InvalidOperation(format!(
-            "Invalid library field: {field}"
-        ))),
-    }
+fn field_column(field: &str, context: &str) -> Result<&'static str> {
+    let mapped = if context == "discovery" {
+        discovery_field_column(field)
+    } else {
+        library_field_column(field)
+    };
+    mapped.map_err(HarmonyError::InvalidOperation)
 }
 
-/// Map a field name to its SQL column for the discovery (releases) context.
-fn discovery_field_column(field: &str) -> Result<&'static str> {
-    match field {
-        "title" => Ok("dr.title"),
-        "artist" => Ok("dr.artist"),
-        "label" => Ok("dr.label"),
-        "source_type" => Ok("dr.source_type"),
-        "release_date" => Ok("dr.release_date"),
-        "notes" => Ok("dr.notes"),
-        "date_added" => Ok("dr.date_added"),
-        "date_modified" => Ok("dr.date_modified"),
-        _ => Err(HarmonyError::InvalidOperation(format!(
-            "Invalid discovery field: {field}"
-        ))),
-    }
-}
-
-/// Map a sort field to its SQL column for the library context.
-fn library_sort_column(field: &str) -> Result<&'static str> {
-    match field {
-        "date_added" => Ok("t.date_added"),
-        "rating" => Ok("t.rating"),
-        "play_count" => Ok("t.play_count"),
-        "bpm" => Ok("t.bpm"),
-        "title" => Ok("t.title"),
-        "artist" => Ok("t.artist"),
-        "random" => Ok("RANDOM()"),
-        _ => Err(HarmonyError::InvalidOperation(format!(
-            "Invalid library sort field: {field}"
-        ))),
-    }
-}
-
-/// Map a sort field to its SQL column for the discovery context.
-fn discovery_sort_column(field: &str) -> Result<&'static str> {
-    match field {
-        "date_added" => Ok("dr.date_added"),
-        "title" => Ok("dr.title"),
-        "artist" => Ok("dr.artist"),
-        "release_date" => Ok("dr.release_date"),
-        "random" => Ok("RANDOM()"),
-        _ => Err(HarmonyError::InvalidOperation(format!(
-            "Invalid discovery sort field: {field}"
-        ))),
-    }
+fn sort_column(field: &str, context: &str) -> Result<&'static str> {
+    let mapped = if context == "discovery" {
+        discovery_sort_column(field)
+    } else {
+        library_sort_column(field)
+    };
+    mapped.map_err(HarmonyError::InvalidOperation)
 }
 
 /// Build a text condition SQL fragment.
@@ -322,11 +269,7 @@ fn build_condition_sql(
             operator,
             value,
         } => {
-            let column = if context == "discovery" {
-                discovery_field_column(field)?
-            } else {
-                library_field_column(field)?
-            };
+            let column = field_column(field, context)?;
             Ok(build_text_condition(column, operator, value, params))
         }
         SmartCondition::Numeric {
@@ -335,11 +278,7 @@ fn build_condition_sql(
             value,
             value2,
         } => {
-            let column = if context == "discovery" {
-                discovery_field_column(field)?
-            } else {
-                library_field_column(field)?
-            };
+            let column = field_column(field, context)?;
             Ok(build_numeric_condition(
                 column, operator, value, value2, params,
             ))
@@ -349,11 +288,7 @@ fn build_condition_sql(
             operator,
             value,
         } => {
-            let column = if context == "discovery" {
-                discovery_field_column(field)?
-            } else {
-                library_field_column(field)?
-            };
+            let column = field_column(field, context)?;
             Ok(build_date_condition(column, operator, value, params))
         }
         SmartCondition::Enum {
@@ -361,11 +296,7 @@ fn build_condition_sql(
             operator,
             value,
         } => {
-            let column = if context == "discovery" {
-                discovery_field_column(field)?
-            } else {
-                library_field_column(field)?
-            };
+            let column = field_column(field, context)?;
             Ok(build_enum_condition(column, operator, value, params))
         }
         SmartCondition::Tags {
@@ -382,11 +313,7 @@ fn build_condition_sql(
 
 /// Build the ORDER BY + LIMIT clause from a SmartLimit.
 fn build_limit_sql(limit: &SmartLimit, context: &str, params: &mut Vec<Value>) -> Result<String> {
-    let sort_col = if context == "discovery" {
-        discovery_sort_column(&limit.sort_field)?
-    } else {
-        library_sort_column(&limit.sort_field)?
-    };
+    let sort_col = sort_column(&limit.sort_field, context)?;
 
     if limit.sort_field == "random" {
         params.push(Value::Integer(limit.count as i64));
@@ -462,36 +389,4 @@ pub fn build_smart_query_discovery(rules: &SmartRules) -> Result<(String, Vec<Va
     }
 
     Ok((sql, params))
-}
-
-/// Validate that smart rules are well-formed for the given context.
-pub fn validate_smart_rules(rules: &SmartRules, context: &str) -> Result<()> {
-    for condition in &rules.conditions {
-        match condition {
-            SmartCondition::Text { field, .. }
-            | SmartCondition::Numeric { field, .. }
-            | SmartCondition::Date { field, .. }
-            | SmartCondition::Enum { field, .. } => {
-                // Validate field exists for context
-                if context == "discovery" {
-                    discovery_field_column(field)?;
-                } else {
-                    library_field_column(field)?;
-                }
-            }
-            SmartCondition::Tags { .. } => {
-                // Tags are valid in both contexts
-            }
-        }
-    }
-
-    if let Some(ref limit) = rules.limit {
-        if context == "discovery" {
-            discovery_sort_column(&limit.sort_field)?;
-        } else {
-            library_sort_column(&limit.sort_field)?;
-        }
-    }
-
-    Ok(())
 }

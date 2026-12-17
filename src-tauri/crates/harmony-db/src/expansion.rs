@@ -14,7 +14,7 @@
 
 use rusqlite::Connection;
 
-use crate::error::Result;
+use harmony_error::Result;
 
 struct LedgerRow {
     playlist_id: String,
@@ -128,7 +128,7 @@ mod tests {
     fn mem_db() -> Connection {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
-        for migration in crate::db::schema::get_migrations() {
+        for migration in crate::schema::get_migrations() {
             conn.execute_batch(migration.sql).unwrap();
         }
         conn

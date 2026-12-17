@@ -15,12 +15,6 @@ use harmony_ports::{
 };
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::db::settings_repo::SqliteSettingsRepository;
-use crate::services::library::adapters::{
-    RealArtworkStore, RealAudioFileReader, RealAudioFileWriter, RealFileSystem,
-};
-use crate::services::library::{InsertTrackRow, IntoLibraryPorts, LibraryPorts};
-use crate::services::FileTagsService;
 
 /// Adapts the app's shared SQLite connection to the library ports.
 pub struct SqliteLibraryRepository {
@@ -609,7 +603,7 @@ fn rating_patch_value(
 /// Insert or update a track row, assigning its library root from the stored mappings.
 /// The upsert deliberately omits the grid triple from its conflict branch, so a rescan
 /// never clobbers an imported grid.
-fn insert_track_row(conn: &Connection, track: &Track) -> Result<()> {
+pub fn insert_track_row(conn: &Connection, track: &Track) -> Result<()> {
     let (library_root_id, relative_path) = assign_for_path(conn, &track.file_path);
     db(conn.execute(
         r#"
@@ -683,18 +677,6 @@ fn insert_track_row(conn: &Connection, track: &Track) -> Result<()> {
         ],
     ))?;
     Ok(())
-}
-
-impl InsertTrackRow for Connection {
-    fn insert_track_row(&self, track: &Track) -> Result<()> {
-        insert_track_row(self, track)
-    }
-}
-
-impl InsertTrackRow for rusqlite::Transaction<'_> {
-    fn insert_track_row(&self, track: &Track) -> Result<()> {
-        insert_track_row(self, track)
-    }
 }
 
 /// Root assignment used by inserts (best-effort: a failed assignment leaves the
@@ -852,27 +834,6 @@ impl ArtworkRepository for SqliteLibraryRepository {
         let refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
         db(conn.execute(&sql, refs.as_slice()))?;
         Ok(())
-    }
-}
-
-impl IntoLibraryPorts for Arc<Mutex<Connection>> {
-    fn into_library_ports(self, app_data_dir: &Path, file_tags: FileTagsService) -> LibraryPorts {
-        let repo = Arc::new(SqliteLibraryRepository::new(self.clone()));
-        let dir = app_data_dir.to_path_buf();
-        LibraryPorts {
-            tracks: repo.clone(),
-            writes: repo.clone(),
-            imports: repo.clone(),
-            artwork_db: repo.clone(),
-            roots: repo,
-            settings: Arc::new(SqliteSettingsRepository::new(self.clone())),
-            files: Arc::new(RealFileSystem),
-            audio_reader: Arc::new(RealAudioFileReader),
-            audio_writer: Arc::new(RealAudioFileWriter::new(file_tags.clone())),
-            artwork: Arc::new(RealArtworkStore::new(dir.clone())),
-            #[cfg(test)]
-            legacy_conn: Some(self),
-        }
     }
 }
 
