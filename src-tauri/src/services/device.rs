@@ -8,6 +8,8 @@ use sysinfo::Disks;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::watch;
 
+use harmony_ports::{DevicePort, PortError};
+
 use crate::error::{HarmonyError, Result};
 use crate::models::UsbDevice;
 
@@ -208,20 +210,11 @@ fn device_name_from_mount_point(mount_point: &str) -> String {
         .unwrap_or_else(|| mount_point.trim_end_matches(['/', '\\']).to_string())
 }
 
-pub struct DeviceService {
-    devices: Arc<Mutex<Vec<UsbDevice>>>,
-    stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
-}
+/// Real-device adapter. All disk/process IO lives here; the service only stores the port.
+pub(crate) struct RealDevicePort;
 
-impl DeviceService {
-    pub fn new() -> Self {
-        Self {
-            devices: Arc::new(Mutex::new(Vec::new())),
-            stop_tx: Arc::new(Mutex::new(None)),
-        }
-    }
-
-    pub fn get_removable_devices(&self) -> Vec<UsbDevice> {
+impl RealDevicePort {
+    fn scan(&self) -> Vec<UsbDevice> {
         let disks = Disks::new_with_refreshed_list();
 
         disks
@@ -264,6 +257,47 @@ impl DeviceService {
             })
             .collect()
     }
+}
+
+impl DevicePort for RealDevicePort {
+    fn list_removable_devices(&self) -> Vec<UsbDevice> {
+        self.scan()
+    }
+
+    fn eject(&self, mount_point: &str) -> harmony_ports::Result<()> {
+        eject_device(mount_point)
+    }
+
+    fn reformat(&self, mount_point: &str, volume_name: &str) -> harmony_ports::Result<()> {
+        reformat_device_validated(mount_point, volume_name)
+    }
+}
+
+pub struct DeviceService {
+    port: Arc<dyn DevicePort>,
+    devices: Arc<Mutex<Vec<UsbDevice>>>,
+    stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
+}
+
+impl DeviceService {
+    /// Composition-root constructor: the service only stores the port.
+    pub fn with_port(port: Arc<dyn DevicePort>) -> Self {
+        Self {
+            port,
+            devices: Arc::new(Mutex::new(Vec::new())),
+            stop_tx: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    /// Bridge for legacy callers that do not pass a port.
+    #[allow(dead_code)]
+    pub fn new() -> Self {
+        Self::with_port(Arc::new(RealDevicePort))
+    }
+
+    pub fn get_removable_devices(&self) -> Vec<UsbDevice> {
+        self.port.list_removable_devices()
+    }
 
     pub fn start_monitoring(&self, app_handle: AppHandle) {
         let devices = self.devices.clone();
@@ -285,52 +319,14 @@ impl DeviceService {
 
         // Spawn polling task
         let devices_clone = devices.clone();
+        let port = self.port.clone();
         tauri::async_runtime::spawn(async move {
             let mut interval = tokio::time::interval(Duration::from_secs(2));
 
             loop {
                 tokio::select! {
                     _ = interval.tick() => {
-                        let disks = Disks::new_with_refreshed_list();
-
-                        let current_devices: Vec<UsbDevice> = disks
-                            .iter()
-                            .filter(|disk| disk.is_removable())
-                            .filter(|disk| {
-                                let mount = disk.mount_point().to_string_lossy();
-                                !mount.starts_with("/System") && mount != "/"
-                            })
-                            .map(|disk| {
-                                let mount_point = disk.mount_point().to_string_lossy().to_string();
-                                let name = disk.name().to_string_lossy().to_string();
-
-                                // Get volume UUID for stable identification
-                                let volume_uuid = get_volume_uuid(&mount_point);
-
-                                // Use volume UUID as ID if available, otherwise fall back to mount point
-                                let id = volume_uuid.clone().unwrap_or_else(|| mount_point.clone());
-
-                                UsbDevice {
-                                    id,
-                                    name: if name.is_empty() {
-                                        device_name_from_mount_point(&mount_point)
-                                    } else {
-                                        name
-                                    },
-                                    mount_point,
-                                    volume_uuid,
-                                    total_space_bytes: disk.total_space(),
-                                    available_space_bytes: disk.available_space(),
-                                    is_removable: true,
-                                    file_system: disk.file_system().to_string_lossy().to_string(),
-                                    disk_kind: match disk.kind() {
-                                        sysinfo::DiskKind::SSD => "SSD".to_string(),
-                                        sysinfo::DiskKind::HDD => "HDD".to_string(),
-                                        sysinfo::DiskKind::Unknown(_) => "Unknown".to_string(),
-                                    },
-                                }
-                            })
-                            .collect();
+                        let current_devices: Vec<UsbDevice> = port.list_removable_devices();
 
                         // Compare with previous state
                         let previous_ids: HashSet<String> = {
@@ -382,54 +378,7 @@ impl DeviceService {
     /// Eject a device by its mount point
     pub fn eject_device(&self, mount_point: &str) -> Result<()> {
         log::info!("Ejecting device at: {mount_point}");
-
-        #[cfg(target_os = "macos")]
-        {
-            let output = Command::new("diskutil")
-                .args(["eject", mount_point])
-                .output()
-                .map_err(|e| HarmonyError::Device(format!("Failed to run diskutil: {e}")))?;
-
-            if !output.status.success() {
-                let stderr = String::from_utf8_lossy(&output.stderr);
-                return Err(HarmonyError::Device(format!("Failed to eject: {stderr}")));
-            }
-
-            log::info!("Successfully ejected device at: {mount_point}");
-            Ok(())
-        }
-
-        #[cfg(target_os = "linux")]
-        {
-            let output = Command::new("umount")
-                .arg(mount_point)
-                .output()
-                .map_err(|e| HarmonyError::Device(format!("Failed to run umount: {e}")))?;
-
-            if !output.status.success() {
-                let stderr = String::from_utf8_lossy(&output.stderr);
-                return Err(HarmonyError::Device(format!("Failed to eject: {stderr}")));
-            }
-
-            log::info!("Successfully ejected device at: {mount_point}");
-            Ok(())
-        }
-
-        #[cfg(target_os = "windows")]
-        {
-            // Windows requires a more complex approach using DeviceIoControl
-            // For now, return an error indicating this is not yet implemented
-            Err(HarmonyError::Device(
-                "Eject is not yet supported on Windows".to_string(),
-            ))
-        }
-
-        #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-        {
-            Err(HarmonyError::Device(
-                "Eject is not supported on this platform".to_string(),
-            ))
-        }
+        self.port.eject(mount_point).map_err(Into::into)
     }
 
     /// Reformat a device to FAT32 with the given volume name
@@ -437,38 +386,92 @@ impl DeviceService {
         let validated_name = validate_fat32_volume_name(volume_name)?;
 
         log::info!("Reformatting device at: {mount_point} with name: {validated_name}");
+        self.port
+            .reformat(mount_point, &validated_name)
+            .map_err(Into::into)
+    }
+}
 
-        #[cfg(target_os = "macos")]
-        {
-            self.reformat_device_macos(mount_point, &validated_name)
+/// Eject implementation kept in the app crate behind [`DevicePort`].
+fn eject_device(mount_point: &str) -> harmony_ports::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        let output = Command::new("diskutil")
+            .args(["eject", mount_point])
+            .output()
+            .map_err(|e| PortError::Device(format!("Failed to run diskutil: {e}")))?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(PortError::Device(format!("Failed to eject: {stderr}")));
         }
 
-        #[cfg(target_os = "linux")]
-        {
-            self.reformat_device_linux(mount_point, &validated_name)
-        }
-
-        #[cfg(target_os = "windows")]
-        {
-            Err(HarmonyError::Device(
-                "Reformat is not yet supported on Windows".to_string(),
-            ))
-        }
-
-        #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-        {
-            Err(HarmonyError::Device(
-                "Reformat is not supported on this platform".to_string(),
-            ))
-        }
+        log::info!("Successfully ejected device at: {mount_point}");
+        Ok(())
     }
 
-    #[cfg(target_os = "macos")]
-    fn reformat_device_macos(&self, mount_point: &str, volume_name: &str) -> Result<()> {
-        use std::process::Command;
+    #[cfg(target_os = "linux")]
+    {
+        let output = Command::new("umount")
+            .arg(mount_point)
+            .output()
+            .map_err(|e| PortError::Device(format!("Failed to run umount: {e}")))?;
 
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(PortError::Device(format!("Failed to eject: {stderr}")));
+        }
+
+        log::info!("Successfully ejected device at: {mount_point}");
+        Ok(())
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        Err(PortError::Device(
+            "Eject is not yet supported on Windows".to_string(),
+        ))
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    {
+        Err(PortError::Device(
+            "Eject is not supported on this platform".to_string(),
+        ))
+    }
+}
+
+/// Format implementation kept in the app crate behind [`DevicePort`].
+fn reformat_device_validated(mount_point: &str, volume_name: &str) -> harmony_ports::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        reformat_device_macos(mount_point, volume_name)
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        reformat_device_linux(mount_point, volume_name)
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        Err(PortError::Device(
+            "Reformat is not yet supported on Windows".to_string(),
+        ))
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    {
+        Err(PortError::Device(
+            "Reformat is not supported on this platform".to_string(),
+        ))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn reformat_device_macos(mount_point: &str, volume_name: &str) -> harmony_ports::Result<()> {
         // Get disk identifier from mount point
-        let disk_id = get_disk_identifier_macos(mount_point)?;
+        let disk_id = get_disk_identifier_macos(mount_point).map_err(PortError::from)?;
 
         log::info!("Requesting authorization to reformat {disk_id}");
 
@@ -483,19 +486,19 @@ impl DeviceService {
             .arg("-e")
             .arg(&script)
             .output()
-            .map_err(|e| HarmonyError::Device(format!("Failed to execute osascript: {e}")))?;
+            .map_err(|e| PortError::Device(format!("Failed to execute osascript: {e}")))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
 
             // User cancellation returns error -128
             if stderr.contains("-128") || stderr.contains("User canceled") {
-                return Err(HarmonyError::Device(
+                return Err(PortError::Device(
                     "Operation cancelled by user".to_string(),
                 ));
             }
 
-            return Err(HarmonyError::Device(format!(
+            return Err(PortError::Device(format!(
                 "Failed to reformat device: {}",
                 stderr.trim()
             )));
@@ -505,45 +508,138 @@ impl DeviceService {
         Ok(())
     }
 
-    #[cfg(target_os = "linux")]
-    fn reformat_device_linux(&self, mount_point: &str, volume_name: &str) -> Result<()> {
+#[cfg(target_os = "linux")]
+fn reformat_device_linux(mount_point: &str, volume_name: &str) -> harmony_ports::Result<()> {
         // Get device path from mount point
-        let device_path = get_device_path_linux(mount_point)?;
+        let device_path = get_device_path_linux(mount_point).map_err(PortError::from)?;
 
         // Unmount the device first
         let unmount_output = Command::new("umount")
             .arg(mount_point)
             .output()
-            .map_err(|e| HarmonyError::Device(format!("Failed to unmount: {e}")))?;
+            .map_err(|e| PortError::Device(format!("Failed to unmount: {e}")))?;
 
         if !unmount_output.status.success() {
             let stderr = String::from_utf8_lossy(&unmount_output.stderr);
             if stderr.contains("busy") {
-                return Err(HarmonyError::Device(
+                return Err(PortError::Device(
                     "Device is busy. Close any applications using it and try again.".to_string(),
                 ));
             }
-            return Err(HarmonyError::Device(format!("Failed to unmount: {stderr}")));
+            return Err(PortError::Device(format!("Failed to unmount: {stderr}")));
         }
 
         // Format with mkfs.vfat using pkexec for privilege elevation
         let output = Command::new("pkexec")
             .args(["mkfs.vfat", "-F", "32", "-n", volume_name, &device_path])
             .output()
-            .map_err(|e| HarmonyError::Device(format!("Failed to run mkfs.vfat: {e}")))?;
+            .map_err(|e| PortError::Device(format!("Failed to run mkfs.vfat: {e}")))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
             // Check for user cancellation
             if stderr.contains("dismissed") || stderr.contains("Not authorized") {
-                return Err(HarmonyError::Device(
+                return Err(PortError::Device(
                     "Operation cancelled by user".to_string(),
                 ));
             }
-            return Err(HarmonyError::Device(format!("Failed to reformat: {stderr}")));
+            return Err(PortError::Device(format!("Failed to reformat: {stderr}")));
         }
 
-        log::info!("Successfully reformatted device at: {mount_point}");
-        Ok(())
+    log::info!("Successfully reformatted device at: {mount_point}");
+    Ok(())
+}
+
+#[cfg(test)]
+mod fake_tests {
+    use super::*;
+
+    struct FakeDevicePort {
+        devices: Vec<UsbDevice>,
+        ejected: Mutex<Vec<String>>,
+        reformatted: Mutex<Vec<(String, String)>>,
+    }
+
+    impl FakeDevicePort {
+        fn with_devices(devices: Vec<UsbDevice>) -> Arc<Self> {
+            Arc::new(Self {
+                devices,
+                ejected: Mutex::new(Vec::new()),
+                reformatted: Mutex::new(Vec::new()),
+            })
+        }
+    }
+
+    impl DevicePort for FakeDevicePort {
+        fn list_removable_devices(&self) -> Vec<UsbDevice> {
+            self.devices.clone()
+        }
+
+        fn eject(&self, mount_point: &str) -> harmony_ports::Result<()> {
+            self.ejected.lock().unwrap().push(mount_point.to_string());
+            if mount_point == "busy" {
+                return Err(PortError::Device("cannot unmount busy".to_string()));
+            }
+            Ok(())
+        }
+
+        fn reformat(&self, mount_point: &str, volume_name: &str) -> harmony_ports::Result<()> {
+            self.reformatted
+                .lock()
+                .unwrap()
+                .push((mount_point.to_string(), volume_name.to_string()));
+            Ok(())
+        }
+    }
+
+    fn device(id: &str) -> UsbDevice {
+        UsbDevice {
+            id: id.to_string(),
+            name: "USB".to_string(),
+            mount_point: format!("/media/{id}"),
+            volume_uuid: None,
+            total_space_bytes: 100,
+            available_space_bytes: 50,
+            is_removable: true,
+            file_system: "FAT32".to_string(),
+            disk_kind: "SSD".to_string(),
+        }
+    }
+
+    #[test]
+    fn fake_backed_service_lists_devices_from_the_port() {
+        let port = FakeDevicePort::with_devices(vec![device("a"), device("b")]);
+        let service = DeviceService::with_port(port);
+
+        let ids: Vec<_> = service.get_removable_devices().iter().map(|d| d.id.clone()).collect();
+        assert_eq!(ids, ["a", "b"]);
+    }
+
+    #[test]
+    fn fake_backed_service_delegates_eject_and_keeps_the_device_error_text() {
+        let port = FakeDevicePort::with_devices(Vec::new());
+        let service = DeviceService::with_port(port.clone());
+
+        service.eject_device("/media/a").unwrap();
+        assert_eq!(*port.ejected.lock().unwrap(), ["/media/a".to_string()]);
+
+        let error = service.eject_device("busy").unwrap_err();
+        assert_eq!(error.to_string(), "Device error: cannot unmount busy");
+    }
+
+    #[test]
+    fn fake_backed_service_validates_the_volume_name_before_reformat() {
+        let port = FakeDevicePort::with_devices(Vec::new());
+        let service = DeviceService::with_port(port.clone());
+
+        service.reformat_device("/media/a", " my-usb!! ").unwrap();
+        assert_eq!(
+            *port.reformatted.lock().unwrap(),
+            [("/media/a".to_string(), "MYUSB".to_string())]
+        );
+
+        let error = service.reformat_device("/media/a", "!!!").unwrap_err();
+        assert_eq!(error.to_string(), "Device error: Volume name contains no valid characters");
+        assert_eq!(port.reformatted.lock().unwrap().len(), 1);
     }
 }
