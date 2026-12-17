@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
 
+use harmony_ports::AnalysisRepository;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use stratum_dsp::{analyze_audio, AnalysisConfig};
@@ -201,7 +202,27 @@ fn analysis_worker_limit() -> usize {
         .unwrap_or(2)
 }
 
+#[derive(Clone)]
+pub struct AnalysisPorts {
+    pub repo: Arc<dyn AnalysisRepository>,
+    /// Raw connection retained only for out-of-scope callers; never used for service IO.
+    pub legacy: Option<Arc<Mutex<Connection>>>,
+}
+
+/// Construction bridge: legacy callers still hold the app's shared connection, while
+/// new callers (and tests) pass [`AnalysisPorts`]. All IO goes through ports.
+pub trait IntoAnalysisPorts {
+    fn into_analysis_ports(self) -> AnalysisPorts;
+}
+
+impl IntoAnalysisPorts for AnalysisPorts {
+    fn into_analysis_ports(self) -> AnalysisPorts {
+        self
+    }
+}
+
 pub struct AnalysisService {
+    repo: Arc<dyn AnalysisRepository>,
     conn: Arc<Mutex<Connection>>,
     tasks: Arc<Mutex<HashMap<String, TrackAnalysisTask>>>,
     /// Worker slots bounding how much analysis runs at once.
@@ -210,8 +231,17 @@ pub struct AnalysisService {
 }
 
 impl AnalysisService {
-    pub fn new(conn: Arc<Mutex<Connection>>, file_tags: FileTagsService) -> Self {
+    pub fn new<P: IntoAnalysisPorts>(ports: P, file_tags: FileTagsService) -> Self {
+        let ports = ports.into_analysis_ports();
+        let conn = ports.legacy.unwrap_or_else(|| {
+            // Fakes never call `connection()`; an in-memory handle keeps legacy callers
+            // source-compatible.
+            Arc::new(Mutex::new(
+                Connection::open_in_memory().expect("in-memory SQLite handle"),
+            ))
+        });
         Self {
+            repo: ports.repo,
             conn,
             tasks: Arc::new(Mutex::new(HashMap::new())),
             slots: Arc::new(Semaphore::new(analysis_worker_limit())),
@@ -278,25 +308,9 @@ impl AnalysisService {
 
     /// Read the stored BPM/key for a track. Returns `Some` only when BOTH are present,
     /// because a partial analysis is not a reason to skip the DSP.
-    fn get_existing_analysis(
-        conn: &Arc<Mutex<Connection>>,
-        track_id: &str,
-    ) -> Result<Option<(f64, String)>> {
-        let conn = conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        let row = conn.query_row(
-            "SELECT bpm, key FROM tracks WHERE id = ?1",
-            [track_id],
-            |row| {
-                Ok((
-                    row.get::<_, Option<f64>>(0)?,
-                    row.get::<_, Option<String>>(1)?,
-                ))
-            },
-        )?;
-        Ok(match row {
-            (Some(bpm), Some(key)) => Some((bpm, key)),
-            _ => None,
-        })
+    #[cfg(test)]
+    fn get_existing_analysis(&self, track_id: &str) -> Result<Option<(f64, String)>> {
+        Ok(self.repo.existing_analysis(track_id)?)
     }
 
     /// Emit a terminal `Completed` event for a track that was skipped, so the UI clears
@@ -339,7 +353,7 @@ impl AnalysisService {
     ) -> Result<()> {
         for track_id in track_ids {
             let cancel_token = CancellationToken::new();
-            let conn = self.conn.clone();
+            let repo = self.repo.clone();
             let app = app_handle.clone();
             let tid = track_id.clone();
             let token = cancel_token.clone();
@@ -362,7 +376,7 @@ impl AnalysisService {
 
             let handle = tauri::async_runtime::spawn(async move {
                 Self::analyze_single_track_task(
-                    conn, app, tid, token, tasks, slots, force, format, file_tags,
+                    repo, app, tid, token, tasks, slots, force, format, file_tags,
                 )
                 .await;
             });
@@ -387,7 +401,7 @@ impl AnalysisService {
     /// struct would only move the same parameters one level away from the single call site.
     #[allow(clippy::too_many_arguments)]
     async fn analyze_single_track_task(
-        conn: Arc<Mutex<Connection>>,
+        repo: Arc<dyn AnalysisRepository>,
         app: AppHandle,
         track_id: String,
         cancel_token: CancellationToken,
@@ -406,7 +420,7 @@ impl AnalysisService {
         // Skip tracks that already carry BPM and key (typically from their own tags at import)
         // unless the caller explicitly forced a re-analysis.
         if !force {
-            match Self::get_existing_analysis(&conn, &track_id) {
+            match repo.existing_analysis(&track_id) {
                 Ok(Some((bpm, key))) => {
                     Self::emit_skip_completion(&app, &track_id, bpm, key, &tasks);
                     return;
@@ -443,14 +457,14 @@ impl AnalysisService {
         );
 
         // Run analysis on blocking thread pool with cancellation
-        let conn_clone = conn.clone();
+        let repo_clone = repo.clone();
         let tid_clone = track_id.clone();
         let token_clone = cancel_token.clone();
         let file_tags_clone = file_tags.clone();
 
         let result = tokio::task::spawn_blocking(move || {
             Self::analyze_track_with_cancellation(
-                &conn_clone,
+                &repo_clone,
                 &tid_clone,
                 &token_clone,
                 key_notation_format.as_deref(),
@@ -513,14 +527,14 @@ impl AnalysisService {
 
     /// Analyze a track with cancellation support - runs on blocking thread
     fn analyze_track_with_cancellation(
-        conn: &Arc<Mutex<Connection>>,
+        repo: &Arc<dyn AnalysisRepository>,
         track_id: &str,
         cancel_token: &CancellationToken,
         key_notation_format: Option<&str>,
         file_tags: &FileTagsService,
     ) -> Result<(AnalysisResult, Option<Track>)> {
         // Get track from database
-        let track = Self::get_track_static(conn, track_id)?;
+        let track = Self::get_track_with(repo, track_id)?;
         let file_path = Path::new(&track.file_path);
 
         if !file_path.exists() {
@@ -557,13 +571,13 @@ impl AnalysisService {
                 };
 
                 // Update the database
-                Self::update_track_analysis_static(conn, track_id, bpm, key.as_deref())?;
+                Self::update_track_analysis_with(repo, track_id, bpm, key.as_deref())?;
 
                 // Persist BPM/key back to the audio file.
                 let _ = file_tags.write_bpm_and_key(file_path, bpm.unwrap_or(0.0), key.as_deref());
 
                 // Get updated track
-                let updated_track = Self::get_track_static(conn, track_id).ok();
+                let updated_track = Self::get_track_with(repo, track_id).ok();
 
                 Ok((
                     AnalysisResult {
@@ -716,114 +730,32 @@ impl AnalysisService {
         Ok((samples, sample_rate))
     }
 
-    /// Static version of update_track_analysis for use in blocking context
-    fn update_track_analysis_static(
-        conn: &Arc<Mutex<Connection>>,
+    /// Persist a completed analysis through the repository port.
+    fn update_track_analysis_with(
+        repo: &Arc<dyn AnalysisRepository>,
         track_id: &str,
         bpm: Option<f64>,
         key: Option<&str>,
     ) -> Result<()> {
-        let conn = conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
         let now = chrono::Utc::now().to_rfc3339();
-
-        conn.execute(
-            "UPDATE tracks SET bpm = ?1, key = ?2, analysis_source = 'crate', date_modified = ?3 WHERE id = ?4",
-            rusqlite::params![bpm, key, now, track_id],
-        )?;
-
-        Ok(())
+        Ok(repo.update_analysis(track_id, bpm, key, &now)?)
     }
 
-    /// Static version of get_track for use in blocking context
-    fn get_track_static(conn: &Arc<Mutex<Connection>>, id: &str) -> Result<Track> {
-        let conn = conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        let mut stmt = conn.prepare(
-            r#"
-            SELECT id, file_path, file_hash,
-                   title, artist, album, year, genre, label, catalog_number,
-                   duration_ms, bpm, key, bitrate, sample_rate, format,
-                   analysis_source, waveform_data,
-                   rating, play_count,
-                   date_added, date_modified, last_played,
-                   rekordbox_id, artwork_path, artwork_source, color,
-                   library_root_id, relative_path, url,
-                   grid_bpm, grid_anchor_ms, grid_source
-            FROM tracks
-            WHERE id = ?1
-            "#,
-        )?;
-
-        let mut track = stmt.query_row([id], |row| {
-            Ok(Track {
-                id: row.get(0)?,
-                file_path: row.get(1)?,
-                file_hash: row.get(2)?,
-                title: row.get(3)?,
-                artist: row.get(4)?,
-                album: row.get(5)?,
-                year: row.get(6)?,
-                genre: row.get(7)?,
-                label: row.get(8)?,
-                catalog_number: row.get(9)?,
-                duration_ms: row.get(10)?,
-                bpm: row.get(11)?,
-                key: row.get(12)?,
-                bitrate: row.get(13)?,
-                sample_rate: row.get(14)?,
-                format: row.get(15)?,
-                analysis_source: row.get(16)?,
-                waveform_data: row.get(17)?,
-                rating: row.get(18)?,
-                play_count: row.get(19)?,
-                date_added: row.get(20)?,
-                date_modified: row.get(21)?,
-                last_played: row.get(22)?,
-                rekordbox_id: row.get(23)?,
-                artwork_path: row.get(24)?,
-                artwork_source: row.get(25)?,
-                color: row.get(26)?,
-                library_root_id: row.get(27)?,
-                relative_path: row.get(28)?,
-                url: row.get(29)?,
-                grid_bpm: row.get(30)?,
-                grid_anchor_ms: row.get(31)?,
-                grid_source: row.get(32)?,
-                tags: Vec::new(),
-            })
-        })?;
-
-        // Fetch tags
-        Self::fetch_tags_for_track_static(&conn, &mut track)?;
-        Ok(track)
+    /// Read a track (with tags) through the repository port, including from blocking jobs.
+    fn get_track_with(repo: &Arc<dyn AnalysisRepository>, id: &str) -> Result<Track> {
+        Ok(repo.track(id)?)
     }
 
-    /// Static version of fetch_tags for use in blocking context
-    fn fetch_tags_for_track_static(conn: &Connection, track: &mut Track) -> Result<()> {
-        let mut stmt = conn.prepare(
-            r#"
-            SELECT t.id, t.category_id, t.name, t.color, t.sort_order
-            FROM track_tags tt
-            JOIN tags t ON tt.tag_id = t.id
-            WHERE tt.track_id = ?1
-            "#,
-        )?;
-
-        let tags = stmt
-            .query_map([&track.id], |row| {
-                Ok(Tag {
-                    id: row.get(0)?,
-                    category_id: row.get(1)?,
-                    name: row.get(2)?,
-                    color: row.get(3)?,
-                    sort_order: row.get(4)?,
-                })
-            })?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-
-        track.tags = tags;
-        Ok(())
+    /// Instance-side entry point used by fake-backed tests; production jobs call the
+    /// port-backed helper directly.
+    #[cfg(test)]
+    fn update_track_analysis(
+        &self,
+        track_id: &str,
+        bpm: Option<f64>,
+        key: Option<&str>,
+    ) -> Result<()> {
+        Self::update_track_analysis_with(&self.repo, track_id, bpm, key)
     }
 
     /// Cancel the current analysis operation (cancels all)
@@ -832,121 +764,25 @@ impl AnalysisService {
     }
 
     /// Get a track by ID
+    /// Get a track by ID, with tags attached by the repository port.
     fn get_track(&self, id: &str) -> Result<Track> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        let mut stmt = conn.prepare(
-            r#"
-            SELECT id, file_path, file_hash,
-                   title, artist, album, year, genre, label, catalog_number,
-                   duration_ms, bpm, key, bitrate, sample_rate, format,
-                   analysis_source, waveform_data,
-                   rating, play_count,
-                   date_added, date_modified, last_played,
-                   rekordbox_id, artwork_path, artwork_source, color,
-                   library_root_id, relative_path, url,
-                   grid_bpm, grid_anchor_ms, grid_source
-            FROM tracks
-            WHERE id = ?1
-            "#,
-        )?;
-
-        let track = stmt.query_row([id], |row| {
-            Ok(Track {
-                id: row.get(0)?,
-                file_path: row.get(1)?,
-                file_hash: row.get(2)?,
-                title: row.get(3)?,
-                artist: row.get(4)?,
-                album: row.get(5)?,
-                year: row.get(6)?,
-                genre: row.get(7)?,
-                label: row.get(8)?,
-                catalog_number: row.get(9)?,
-                duration_ms: row.get(10)?,
-                bpm: row.get(11)?,
-                key: row.get(12)?,
-                bitrate: row.get(13)?,
-                sample_rate: row.get(14)?,
-                format: row.get(15)?,
-                analysis_source: row.get(16)?,
-                waveform_data: row.get(17)?,
-                rating: row.get(18)?,
-                play_count: row.get(19)?,
-                date_added: row.get(20)?,
-                date_modified: row.get(21)?,
-                last_played: row.get(22)?,
-                rekordbox_id: row.get(23)?,
-                artwork_path: row.get(24)?,
-                artwork_source: row.get(25)?,
-                color: row.get(26)?,
-                library_root_id: row.get(27)?,
-                relative_path: row.get(28)?,
-                url: row.get(29)?,
-                grid_bpm: row.get(30)?,
-                grid_anchor_ms: row.get(31)?,
-                grid_source: row.get(32)?,
-                tags: Vec::new(),
-            })
-        })?;
-
-        let tracks_with_tags = self.fetch_tags_for_tracks(&conn, vec![track])?;
+        let track = self.repo.track(id)?;
+        let tracks_with_tags = self.fetch_tags_for_tracks(vec![track])?;
         tracks_with_tags
             .into_iter()
             .next()
             .ok_or_else(|| HarmonyError::TrackNotFound(id.to_string()))
     }
 
-    fn fetch_tags_for_tracks(
-        &self,
-        conn: &Connection,
-        mut tracks: Vec<Track>,
-    ) -> Result<Vec<Track>> {
+    fn fetch_tags_for_tracks(&self, mut tracks: Vec<Track>) -> Result<Vec<Track>> {
         if tracks.is_empty() {
             return Ok(tracks);
         }
 
         let track_ids: Vec<String> = tracks.iter().map(|t| t.id.clone()).collect();
-        let placeholders: Vec<String> = track_ids
-            .iter()
-            .enumerate()
-            .map(|(i, _)| format!("?{}", i + 1))
-            .collect();
-
-        let sql = format!(
-            r#"
-            SELECT tt.track_id, t.id, t.category_id, t.name, t.color, t.sort_order
-            FROM track_tags tt
-            JOIN tags t ON tt.tag_id = t.id
-            WHERE tt.track_id IN ({})
-            "#,
-            placeholders.join(", ")
-        );
-
-        let params_refs: Vec<&dyn rusqlite::ToSql> = track_ids
-            .iter()
-            .map(|s| s as &dyn rusqlite::ToSql)
-            .collect();
-
-        let mut stmt = conn.prepare(&sql)?;
-        let tag_rows = stmt
-            .query_map(params_refs.as_slice(), |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    Tag {
-                        id: row.get(1)?,
-                        category_id: row.get(2)?,
-                        name: row.get(3)?,
-                        color: row.get(4)?,
-                        sort_order: row.get(5)?,
-                    },
-                ))
-            })?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-
         let mut tags_by_track: std::collections::HashMap<String, Vec<Tag>> =
             std::collections::HashMap::new();
-        for (track_id, tag) in tag_rows {
+        for (track_id, tag) in self.repo.tags_for_tracks(&track_ids)? {
             tags_by_track.entry(track_id).or_default().push(tag);
         }
 
@@ -967,28 +803,15 @@ impl AnalysisService {
     /// Recalculate all track keys in the library to the target notation format.
     ///
     /// Only updates tracks whose stored key actually changes. Returns the count of updated
-    /// tracks. The database lock is held only for synchronous read/update work.
+    /// tracks. Batching and locking stay inside the repository port.
     pub fn recalculate_all_keys(&self, target_format: String) -> Result<i32> {
-        use rusqlite::params;
-
         const BATCH_SIZE: u32 = 500;
-
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
 
         let mut total_updated = 0i32;
         let mut cursor_offset: u32 = 0;
 
         loop {
-            let mut stmt = conn.prepare(
-        "SELECT id, key FROM tracks WHERE key IS NOT NULL ORDER BY rowid LIMIT ?1 OFFSET ?2",
-      )?;
-
-            let batch: Vec<(String, String)> = stmt
-                .query_map(params![BATCH_SIZE, cursor_offset], |row| {
-                    Ok((row.get(0)?, row.get(1)?))
-                })?
-                .collect::<std::result::Result<Vec<_>, _>>()?;
-
+            let batch = self.repo.key_batch(BATCH_SIZE, cursor_offset)?;
             if batch.is_empty() {
                 break;
             }
@@ -996,10 +819,7 @@ impl AnalysisService {
             for (track_id, stored_key) in &batch {
                 let converted = apply_key_conversion(stored_key, &target_format);
                 if converted != *stored_key {
-                    conn.execute(
-                        "UPDATE tracks SET key = ?1 WHERE id = ?2 AND key != ?1",
-                        params![converted, track_id],
-                    )?;
+                    self.repo.update_key(track_id, &converted)?;
                     total_updated += 1;
                 }
             }
@@ -1014,6 +834,7 @@ impl AnalysisService {
 impl Clone for AnalysisService {
     fn clone(&self) -> Self {
         Self {
+            repo: self.repo.clone(),
             conn: self.conn.clone(),
             tasks: self.tasks.clone(),
             // Shared on purpose: a clone must not bring its own set of slots, or every clone would
@@ -1155,16 +976,13 @@ mod tests {
         insert("bpm-only", Some(120.0), None);
         insert("neither", None, None);
 
+        let service = AnalysisService::new(conn, crate::services::FileTagsService::new());
         assert_eq!(
-            AnalysisService::get_existing_analysis(&conn, "complete").unwrap(),
+            service.get_existing_analysis("complete").unwrap(),
             Some((120.0, "Am".to_string()))
         );
-        assert!(AnalysisService::get_existing_analysis(&conn, "bpm-only")
-            .unwrap()
-            .is_none());
-        assert!(AnalysisService::get_existing_analysis(&conn, "neither")
-            .unwrap()
-            .is_none());
+        assert!(service.get_existing_analysis("bpm-only").unwrap().is_none());
+        assert!(service.get_existing_analysis("neither").unwrap().is_none());
     }
 
     /// The instance-side positional map (`get_track`, reached via the public
@@ -1182,15 +1000,16 @@ mod tests {
         test_utils::assert_track_eq(&read, &track);
     }
 
-    /// The blocking-side positional map (`get_track_static`, run inside every analysis
-    /// job before and after the DB write) must do the same.
+    /// The blocking-side positional map (the repository's `track`, run inside every
+    /// analysis job before and after the DB write) must do the same.
     #[test]
     fn get_track_static_maps_every_column_to_its_own_value() {
         let track = test_utils::sentinel_track();
         let conn = Arc::new(Mutex::new(test_utils::make_memory_db()));
         test_utils::insert_sentinel_track(&conn.lock().unwrap(), &track);
+        let service = AnalysisService::new(conn, crate::services::FileTagsService::new());
 
-        let read = AnalysisService::get_track_static(&conn, &track.id).unwrap();
+        let read = service.get_track(&track.id).unwrap();
         test_utils::assert_track_eq(&read, &track);
     }
 
@@ -1453,5 +1272,153 @@ mod tests {
             KeyNotationFormat::OpenKey
         );
         assert_eq!(KeyNotationFormat::default(), KeyNotationFormat::OpenKey);
+    }
+}
+
+#[cfg(test)]
+mod fake_tests {
+    use super::*;
+    use harmony_ports::AnalysisRepository;
+
+    type AnalysisUpdate = (String, Option<f64>, Option<String>);
+
+    #[derive(Default)]
+    struct FakeAnalysisRepo {
+        analysis: Mutex<HashMap<String, (f64, String)>>,
+        tags: Mutex<Vec<(String, Tag)>>,
+        updates: Mutex<Vec<AnalysisUpdate>>,
+        keys: Mutex<Vec<(String, String)>>,
+        updated_keys: Mutex<Vec<(String, String)>>,
+    }
+
+    impl AnalysisRepository for FakeAnalysisRepo {
+        fn existing_analysis(&self, track_id: &str) -> harmony_ports::Result<Option<(f64, String)>> {
+            Ok(self.analysis.lock().unwrap().get(track_id).cloned())
+        }
+
+        fn track(&self, id: &str) -> harmony_ports::Result<Track> {
+            let mut track = test_utils::sentinel_track();
+            track.id = id.to_string();
+            Ok(track)
+        }
+
+        fn tags_for_tracks(
+            &self,
+            _track_ids: &[String],
+        ) -> harmony_ports::Result<Vec<(String, Tag)>> {
+            Ok(self.tags.lock().unwrap().clone())
+        }
+
+        fn update_analysis(
+            &self,
+            track_id: &str,
+            bpm: Option<f64>,
+            key: Option<&str>,
+            _now: &str,
+        ) -> harmony_ports::Result<()> {
+            self.updates.lock().unwrap().push((
+                track_id.to_string(),
+                bpm,
+                key.map(str::to_string),
+            ));
+            Ok(())
+        }
+
+        fn key_batch(&self, limit: u32, offset: u32) -> harmony_ports::Result<Vec<(String, String)>> {
+            let keys = self.keys.lock().unwrap();
+            let start = offset as usize;
+            Ok(keys
+                .iter()
+                .skip(start)
+                .take(limit as usize)
+                .cloned()
+                .collect())
+        }
+
+        fn update_key(&self, track_id: &str, key: &str) -> harmony_ports::Result<()> {
+            self.updated_keys
+                .lock()
+                .unwrap()
+                .push((track_id.to_string(), key.to_string()));
+            Ok(())
+        }
+    }
+
+    fn service(
+        repo: Arc<FakeAnalysisRepo>,
+    ) -> (AnalysisService, Arc<FakeAnalysisRepo>) {
+        let service = AnalysisService::new(
+            AnalysisPorts {
+                repo: repo.clone(),
+                legacy: None,
+            },
+            FileTagsService::new(),
+        );
+        (service, repo)
+    }
+
+    #[test]
+    fn fake_analysis_service_skips_only_on_a_complete_bpm_key_pair() {
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        repo.analysis
+            .lock()
+            .unwrap()
+            .insert("complete".into(), (120.0, "Am".into()));
+        let (service, _) = service(repo);
+
+        assert_eq!(
+            service.get_existing_analysis("complete").unwrap(),
+            Some((120.0, "Am".to_string()))
+        );
+        assert!(service.get_existing_analysis("partial").unwrap().is_none());
+    }
+
+    #[test]
+    fn fake_analysis_service_persists_analysis_and_attaches_tags() {
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        repo.tags.lock().unwrap().push((
+            "t1".into(),
+            Tag {
+                id: "tag-1".into(),
+                category_id: "cat-1".into(),
+                name: "House".into(),
+                color: None,
+                sort_order: 0,
+            },
+        ));
+        let (service, repo) = service(repo);
+
+        service
+            .update_track_analysis("t1", Some(124.0), Some("8A"))
+            .unwrap();
+        assert_eq!(
+            repo.updates.lock().unwrap().as_slice(),
+            &[("t1".to_string(), Some(124.0), Some("8A".to_string()))]
+        );
+        let track = service.get_track("t1").unwrap();
+        assert_eq!(track.id, "t1");
+        assert_eq!(track.tags.len(), 1);
+        assert_eq!(track.tags[0].name, "House");
+    }
+
+    #[test]
+    fn fake_analysis_service_migrates_legacy_keys_in_batches() {
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        {
+            let mut keys = repo.keys.lock().unwrap();
+            keys.push(("t1".into(), "11d".into()));
+            keys.push(("t2".into(), "8B".into()));
+            keys.push(("t3".into(), "1m".into()));
+        }
+        let (service, repo) = service(repo);
+
+        assert_eq!(service.recalculate_all_keys("camelot".into()).unwrap(), 2);
+        assert_eq!(
+            repo.updated_keys.lock().unwrap().as_slice(),
+            &[
+                ("t1".to_string(), "11B".to_string()),
+                ("t3".to_string(), "1A".to_string()),
+            ]
+        );
     }
 }

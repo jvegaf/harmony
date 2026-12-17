@@ -97,6 +97,7 @@ impl From<HarmonyError> for harmony_ports::PortError {
             }
             HarmonyError::Device(message) => harmony_ports::PortError::Device(message),
             HarmonyError::Export(message) => harmony_ports::PortError::Export(message),
+            HarmonyError::Backup(message) => harmony_ports::PortError::Backup(message),
             HarmonyError::InvalidOperation(message) => {
                 harmony_ports::PortError::InvalidOperation(message)
             }
@@ -121,6 +122,7 @@ impl From<harmony_ports::PortError> for HarmonyError {
             Port::Database(message) => HarmonyError::DatabaseMessage(message),
             Port::Device(message) => HarmonyError::Device(message),
             Port::Export(message) => HarmonyError::Export(message),
+            Port::Backup(message) => HarmonyError::Backup(message),
             Port::TrackNotFound(message) => HarmonyError::TrackNotFound(message),
             Port::Io(message) => HarmonyError::Io(std::io::Error::other(message)),
             Port::Metadata(message) => HarmonyError::Metadata(message),

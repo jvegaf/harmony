@@ -3,8 +3,11 @@
 //! This crate depends only on the domain types and `thiserror`: no database, HTTP,
 //! audio, async runtime or UI framework.
 
+mod analysis;
+mod backup;
 mod collection;
 mod cue;
+mod diagnostics;
 mod discovery;
 mod error;
 mod export;
@@ -14,11 +17,16 @@ mod playlist;
 mod settings;
 mod tag;
 
+pub use analysis::AnalysisRepository;
+pub use backup::{
+    BackupArchiveKind, BackupArtworkPaths, BackupFileSystem, BackupRepository,
+};
 pub use collection::{
     AccountToRefresh, CollectionRepository, ItemRows, LibraryTrackRow, OwnedItemRow,
     OwnershipRows, TrackMatchRow,
 };
 pub use cue::CueRepository;
+pub use diagnostics::DiagnosticsFileSystem;
 pub use discovery::{
     CachedStream, DiscoveryFetchedTrack, DiscoveryFileSystem, DiscoveryRepository, HttpClient,
     HttpMethod, HttpRequest, HttpResponse, StreamCacheEntry,

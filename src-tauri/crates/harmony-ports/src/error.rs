@@ -25,6 +25,10 @@ pub enum PortError {
     #[error("Export error: {0}")]
     Export(String),
 
+    /// Message-only backup error, matching `HarmonyError::Backup` word for word.
+    #[error("Backup error: {0}")]
+    Backup(String),
+
     /// Message-only IO error; the app rebuilds an `std::io::Error` with the same text.
     #[error("IO error: {0}")]
     Io(String),

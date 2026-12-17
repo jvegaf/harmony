@@ -4,8 +4,8 @@ pub mod state;
 use std::sync::Arc;
 
 use harmony_ports::{
-    CollectionRepository, CueRepository, DiscoveryRepository, ExportRepository, FollowRepository,
-    HttpClient,
+    AnalysisRepository, BackupRepository, CollectionRepository, CueRepository,
+    DiscoveryRepository, ExportRepository, FollowRepository, HttpClient,
     PlaylistRepository, SettingsRepository, TagRepository,
 };
 use tauri::Manager;
@@ -15,7 +15,10 @@ use crate::db::Database;
 use crate::menu;
 use crate::proxy;
 use crate::services;
+use crate::services::analysis::AnalysisPorts;
+use crate::services::backup::{BackupPorts, RealBackupFileSystem};
 use crate::services::collection::CollectionPorts;
+use crate::services::diagnostics::DiagnosticsPorts;
 use crate::services::discovery::adapters::{RealDiscoveryFileSystem, RealHttpClient};
 use crate::services::discovery::{DiscoveryLegacy, DiscoveryPorts};
 use crate::services::export::adapters::{RealExportDevice, RealExportFileSystem};
@@ -102,9 +105,32 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let audio_service =
         AudioService::new().map_err(|e| format!("Failed to initialize audio service: {e}"))?;
     let device_service = DeviceService::new();
-    let diagnostics_service = DiagnosticsService::new(app_data_dir.clone());
-    let analysis_service = AnalysisService::new(conn.clone(), file_tags_service);
-    let backup_service = BackupService::new(conn.clone());
+    // Composition root for diagnostics: the real directory/DB sizing adapter.
+    let diagnostics_service = DiagnosticsService::new(DiagnosticsPorts {
+        files: Arc::new(crate::db::diagnostics_repo::RealDiagnosticsFileSystem),
+        app_data_dir: app_data_dir.clone(),
+    });
+    // Composition root for analysis: one SQLite repository; the connection is kept only
+    // as the bridge for legacy callers.
+    let analysis_repository: Arc<dyn AnalysisRepository> =
+        Arc::new(db::analysis_repo::SqliteAnalysisRepository::new(conn.clone()));
+    let analysis_service = AnalysisService::new(
+        AnalysisPorts {
+            repo: analysis_repository,
+            legacy: Some(conn.clone()),
+        },
+        file_tags_service,
+    );
+    // Composition root for backup: one SQLite repository plus the real archive/artwork
+    // filesystem adapter. The `IntoBackupPorts` bridge keeps connection-taking callers
+    // (commands, background tasks, older tests) source-compatible.
+    let backup_repository: Arc<dyn BackupRepository> =
+        Arc::new(db::backup_repo::SqliteBackupRepository::new(conn.clone()));
+    let backup_service = BackupService::new(BackupPorts {
+        repo: backup_repository,
+        files: Arc::new(RealBackupFileSystem),
+        legacy: Some(conn.clone()),
+    });
     // Composition root for discovery: one SQLite repository plus the real HTTP and
     // cache-filesystem adapters. Settings reuse the port already built for the app.
     let discovery_repository: Arc<dyn DiscoveryRepository> = Arc::new(
