@@ -3,14 +3,21 @@
 //! This crate depends only on the domain types and `thiserror`: no database, HTTP,
 //! audio, async runtime or UI framework.
 
+mod collection;
 mod cue;
 mod discovery;
 mod error;
 mod export;
+mod follow;
 mod library;
 mod playlist;
 mod settings;
+mod tag;
 
+pub use collection::{
+    AccountToRefresh, CollectionRepository, ItemRows, LibraryTrackRow, OwnedItemRow,
+    OwnershipRows, TrackMatchRow,
+};
 pub use cue::CueRepository;
 pub use discovery::{
     CachedStream, DiscoveryFetchedTrack, DiscoveryFileSystem, DiscoveryRepository, HttpClient,
@@ -18,6 +25,9 @@ pub use discovery::{
 };
 pub use error::{PortError, Result};
 pub use export::{CheckpointRow, ExportDevice, ExportFileSystem, ExportRepository};
+pub use follow::{
+    FollowRepository, ReleaseDayItem, SourceToCheck, WatchGateState,
+};
 pub use library::{
     ArtworkRepository, ArtworkStageTimings, ArtworkStore, ArtworkUpdate, AudioFileReader,
     AudioFileWriter, AudioMetadata, AudioProperties, DirectoryEntry, FileLocation, FileSystem,
@@ -26,3 +36,4 @@ pub use library::{
 };
 pub use playlist::{PlaylistMember, PlaylistRepository};
 pub use settings::{SettingValue, SettingsRepository};
+pub use tag::TagRepository;

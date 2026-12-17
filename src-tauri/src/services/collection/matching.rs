@@ -14,10 +14,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use rusqlite::Connection;
+use harmony_ports::{LibraryTrackRow, OwnedItemRow, TrackMatchRow};
 
 use super::CollectionService;
-use crate::error::{HarmonyError, Result};
+use crate::error::Result;
 use crate::models::CollectionGapItem;
 use crate::models::{normalized_track_name, CollectionOwnership};
 use crate::services::discovery::normalize_url;
@@ -74,33 +74,17 @@ struct TrackRef {
     norm_name: String,
 }
 
-/// Every discovery track joined to its release URL.
-fn all_tracks(conn: &Connection) -> Result<Vec<TrackRef>> {
-    let mut stmt = conn.prepare(
-        "SELECT dt.id, dt.release_id, dt.name, dt.url, dr.url \
-         FROM discovery_tracks dt JOIN discovery_releases dr ON dr.id = dt.release_id",
-    )?;
-    let rows = stmt.query_map([], |r| {
-        Ok((
-            r.get::<_, String>(0)?,
-            r.get::<_, String>(1)?,
-            r.get::<_, String>(2)?,
-            r.get::<_, Option<String>>(3)?,
-            r.get::<_, String>(4)?,
-        ))
-    })?;
-    let mut out = Vec::new();
-    for row in rows {
-        let (track_id, release_id, name, url, release_url) = row?;
-        out.push(TrackRef {
-            track_id,
-            release_id,
-            norm_url: url.as_deref().map(normalize_url),
-            release_host: url_host(&release_url),
-            norm_name: normalized_track_name(&name),
-        });
-    }
-    Ok(out)
+/// Every discovery track joined to its release URL, normalized by the service.
+fn track_refs(rows: &[TrackMatchRow]) -> Vec<TrackRef> {
+    rows.iter()
+        .map(|row| TrackRef {
+            track_id: row.track_id.clone(),
+            release_id: row.release_id.clone(),
+            norm_url: row.url.as_deref().map(normalize_url),
+            release_host: url_host(&row.release_url),
+            norm_name: normalized_track_name(&row.name),
+        })
+        .collect()
 }
 
 /// Owned items across enabled accounts: URLs (already normalized at write time)
@@ -112,25 +96,18 @@ struct OwnedItems {
     track_keys: HashSet<(String, String)>,
 }
 
-fn owned_items(conn: &Connection) -> Result<OwnedItems> {
-    let mut stmt = conn.prepare(
-        "SELECT ci.item_type, ci.url, ci.title FROM collection_items ci \
-         JOIN collection_accounts ca ON ca.id = ci.account_id AND ca.enabled = 1",
-    )?;
-    let rows = stmt.query_map([], |r| {
-        Ok((
-            r.get::<_, String>(0)?,
-            r.get::<_, String>(1)?,
-            r.get::<_, Option<String>>(2)?,
-        ))
-    })?;
+fn owned_items(rows: Vec<OwnedItemRow>) -> OwnedItems {
     let mut owned = OwnedItems {
         album_urls: HashSet::new(),
         track_urls: HashSet::new(),
         track_keys: HashSet::new(),
     };
     for row in rows {
-        let (item_type, url, title) = row?;
+        let OwnedItemRow {
+            item_type,
+            url,
+            title,
+        } = row;
         if item_type == "track" {
             if let (Some(host), Some(title)) = (url_host(&url), title) {
                 let norm_title = normalized_track_name(&title);
@@ -143,7 +120,7 @@ fn owned_items(conn: &Connection) -> Result<OwnedItems> {
             owned.album_urls.insert(url);
         }
     }
-    Ok(owned)
+    owned
 }
 
 /// Resolves a track purchase to the discovery release containing that track
@@ -156,10 +133,10 @@ pub(super) struct PurchaseMatcher {
 }
 
 impl PurchaseMatcher {
-    pub(super) fn build(conn: &Connection) -> Result<Self> {
+    pub(super) fn from_rows(rows: &[TrackMatchRow]) -> Self {
         let mut by_url: HashMap<String, String> = HashMap::new();
         let mut by_host_title: HashMap<(String, String), String> = HashMap::new();
-        for t in all_tracks(conn)? {
+        for t in track_refs(rows) {
             if let Some(u) = &t.norm_url {
                 by_url
                     .entry(u.clone())
@@ -181,10 +158,10 @@ impl PurchaseMatcher {
                     .or_insert_with(|| t.release_id.clone());
             }
         }
-        Ok(Self {
+        Self {
             by_url,
             by_host_title,
-        })
+        }
     }
 
     /// `title` should only be passed for track-type purchases — an album title
@@ -211,26 +188,18 @@ impl CollectionService {
     /// at least one (but not all) of its tracks is owned. A track is owned by URL
     /// identity or by the host+title fallback.
     pub fn compute_ownership(&self) -> Result<CollectionOwnership> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        let owned = owned_items(&conn)?;
+        let rows = self.repo.ownership_rows()?;
+        let owned = owned_items(rows.owned);
 
         // Release-level: item URL == release URL (any item type).
-        let mut fully: HashSet<String> = {
-            let mut stmt = conn.prepare(
-                "SELECT DISTINCT dr.id FROM discovery_releases dr \
-                 JOIN collection_items ci ON ci.url = dr.url \
-                 JOIN collection_accounts ca ON ca.id = ci.account_id AND ca.enabled = 1",
-            )?;
-            let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
-            rows.collect::<std::result::Result<HashSet<_>, _>>()?
-        };
+        let mut fully: HashSet<String> = rows.fully_matched_release_ids.into_iter().collect();
 
         // Track-level: URL identity when the track has a page URL, else the
         // host+title fallback.
         let mut owned_track_ids = Vec::new();
         let mut owned_count: HashMap<String, usize> = HashMap::new();
         let mut track_count: HashMap<String, usize> = HashMap::new();
-        for t in all_tracks(&conn)? {
+        for t in track_refs(&rows.tracks) {
             *track_count.entry(t.release_id.clone()).or_default() += 1;
             let by_url = t
                 .norm_url
@@ -278,19 +247,14 @@ impl CollectionService {
     pub fn library_gap(&self) -> Result<Vec<CollectionGapItem>> {
         let items = self.list_items()?;
 
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
         let mut albums: HashSet<(String, String)> = HashSet::new();
         let mut titles: HashSet<(String, String)> = HashSet::new();
-        let mut stmt = conn.prepare("SELECT artist, album, title FROM tracks")?;
-        let rows = stmt.query_map([], |r| {
-            Ok((
-                r.get::<_, Option<String>>(0)?,
-                r.get::<_, Option<String>>(1)?,
-                r.get::<_, Option<String>>(2)?,
-            ))
-        })?;
-        for row in rows {
-            let (artist, album, title) = row?;
+        for LibraryTrackRow {
+            artist,
+            album,
+            title,
+        } in self.repo.library_tracks()?
+        {
             let artist = normalize_for_match(artist.as_deref().unwrap_or(""));
             if artist.is_empty() {
                 continue;
@@ -306,9 +270,6 @@ impl CollectionService {
                 }
             }
         }
-        drop(stmt);
-        drop(conn);
-
         Ok(items
             .into_iter()
             .map(|item| {
@@ -333,7 +294,7 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex};
 
-    use rusqlite::params;
+    use rusqlite::{params, Connection};
 
     use super::*;
     use crate::db::schema::get_migrations;
@@ -524,8 +485,7 @@ mod tests {
             "https://a.bandcamp.com/album/x",
             &[Some("https://a.bandcamp.com/track/one"), None],
         );
-        let conn = svc.conn.lock().unwrap();
-        let matcher = PurchaseMatcher::build(&conn).unwrap();
+        let matcher = PurchaseMatcher::from_rows(&svc.repo.ownership_rows().unwrap().tracks);
         assert_eq!(
             matcher.release_for("https://a.bandcamp.com/track/one", None),
             Some("rel-a".to_string()),
