@@ -211,7 +211,7 @@ fn device_name_from_mount_point(mount_point: &str) -> String {
 }
 
 /// Real-device adapter. All disk/process IO lives here; the service only stores the port.
-pub(crate) struct RealDevicePort;
+pub struct RealDevicePort;
 
 impl RealDevicePort {
     fn scan(&self) -> Vec<UsbDevice> {
@@ -277,6 +277,12 @@ pub struct DeviceService {
     port: Arc<dyn DevicePort>,
     devices: Arc<Mutex<Vec<UsbDevice>>>,
     stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
+}
+
+impl Default for DeviceService {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl DeviceService {

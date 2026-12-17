@@ -15,7 +15,7 @@ use std::time::Duration;
 /// The `decode`..`cleanup` fields aggregate the per-call artwork timings across the
 /// pass; they are diagnostics only and never affect what the pass writes.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ArtworkWorkerStats {
+pub struct ArtworkWorkerStats {
     /// Number of rows in the pending snapshot this pass processed.
     ///
     /// Set by the pass from the snapshot length; worker threads never merge it.
@@ -72,7 +72,7 @@ impl ArtworkWorkerStats {
 /// Per-track failures are counted and never abort the pass: an unreadable file stays
 /// `'pending'` (a later pass can retry) while a readable file with no picture is cleared
 /// to `NULL`.
-pub(crate) fn process_pending_artwork<F, P>(
+pub fn process_pending_artwork<F, P>(
     service: &LibraryService,
     on_ready: F,
     on_progress: P,

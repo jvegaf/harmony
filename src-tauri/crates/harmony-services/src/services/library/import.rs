@@ -65,7 +65,7 @@ impl LibraryService {
     ///
     /// Reads the format, tags, audio properties and artwork, but performs no database
     /// write: callers decide how the row is persisted (single insert or scan batch).
-    pub(crate) fn build_track_from_file(&self, path: &Path, file_hash: String) -> Result<Track> {
+    pub fn build_track_from_file(&self, path: &Path, file_hash: String) -> Result<Track> {
         self.build_track(path, file_hash, true)
     }
 

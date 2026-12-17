@@ -11,9 +11,39 @@ use harmony_ports::{
 
 use crate::db;
 use crate::services::cue::IntoCueRepository;
+use crate::services::library::{IntoLibraryPorts, LibraryPorts};
 use crate::services::playlist::IntoPlaylistRepository;
 use crate::services::settings::IntoSettingsRepository;
 use crate::services::tag::IntoTagsRepository;
+use crate::services::FileTagsService;
+
+impl IntoLibraryPorts for Arc<Mutex<rusqlite::Connection>> {
+    fn into_library_ports(
+        self,
+        app_data_dir: &std::path::Path,
+        file_tags: FileTagsService,
+    ) -> LibraryPorts {
+        use crate::services::library::adapters::{
+            RealArtworkStore, RealAudioFileReader, RealAudioFileWriter, RealFileSystem,
+        };
+        let repo = Arc::new(db::library_repo::SqliteLibraryRepository::new(self.clone()));
+        let dir = app_data_dir.to_path_buf();
+        LibraryPorts {
+            tracks: repo.clone(),
+            writes: repo.clone(),
+            imports: repo.clone(),
+            artwork_db: repo.clone(),
+            roots: repo,
+            settings: Arc::new(db::settings_repo::SqliteSettingsRepository::new(self.clone())),
+            files: Arc::new(RealFileSystem),
+            audio_reader: Arc::new(RealAudioFileReader),
+            audio_writer: Arc::new(RealAudioFileWriter::new(file_tags.clone())),
+            artwork: Arc::new(RealArtworkStore::new(dir)),
+            #[cfg(test)]
+            legacy_conn: Some(self),
+        }
+    }
+}
 
 impl IntoTagsRepository for Arc<Mutex<rusqlite::Connection>> {
     fn into_tags_repository(self) -> Arc<dyn TagRepository> {
