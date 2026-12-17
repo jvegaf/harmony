@@ -7,6 +7,8 @@ use super::{Cue, DiscoveryRelease, DiscoveryTrack, Playlist, PlaylistTrack, Tag,
 /// A track as stored in a backup — same as Track but without waveform_data
 /// (too large; user re-analyzes after restore) and without the `tags` Vec
 /// (tag associations are stored separately in `track_tags`).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupTrack {
     pub id: String,
@@ -54,18 +56,24 @@ pub struct BackupTrack {
     pub grid_source: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupTrackTag {
     pub track_id: String,
     pub tag_id: String,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupDiscoveryReleaseTag {
     pub release_id: String,
     pub tag_id: String,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupPlaylistDiscoveryRelease {
     pub playlist_id: String,
@@ -75,6 +83,8 @@ pub struct BackupPlaylistDiscoveryRelease {
 }
 
 /// Track-level discovery playlist membership, like its release-level sibling above.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupPlaylistDiscoveryTrack {
     pub playlist_id: String,
@@ -83,6 +93,8 @@ pub struct BackupPlaylistDiscoveryTrack {
     pub date_added: String,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupDiscoveryTrackTag {
     pub track_id: String,
@@ -91,6 +103,8 @@ pub struct BackupDiscoveryTrackTag {
 
 /// A followed source (the follow list). `_hlc` is omitted — restore leaves stored
 /// stamps untouched.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupFollowedSource {
     pub id: String,
@@ -107,6 +121,8 @@ pub struct BackupFollowedSource {
 
 /// Per-device watch bookkeeping for a followed source (local table). Captured so a
 /// same-device restore preserves baseline + check health without re-flooding.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupFollowedSourceState {
     pub source_id: String,
@@ -120,6 +136,8 @@ pub struct BackupFollowedSourceState {
 
 /// Every release URL seen under a source, with its disposition (local table). Captured so
 /// `dismissed` tombstones survive a restore (deleted releases stay dismissed).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupFollowedSourceRelease {
     pub source_id: String,
@@ -131,6 +149,8 @@ pub struct BackupFollowedSourceRelease {
 }
 
 /// Release ⇄ source provenance (synced m2m). `_hlc` omitted (see `BackupFollowedSource`).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupDiscoveryReleaseSource {
     pub release_id: String,
@@ -138,6 +158,8 @@ pub struct BackupDiscoveryReleaseSource {
 }
 
 /// A linked collection account (synced). `_hlc` omitted (see `BackupFollowedSource`).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupCollectionAccount {
     pub id: String,
@@ -153,6 +175,8 @@ pub struct BackupCollectionAccount {
 }
 
 /// An owned collection item (synced). `_hlc` omitted (see `BackupFollowedSource`).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupCollectionItem {
     pub id: String,
@@ -171,6 +195,8 @@ pub struct BackupCollectionItem {
 
 /// Per-device refresh bookkeeping for a collection account (local table). Captured so a
 /// same-device restore preserves check health/backoff.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupCollectionAccountState {
     pub account_id: String,
@@ -182,6 +208,8 @@ pub struct BackupCollectionAccountState {
     pub last_item_count: Option<i64>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupCounts {
     pub tracks: usize,
@@ -196,6 +224,8 @@ pub struct BackupCounts {
     pub followed_sources: usize,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupData {
     pub version: u32,
@@ -244,6 +274,8 @@ pub struct BackupData {
     pub artwork_files: Option<HashMap<String, String>>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupInfo {
     pub version: u32,
@@ -252,6 +284,8 @@ pub struct BackupInfo {
     pub counts: BackupCounts,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum BackupStatus {
@@ -264,6 +298,8 @@ pub enum BackupStatus {
     Completed,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupProgress {
     pub status: BackupStatus,

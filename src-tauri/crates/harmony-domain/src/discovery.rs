@@ -12,6 +12,8 @@ pub const DISCOVERY_RELEASE_ID_NAMESPACE: uuid::Uuid =
 /// Resolved playback endpoint for one track: the localhost proxy URL.
 /// `mime_type` is `None` today (the webview sniffs the type); kept as an option so
 /// future direct-file serving can carry it out-of-band.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewStream {
@@ -45,6 +47,8 @@ pub fn deterministic_release_id(normalized_url: &str) -> String {
     uuid::Uuid::new_v5(&DISCOVERY_RELEASE_ID_NAMESPACE, normalized_url.as_bytes()).to_string()
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiscoveryTrack {
     pub id: String,
@@ -78,6 +82,8 @@ pub struct DiscoveryTrack {
     pub tags: Vec<super::Tag>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiscoveryRelease {
     pub id: String,
@@ -126,6 +132,8 @@ pub struct DiscoveryRelease {
     pub total_track_count: Option<i32>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiscoveryReleaseCreate {
     pub url: String,
@@ -142,6 +150,8 @@ pub struct DiscoveryReleaseCreate {
     pub tracks: Option<Vec<DiscoveryTrackCreate>>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiscoveryTrackCreate {
     pub name: String,
@@ -152,6 +162,8 @@ pub struct DiscoveryTrackCreate {
     pub url: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DiscoveryReleaseUpdate {
     pub artist: Option<String>,
@@ -163,6 +175,8 @@ pub struct DiscoveryReleaseUpdate {
     pub notes: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DiscoveryFilter {
     pub search: Option<String>,
@@ -176,6 +190,8 @@ pub struct DiscoveryFilter {
     pub offset: Option<u32>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScannedRelease {
     pub url: String,
@@ -186,6 +202,8 @@ pub struct ScannedRelease {
     pub already_exists: bool,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScannedPage {
     pub source_type: String,
@@ -205,6 +223,8 @@ pub struct ScannedPage {
     pub already_in_discovery: usize,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BulkImportProgress {
     pub current: usize,
@@ -214,6 +234,8 @@ pub struct BulkImportProgress {
     pub failed: usize,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScanPageProgress {
     pub current_page: u32,
@@ -222,6 +244,8 @@ pub struct ScanPageProgress {
     pub entity_name: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BulkImportResult {
     pub succeeded: usize,

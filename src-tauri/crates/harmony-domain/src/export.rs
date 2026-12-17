@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 /// Status of an export operation
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum ExportStatus {
@@ -12,6 +14,8 @@ pub enum ExportStatus {
 }
 
 /// Progress update during export operation
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportProgress {
     pub status: ExportStatus,
@@ -23,6 +27,8 @@ pub struct ExportProgress {
 }
 
 /// Request to export playlists to a device
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportRequest {
     /// Device identifier (volume UUID)
@@ -43,6 +49,8 @@ pub struct ExportRequest {
 }
 
 /// Result of an export operation
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportResult {
     pub success: bool,
@@ -52,6 +60,8 @@ pub struct ExportResult {
 }
 
 /// Record of a playlist exported to a device
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeviceExport {
     pub id: String,
@@ -63,6 +73,8 @@ pub struct DeviceExport {
 }
 
 /// Record of a track copied to a device
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeviceTrack {
     pub device_id: String,
@@ -79,6 +91,8 @@ pub struct DeviceTrack {
 }
 
 /// State of an export checkpoint
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CheckpointState {
@@ -92,6 +106,8 @@ pub enum CheckpointState {
 }
 
 /// Export checkpoint for resumable exports
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportCheckpoint {
     pub id: String,

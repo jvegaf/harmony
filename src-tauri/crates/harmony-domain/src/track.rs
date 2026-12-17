@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 // Only `Track::new` (desktop library import) constructs UUIDs here.
 use uuid::Uuid;
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Track {
     pub id: String,
@@ -49,7 +51,9 @@ pub struct Track {
     /// "pending" (deferred by the folder scan, awaiting the background artwork worker).
     pub artwork_source: Option<String>,
 
-    // Track color (Rekordbox-compatible)
+    // Track color (Rekordbox-compatible). Stored as text in Rust; the frontend's
+    // closed palette is preserved in the generated contract.
+    #[cfg_attr(feature = "ts", ts(type = "'pink' | 'red' | 'orange' | 'yellow' | 'green' | 'aqua' | 'blue' | 'purple' | null"))]
     pub color: Option<String>,
 
     // Cloud sync: library root association
@@ -119,28 +123,49 @@ impl Track {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct TrackFilter {
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub search: Option<String>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub tag_ids: Option<Vec<String>>,
+    #[cfg_attr(feature = "ts", ts(optional, type = "'and' | 'or'"))]
     pub tag_filter_mode: Option<String>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub playlist_id: Option<String>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub bpm_min: Option<f64>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub bpm_max: Option<f64>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub key: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct TrackUpdate {
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub title: Option<String>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub artist: Option<String>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub album: Option<String>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub year: Option<i32>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub genre: Option<String>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub label: Option<String>,
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub url: Option<String>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub bpm: Option<f64>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub key: Option<String>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub rating: Option<i32>,
 }
 
@@ -202,30 +227,46 @@ where
 
 /// Single-track metadata patch. `rating` remains library-owned; text/audio fields and artwork
 /// are also embedded into the audio file when supplied.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct TrackMetadataPatch {
+    // `MetadataField<T>` deserializes as absent | T | null. Its TS shape is therefore
+    // the same optional nullable field as the wire payload sent by the frontend.
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional = nullable))]
     #[serde(default)]
     pub title: MetadataField<String>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional = nullable))]
     #[serde(default)]
     pub artist: MetadataField<String>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional = nullable))]
     #[serde(default)]
     pub album: MetadataField<String>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<i32>", optional = nullable))]
     #[serde(default)]
     pub year: MetadataField<i32>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional = nullable))]
     #[serde(default)]
     pub genre: MetadataField<String>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional = nullable))]
     #[serde(default)]
     pub label: MetadataField<String>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional = nullable))]
     #[serde(default)]
     pub catalog_number: MetadataField<String>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional = nullable))]
     #[serde(default)]
     pub url: MetadataField<String>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<f64>", optional = nullable))]
     #[serde(default)]
     pub bpm: MetadataField<f64>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional = nullable))]
     #[serde(default)]
     pub key: MetadataField<String>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<i32>", optional = nullable))]
     #[serde(default)]
     pub rating: MetadataField<i32>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<EmbeddedArtwork>", optional = nullable))]
     #[serde(default)]
     pub embedded_artwork: MetadataField<EmbeddedArtwork>,
 }
@@ -246,12 +287,16 @@ impl TrackMetadataPatch {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct EmbeddedArtwork {
     pub mime_type: String,
     pub data: Vec<u8>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ImportResult {
     pub tracks: Vec<Track>,
@@ -260,6 +305,8 @@ pub struct ImportResult {
 }
 
 /// Result of validating a replacement file for a missing track
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileMatchResult {
     /// Whether the file content hash matches the original
@@ -273,6 +320,8 @@ pub struct FileMatchResult {
 }
 
 /// A duplicate track detected during import
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DuplicateTrack {
     /// The path of the new file being imported
@@ -284,6 +333,8 @@ pub struct DuplicateTrack {
 }
 
 /// Extended import result with duplicate detection
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ImportResultWithDuplicates {
     /// Successfully imported tracks (non-duplicates)
@@ -297,6 +348,8 @@ pub struct ImportResultWithDuplicates {
 }
 
 /// Resolution action for a duplicate track
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum DuplicateResolution {

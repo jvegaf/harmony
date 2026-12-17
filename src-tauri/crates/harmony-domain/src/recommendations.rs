@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 /// side can mirror this struct 1:1. Only the identity pair (`track_id`,
 /// `track_name`) is required: Beatport omits other fields per item, and an item
 /// without identity is dropped by the parser rather than surfaced with holes.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BeatportRecommendation {
     pub track_id: u64,
@@ -36,6 +38,8 @@ pub struct BeatportRecommendation {
 }
 
 /// An artist credit on a recommendation.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BeatportArtist {
     pub id: Option<u64>,
@@ -47,6 +51,8 @@ pub struct BeatportArtist {
 }
 
 /// A genre with its optional sub-genre and top-level category.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BeatportGenre {
     pub id: Option<u64>,
@@ -57,6 +63,8 @@ pub struct BeatportGenre {
 
 /// A plain `{id, name}` reference — genre sub-category, genre category and label
 /// all share this shape, so one struct covers them.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BeatportNamedEntity {
     pub id: Option<u64>,
@@ -64,6 +72,8 @@ pub struct BeatportNamedEntity {
 }
 
 /// The release a recommendation belongs to.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BeatportRelease {
     pub id: Option<u64>,
