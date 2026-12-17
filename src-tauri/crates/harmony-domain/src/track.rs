@@ -305,6 +305,31 @@ pub struct ImportResult {
     pub errors: Vec<String>,
 }
 
+/// Live progress emitted while a batch of audio files is imported into the collection.
+///
+/// One event carries both the running state and, on the final tick (`finished`), the
+/// complete outcome, so the frontend needs a single channel for the live notification
+/// and its completion summary.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct LibraryImportProgress {
+    /// Files processed so far (1-based while importing).
+    pub current: usize,
+    /// Total files in this import batch.
+    pub total: usize,
+    /// Name of the file currently being processed, when known.
+    pub current_file: Option<String>,
+    /// Files successfully added to the collection.
+    pub imported_count: usize,
+    /// Files skipped because their content was already in the collection.
+    pub duplicate_count: usize,
+    /// Files that failed to import.
+    pub failed_count: usize,
+    /// True only on the final event, which carries the complete outcome.
+    pub finished: bool,
+}
+
 /// Result of validating a replacement file for a missing track
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts", ts(export))]
