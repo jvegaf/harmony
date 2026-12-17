@@ -4,8 +4,9 @@ pub mod state;
 use std::sync::Arc;
 
 use harmony_ports::{
-    CueRepository, DiscoveryRepository, ExportRepository, HttpClient, PlaylistRepository,
-    SettingsRepository,
+    CollectionRepository, CueRepository, DiscoveryRepository, ExportRepository, FollowRepository,
+    HttpClient,
+    PlaylistRepository, SettingsRepository, TagRepository,
 };
 use tauri::Manager;
 
@@ -14,10 +15,12 @@ use crate::db::Database;
 use crate::menu;
 use crate::proxy;
 use crate::services;
+use crate::services::collection::CollectionPorts;
 use crate::services::discovery::adapters::{RealDiscoveryFileSystem, RealHttpClient};
 use crate::services::discovery::{DiscoveryLegacy, DiscoveryPorts};
 use crate::services::export::adapters::{RealExportDevice, RealExportFileSystem};
 use crate::services::export::ExportPorts;
+use crate::services::follow::FollowPorts;
 use crate::services::library::IntoLibraryPorts;
 use crate::services::{
     discovery::n_transform::NsigSolverState, export::CheckpointService, AnalysisService,
@@ -72,7 +75,9 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     );
     let traktor_import_service =
         services::traktor_import::TraktorImportService::new(conn.clone(), library_service.clone());
-    let tag_service = TagService::new(conn.clone());
+    let tag_repository: Arc<dyn TagRepository> =
+        Arc::new(db::tag_repo::SqliteTagRepository::new(conn.clone()));
+    let tag_service = TagService::new(tag_repository);
     let cue_repository: Arc<dyn CueRepository> =
         Arc::new(db::cue_repo::SqliteCueRepository::new(conn.clone()));
     let cue_service = CueService::new(cue_repository);
@@ -119,9 +124,26 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     };
     let discovery_service =
         DiscoveryService::with_ports(discovery_ports, app_data_dir.clone());
-    let follow_service = FollowService::new(conn.clone(), app_data_dir.clone());
+    let follow_repository: Arc<dyn FollowRepository> =
+        Arc::new(db::follow_repo::SqliteFollowRepository::new(conn.clone()));
+    let follow_service = FollowService::with_ports(
+        FollowPorts {
+            repo: follow_repository,
+            legacy: Some(conn.clone()),
+        },
+        app_data_dir.clone(),
+    );
     let tagger_service = TaggerService::new().map_err(|e| e.to_string())?;
-    let collection_service = services::CollectionService::new(conn.clone(), app_data_dir.clone());
+    let collection_repository: Arc<dyn CollectionRepository> = Arc::new(
+        db::collection_repo::SqliteCollectionRepository::new(conn.clone()),
+    );
+    let collection_service = services::CollectionService::with_ports(
+        CollectionPorts {
+            repo: collection_repository,
+            legacy: Some(conn.clone()),
+        },
+        app_data_dir.clone(),
+    );
 
     // Load saved audio device setting
     if let Ok(settings) = settings_service.get_settings() {

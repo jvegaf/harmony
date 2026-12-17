@@ -5,49 +5,75 @@
 //! `followed_source_state` (last-checked, health, baseline flag) and
 //! `followed_source_releases` (every URL seen under the source + its disposition).
 //!
-//! `crud` holds the synchronous DB methods; `watch` holds the per-source check logic
-//! (the forward-looking baseline + incremental surfacing) reused by both the manual
+//! `crud` holds the synchronous port-backed methods; `watch` holds the per-source check
+//! logic (the forward-looking baseline + incremental surfacing) reused by both the manual
 //! "Check now" commands and the background timer; `diff` holds pure, tested helpers.
 
 mod crud;
 pub mod diff;
+#[cfg(test)]
+mod fake_tests;
 pub mod watch;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use harmony_ports::FollowRepository;
 use rusqlite::Connection;
 
-/// A followed source reduced to what the watch loop needs to check it. (The watch loop
-/// scans a page identically regardless of artist/label, so `follow_type` isn't carried.)
-pub struct SourceToCheck {
-    pub id: String,
-    pub url: String,
-    pub source_type: String,
-    pub name: Option<String>,
-    pub baseline_established: bool,
-}
+pub use harmony_ports::{ReleaseDayItem, SourceToCheck};
 
 /// The check-gate state lives in `watch_gate` (shared with the collection refresh loop);
 /// re-exported so `crud`'s `get_check_gate` keeps its natural `super::CheckGate` path.
 pub use crate::services::watch_gate::CheckGate;
 
-/// A surfaced release hitting its release date today, for a release-day notification.
-pub struct ReleaseDayItem {
-    pub release_id: String,
-    pub artist: Option<String>,
-    pub title: Option<String>,
-    pub source_name: Option<String>,
+/// All IO the follow service needs, expressed as ports. Production builds these in
+/// `bootstrap`; tests supply in-memory fakes without a database.
+#[derive(Clone)]
+pub struct FollowPorts {
+    pub repo: Arc<dyn FollowRepository>,
+    /// Raw connection retained only for the `connection()` accessor used by the
+    /// Tauri-driven watch loop and background tasks; never used for service IO.
+    pub legacy: Option<Arc<Mutex<Connection>>>,
+}
+
+/// Construction bridge: legacy callers still hold the app's shared connection, while
+/// new callers pass [`FollowPorts`]. The service only ever performs IO through ports.
+pub trait IntoFollowPorts {
+    fn into_follow_ports(self, app_data_dir: &Path) -> FollowPorts;
+}
+
+impl IntoFollowPorts for FollowPorts {
+    fn into_follow_ports(self, _app_data_dir: &Path) -> FollowPorts {
+        self
+    }
 }
 
 pub struct FollowService {
-    conn: Arc<Mutex<Connection>>,
+    repo: Arc<dyn FollowRepository>,
     app_data_dir: PathBuf,
+    conn: Arc<Mutex<Connection>>,
 }
 
 impl FollowService {
-    pub fn new(conn: Arc<Mutex<Connection>>, app_data_dir: PathBuf) -> Self {
-        Self { conn, app_data_dir }
+    pub fn new<P: IntoFollowPorts>(ports: P, app_data_dir: PathBuf) -> Self {
+        Self::with_ports(ports.into_follow_ports(&app_data_dir), app_data_dir)
+    }
+
+    /// Construct directly from ports, without a database.
+    pub fn with_ports(ports: FollowPorts, app_data_dir: PathBuf) -> Self {
+        let conn = ports.legacy.unwrap_or_else(|| {
+            // Fakes never call `connection()`; an in-memory handle keeps the legacy
+            // accessor's signature unchanged for callers that do.
+            Arc::new(Mutex::new(
+                Connection::open_in_memory().expect("in-memory SQLite handle"),
+            ))
+        });
+        Self {
+            repo: ports.repo,
+            app_data_dir,
+            conn,
+        }
     }
 
     /// Clone of the DB connection Arc for use in background tasks.

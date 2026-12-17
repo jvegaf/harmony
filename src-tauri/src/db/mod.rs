@@ -1,12 +1,15 @@
+pub mod collection_repo;
 pub mod cue_repo;
 pub mod discovery_repo;
 pub mod export_repo;
+pub mod follow_repo;
 pub mod handle;
 mod key_provider;
 pub mod library_repo;
 pub mod playlist_repo;
 pub mod schema;
 pub mod settings_repo;
+pub mod tag_repo;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::path::{Path, PathBuf};

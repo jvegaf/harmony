@@ -1,111 +1,39 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use rusqlite::Connection;
+use harmony_domain::{Tag, TagCategory};
+use harmony_ports::TagRepository;
 
-use crate::error::{HarmonyError, Result};
-use crate::models::{Tag, TagCategory};
+use crate::error::Result;
+
+/// Construction bridge: legacy callers hold the app's shared connection, while new
+/// callers (and tests) pass the port. The service only ever stores the port.
+pub(crate) trait IntoTagsRepository {
+    fn into_tags_repository(self) -> Arc<dyn TagRepository>;
+}
+
+impl IntoTagsRepository for Arc<dyn TagRepository> {
+    fn into_tags_repository(self) -> Arc<dyn TagRepository> {
+        self
+    }
+}
 
 pub struct TagService {
-    conn: Arc<Mutex<Connection>>,
+    repo: Arc<dyn TagRepository>,
 }
 
 impl TagService {
-    pub fn new(conn: Arc<Mutex<Connection>>) -> Self {
-        Self { conn }
+    pub fn new<P: IntoTagsRepository>(repo: P) -> Self {
+        Self {
+            repo: repo.into_tags_repository(),
+        }
     }
 
     pub fn get_categories(&self) -> Result<Vec<TagCategory>> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        // Get categories
-        let mut stmt = conn.prepare(
-            "SELECT id, name, color, sort_order FROM tag_categories ORDER BY sort_order, name",
-        )?;
-
-        let categories: Vec<TagCategory> = stmt
-            .query_map([], |row| {
-                Ok(TagCategory {
-                    id: row.get(0)?,
-                    name: row.get(1)?,
-                    color: row.get(2)?,
-                    sort_order: row.get(3)?,
-                    tags: Vec::new(),
-                })
-            })?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-
-        // Get all tags
-        let mut stmt = conn.prepare(
-            "SELECT id, category_id, name, color, sort_order FROM tags ORDER BY sort_order, name",
-        )?;
-
-        let tags: Vec<Tag> = stmt
-            .query_map([], |row| {
-                Ok(Tag {
-                    id: row.get(0)?,
-                    category_id: row.get(1)?,
-                    name: row.get(2)?,
-                    color: row.get(3)?,
-                    sort_order: row.get(4)?,
-                })
-            })?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-
-        // Group tags by category
-        let mut result = categories;
-        for tag in tags {
-            if let Some(cat) = result.iter_mut().find(|c| c.id == tag.category_id) {
-                cat.tags.push(tag);
-            }
-        }
-
-        Ok(result)
+        Ok(self.repo.get_categories()?)
     }
 
     pub fn create_category(&self, name: String, color: Option<String>) -> Result<TagCategory> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        // Check category count (max 4)
-        let count: i32 =
-            conn.query_row("SELECT COUNT(*) FROM tag_categories", [], |row| row.get(0))?;
-
-        if count >= 4 {
-            return Err(HarmonyError::InvalidOperation(
-                "Maximum of 4 tag categories allowed".to_string(),
-            ));
-        }
-
-        // Get next sort order
-        let max_order: i32 = conn
-            .query_row(
-                "SELECT COALESCE(MAX(sort_order), -1) FROM tag_categories",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap_or(-1);
-
-        // Default color if not provided
-        let category_color = color.or_else(|| Some("#6366f1".to_string()));
-
-        let category = TagCategory {
-            id: uuid::Uuid::new_v4().to_string(),
-            name,
-            color: category_color,
-            sort_order: max_order + 1,
-            tags: Vec::new(),
-        };
-
-        conn.execute(
-      "INSERT INTO tag_categories (id, name, color, sort_order) VALUES (?1, ?2, ?3, ?4)",
-      rusqlite::params![
-        category.id,
-        category.name,
-        category.color,
-        category.sort_order
-      ],
-    )?;
-
-        Ok(category)
+        Ok(self.repo.create_category(&name, color.as_deref())?)
     }
 
     pub fn update_category(
@@ -114,68 +42,13 @@ impl TagService {
         name: Option<String>,
         color: Option<String>,
     ) -> Result<TagCategory> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        if let Some(ref n) = name {
-            conn.execute(
-                "UPDATE tag_categories SET name = ?1 WHERE id = ?2",
-                rusqlite::params![n, id],
-            )?;
-        }
-
-        if let Some(ref c) = color {
-            conn.execute(
-                "UPDATE tag_categories SET color = ?1 WHERE id = ?2",
-                rusqlite::params![c, id],
-            )?;
-        }
-
-        drop(conn);
-        self.get_category(id)
+        Ok(self
+            .repo
+            .update_category(id, name.as_deref(), color.as_deref())?)
     }
 
     pub fn delete_category(&self, id: &str) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        conn.execute("DELETE FROM tag_categories WHERE id = ?1", [id])?;
-        Ok(())
-    }
-
-    fn get_category(&self, id: &str) -> Result<TagCategory> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        let mut category = conn.query_row(
-            "SELECT id, name, color, sort_order FROM tag_categories WHERE id = ?1",
-            [id],
-            |row| {
-                Ok(TagCategory {
-                    id: row.get(0)?,
-                    name: row.get(1)?,
-                    color: row.get(2)?,
-                    sort_order: row.get(3)?,
-                    tags: Vec::new(),
-                })
-            },
-        )?;
-
-        // Get tags for this category
-        let mut stmt = conn.prepare(
-            "SELECT id, category_id, name, color, sort_order FROM tags WHERE category_id = ?1 ORDER BY sort_order, name",
-        )?;
-
-        category.tags = stmt
-            .query_map([id], |row| {
-                Ok(Tag {
-                    id: row.get(0)?,
-                    category_id: row.get(1)?,
-                    name: row.get(2)?,
-                    color: row.get(3)?,
-                    sort_order: row.get(4)?,
-                })
-            })?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-
-        Ok(category)
+        Ok(self.repo.delete_category(id)?)
     }
 
     pub fn create_tag(
@@ -184,187 +57,276 @@ impl TagService {
         name: String,
         color: Option<String>,
     ) -> Result<Tag> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        // Get next sort order
-        let max_order: i32 = conn
-            .query_row(
-                "SELECT COALESCE(MAX(sort_order), -1) FROM tags WHERE category_id = ?1",
-                [&category_id],
-                |row| row.get(0),
-            )
-            .unwrap_or(-1);
-
-        let tag = Tag {
-            id: uuid::Uuid::new_v4().to_string(),
-            category_id,
-            name,
-            color,
-            sort_order: max_order + 1,
-        };
-
-        conn.execute(
-            "INSERT INTO tags (id, category_id, name, color, sort_order) VALUES (?1, ?2, ?3, ?4, ?5)",
-            rusqlite::params![tag.id, tag.category_id, tag.name, tag.color, tag.sort_order],
-        )?;
-
-        Ok(tag)
+        Ok(self
+            .repo
+            .create_tag(&category_id, &name, color.as_deref())?)
     }
 
     pub fn update_tag(&self, id: &str, name: Option<String>, color: Option<String>) -> Result<Tag> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        if let Some(ref n) = name {
-            conn.execute(
-                "UPDATE tags SET name = ?1 WHERE id = ?2",
-                rusqlite::params![n, id],
-            )?;
-        }
-
-        if let Some(ref c) = color {
-            conn.execute(
-                "UPDATE tags SET color = ?1 WHERE id = ?2",
-                rusqlite::params![c, id],
-            )?;
-        }
-
-        conn.query_row(
-            "SELECT id, category_id, name, color, sort_order FROM tags WHERE id = ?1",
-            [id],
-            |row| {
-                Ok(Tag {
-                    id: row.get(0)?,
-                    category_id: row.get(1)?,
-                    name: row.get(2)?,
-                    color: row.get(3)?,
-                    sort_order: row.get(4)?,
-                })
-            },
-        )
-        .map_err(|e| e.into())
+        Ok(self.repo.update_tag(id, name.as_deref(), color.as_deref())?)
     }
 
     pub fn move_tag(&self, tag_id: &str, target_category_id: &str) -> Result<Tag> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        // Get current tag
-        let (current_category_id, tag_name): (String, String) = conn.query_row(
-            "SELECT category_id, name FROM tags WHERE id = ?1",
-            [tag_id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )?;
-
-        // No-op if same category
-        if current_category_id == target_category_id {
-            return conn
-                .query_row(
-                    "SELECT id, category_id, name, color, sort_order FROM tags WHERE id = ?1",
-                    [tag_id],
-                    |row| {
-                        Ok(Tag {
-                            id: row.get(0)?,
-                            category_id: row.get(1)?,
-                            name: row.get(2)?,
-                            color: row.get(3)?,
-                            sort_order: row.get(4)?,
-                        })
-                    },
-                )
-                .map_err(|e| e.into());
-        }
-
-        // Check for name collision in target category
-        let collision: bool = conn.query_row(
-            "SELECT EXISTS(SELECT 1 FROM tags WHERE category_id = ?1 AND name = ?2)",
-            rusqlite::params![target_category_id, tag_name],
-            |row| row.get(0),
-        )?;
-
-        if collision {
-            return Err(HarmonyError::InvalidOperation(
-                "A tag with this name already exists in the target category".to_string(),
-            ));
-        }
-
-        // Compute next sort_order in target category
-        let max_order: i32 = conn
-            .query_row(
-                "SELECT COALESCE(MAX(sort_order), -1) FROM tags WHERE category_id = ?1",
-                [target_category_id],
-                |row| row.get(0),
-            )
-            .unwrap_or(-1);
-
-        // Update the tag
-        conn.execute(
-            "UPDATE tags SET category_id = ?1, sort_order = ?2 WHERE id = ?3",
-            rusqlite::params![target_category_id, max_order + 1, tag_id],
-        )?;
-
-        // Return updated tag
-        conn.query_row(
-            "SELECT id, category_id, name, color, sort_order FROM tags WHERE id = ?1",
-            [tag_id],
-            |row| {
-                Ok(Tag {
-                    id: row.get(0)?,
-                    category_id: row.get(1)?,
-                    name: row.get(2)?,
-                    color: row.get(3)?,
-                    sort_order: row.get(4)?,
-                })
-            },
-        )
-        .map_err(|e| e.into())
+        Ok(self.repo.move_tag(tag_id, target_category_id)?)
     }
 
     pub fn delete_tag(&self, id: &str) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        conn.execute("DELETE FROM tags WHERE id = ?1", [id])?;
-        Ok(())
+        Ok(self.repo.delete_tag(id)?)
     }
 
     pub fn assign_tags(&self, track_ids: Vec<String>, tag_ids: Vec<String>) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        for track_id in &track_ids {
-            for tag_id in &tag_ids {
-                conn.execute(
-                    "INSERT OR IGNORE INTO track_tags (track_id, tag_id) VALUES (?1, ?2)",
-                    rusqlite::params![track_id, tag_id],
-                )?;
-            }
-        }
-
-        Ok(())
+        Ok(self.repo.assign_tags(&track_ids, &tag_ids)?)
     }
 
     pub fn remove_tags(&self, track_ids: Vec<String>, tag_ids: Vec<String>) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        for track_id in &track_ids {
-            for tag_id in &tag_ids {
-                conn.execute(
-                    "DELETE FROM track_tags WHERE track_id = ?1 AND tag_id = ?2",
-                    rusqlite::params![track_id, tag_id],
-                )?;
-            }
-        }
-
-        Ok(())
+        Ok(self.repo.remove_tags(&track_ids, &tag_ids)?)
     }
 
     #[allow(dead_code)]
     pub fn get_tracks_by_tag(&self, tag_id: &str) -> Result<Vec<String>> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
+        Ok(self.repo.get_tracks_by_tag(tag_id)?)
+    }
+}
 
-        let mut stmt = conn.prepare("SELECT track_id FROM track_tags WHERE tag_id = ?1")?;
+#[cfg(test)]
+mod fake_tests {
+    use super::*;
+    use harmony_ports::{PortError, Result};
+    use std::sync::Mutex;
 
-        let track_ids = stmt
-            .query_map([tag_id], |row| row.get(0))?
-            .collect::<std::result::Result<Vec<String>, _>>()?;
+    #[derive(Default)]
+    struct FakeTags {
+        categories: Mutex<Vec<TagCategory>>,
+        assignments: Mutex<Vec<(String, String)>>,
+    }
 
-        Ok(track_ids)
+    impl TagRepository for FakeTags {
+        fn get_categories(&self) -> Result<Vec<TagCategory>> {
+            let mut categories = self.categories.lock().unwrap().clone();
+            categories.sort_by(|a, b| a.sort_order.cmp(&b.sort_order).then(a.name.cmp(&b.name)));
+            for category in &mut categories {
+                category
+                    .tags
+                    .sort_by(|a, b| a.sort_order.cmp(&b.sort_order).then(a.name.cmp(&b.name)));
+            }
+            Ok(categories)
+        }
+
+        fn create_category(&self, name: &str, color: Option<&str>) -> Result<TagCategory> {
+            let mut categories = self.categories.lock().unwrap();
+            if categories.len() >= 4 {
+                return Err(PortError::InvalidOperation(
+                    "Maximum of 4 tag categories allowed".to_string(),
+                ));
+            }
+            let sort_order = categories.iter().map(|c| c.sort_order).max().unwrap_or(-1) + 1;
+            let category = TagCategory {
+                id: format!("cat-{}", categories.len() + 1),
+                name: name.to_string(),
+                color: color.map(str::to_string).or_else(|| Some("#6366f1".to_string())),
+                sort_order,
+                tags: Vec::new(),
+            };
+            categories.push(category.clone());
+            Ok(category)
+        }
+
+        fn update_category(
+            &self,
+            id: &str,
+            name: Option<&str>,
+            color: Option<&str>,
+        ) -> Result<TagCategory> {
+            let mut categories = self.categories.lock().unwrap();
+            let category = categories
+                .iter_mut()
+                .find(|c| c.id == id)
+                .ok_or_else(|| PortError::InvalidOperation("missing category".to_string()))?;
+            if let Some(name) = name {
+                category.name = name.to_string();
+            }
+            if let Some(color) = color {
+                category.color = Some(color.to_string());
+            }
+            Ok(category.clone())
+        }
+
+        fn delete_category(&self, id: &str) -> Result<()> {
+            self.categories.lock().unwrap().retain(|c| c.id != id);
+            Ok(())
+        }
+
+        fn create_tag(&self, category_id: &str, name: &str, color: Option<&str>) -> Result<Tag> {
+            let mut categories = self.categories.lock().unwrap();
+            let category = categories
+                .iter_mut()
+                .find(|c| c.id == category_id)
+                .ok_or_else(|| PortError::InvalidOperation("missing category".to_string()))?;
+            let sort_order = category.tags.iter().map(|t| t.sort_order).max().unwrap_or(-1) + 1;
+            let tag = Tag {
+                id: format!("tag-{}-{name}", category.id),
+                category_id: category_id.to_string(),
+                name: name.to_string(),
+                color: color.map(str::to_string),
+                sort_order,
+            };
+            category.tags.push(tag.clone());
+            Ok(tag)
+        }
+
+        fn update_tag(&self, id: &str, name: Option<&str>, color: Option<&str>) -> Result<Tag> {
+            let mut categories = self.categories.lock().unwrap();
+            for category in categories.iter_mut() {
+                if let Some(tag) = category.tags.iter_mut().find(|t| t.id == id) {
+                    if let Some(name) = name {
+                        tag.name = name.to_string();
+                    }
+                    if let Some(color) = color {
+                        tag.color = Some(color.to_string());
+                    }
+                    return Ok(tag.clone());
+                }
+            }
+            Err(PortError::InvalidOperation("missing tag".to_string()))
+        }
+
+        fn move_tag(&self, tag_id: &str, target_category_id: &str) -> Result<Tag> {
+            let mut categories = self.categories.lock().unwrap();
+            let source = categories
+                .iter()
+                .find(|c| c.tags.iter().any(|t| t.id == tag_id))
+                .ok_or_else(|| PortError::InvalidOperation("missing tag".to_string()))?;
+            if source.id == target_category_id {
+                return Ok(source.tags.iter().find(|t| t.id == tag_id).unwrap().clone());
+            }
+            let name = source.tags.iter().find(|t| t.id == tag_id).unwrap().name.clone();
+            let target = categories
+                .iter()
+                .find(|c| c.id == target_category_id)
+                .ok_or_else(|| PortError::InvalidOperation("missing category".to_string()))?;
+            if target.tags.iter().any(|t| t.name == name) {
+                return Err(PortError::InvalidOperation(
+                    "A tag with this name already exists in the target category".to_string(),
+                ));
+            }
+            let sort_order = target.tags.iter().map(|t| t.sort_order).max().unwrap_or(-1) + 1;
+            let mut tag = source.tags.iter().find(|t| t.id == tag_id).unwrap().clone();
+            tag.category_id = target_category_id.to_string();
+            tag.sort_order = sort_order;
+            for category in categories.iter_mut() {
+                category.tags.retain(|t| t.id != tag_id);
+            }
+            categories
+                .iter_mut()
+                .find(|c| c.id == target_category_id)
+                .unwrap()
+                .tags
+                .push(tag.clone());
+            Ok(tag)
+        }
+
+        fn delete_tag(&self, id: &str) -> Result<()> {
+            for category in self.categories.lock().unwrap().iter_mut() {
+                category.tags.retain(|t| t.id != id);
+            }
+            Ok(())
+        }
+
+        fn assign_tags(&self, track_ids: &[String], tag_ids: &[String]) -> Result<()> {
+            let mut assignments = self.assignments.lock().unwrap();
+            for track_id in track_ids {
+                for tag_id in tag_ids {
+                    let pair = (track_id.clone(), tag_id.clone());
+                    if !assignments.contains(&pair) {
+                        assignments.push(pair);
+                    }
+                }
+            }
+            Ok(())
+        }
+
+        fn remove_tags(&self, track_ids: &[String], tag_ids: &[String]) -> Result<()> {
+            self.assignments
+                .lock()
+                .unwrap()
+                .retain(|(track, tag)| !(track_ids.contains(track) && tag_ids.contains(tag)));
+            Ok(())
+        }
+
+        fn get_tracks_by_tag(&self, tag_id: &str) -> Result<Vec<String>> {
+            Ok(self
+                .assignments
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(_, tag)| tag == tag_id)
+                .map(|(track, _)| track.clone())
+                .collect())
+        }
+    }
+
+    fn service() -> (TagService, Arc<FakeTags>) {
+        let fake = Arc::new(FakeTags::default());
+        let service = TagService::new(fake.clone() as Arc<dyn TagRepository>);
+        (service, fake)
+    }
+
+    #[test]
+    fn fake_backed_service_groups_tags_by_category() {
+        let (service, _) = service();
+        let alpha = service.create_category("Alpha".into(), None).unwrap();
+        let beta = service.create_category("Beta".into(), Some("#000000".into())).unwrap();
+        service.create_tag(alpha.id.clone(), "z".into(), None).unwrap();
+        service.create_tag(alpha.id.clone(), "a".into(), None).unwrap();
+        service.create_tag(beta.id.clone(), "only".into(), None).unwrap();
+
+        let categories = service.get_categories().unwrap();
+        assert_eq!(categories.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Alpha", "Beta"]);
+        assert_eq!(categories[0].tags.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["z", "a"]);
+        assert_eq!(categories[1].tags.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["only"]);
+        assert_eq!(categories[0].color.as_deref(), Some("#6366f1"));
+        assert_eq!(categories[1].color.as_deref(), Some("#000000"));
+    }
+
+    #[test]
+    fn fake_backed_service_rejects_fifth_category_without_mutating_state() {
+        let (service, fake) = service();
+        for name in ["a", "b", "c", "d"] {
+            service.create_category(name.into(), None).unwrap();
+        }
+        let error = service.create_category("e".into(), None).unwrap_err();
+        assert_eq!(error.to_string(), "Invalid operation: Maximum of 4 tag categories allowed");
+        assert_eq!(fake.categories.lock().unwrap().len(), 4);
+        assert!(service.get_categories().unwrap().iter().all(|c| c.name != "e"));
+    }
+
+    #[test]
+    fn fake_backed_service_preserves_tags_when_move_collides() {
+        let (service, _) = service();
+        let first = service.create_category("first".into(), None).unwrap();
+        let second = service.create_category("second".into(), None).unwrap();
+        let tag = service.create_tag(first.id.clone(), "dupe".into(), None).unwrap();
+        service.create_tag(second.id.clone(), "dupe".into(), None).unwrap();
+
+        let error = service.move_tag(&tag.id, &second.id).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "Invalid operation: A tag with this name already exists in the target category"
+        );
+        let categories = service.get_categories().unwrap();
+        assert_eq!(categories[0].tags.len(), 1);
+        assert_eq!(categories[0].tags[0].id, tag.id);
+        assert_eq!(categories[1].tags.len(), 1);
+    }
+
+    #[test]
+    fn fake_backed_service_tracks_assignments_and_removals() {
+        let (service, _) = service();
+        service
+            .assign_tags(vec!["t1".into(), "t2".into()], vec!["tag-1".into()])
+            .unwrap();
+        assert_eq!(service.get_tracks_by_tag("tag-1").unwrap(), ["t1", "t2"]);
+        service.remove_tags(vec!["t1".into()], vec!["tag-1".into()]).unwrap();
+        assert_eq!(service.get_tracks_by_tag("tag-1").unwrap(), ["t2"]);
     }
 }
