@@ -6,11 +6,15 @@
 use std::sync::{Arc, Mutex};
 
 use harmony_ports::{
-    CueRepository, PlaylistRepository, SettingsRepository, TagRepository,
+    CueRepository, ExportRepository, PlaylistRepository, SettingsRepository, TagRepository,
 };
 
 use crate::db;
+use crate::services::analysis::{AnalysisPorts, IntoAnalysisPorts};
+use crate::services::backup::{BackupPorts, IntoBackupPorts, RealBackupFileSystem};
 use crate::services::cue::IntoCueRepository;
+use crate::services::export::adapters::{RealExportDevice, RealExportFileSystem};
+use crate::services::export::{ExportPorts, IntoExportPorts, IntoExportRepository};
 use crate::services::library::{IntoLibraryPorts, LibraryPorts};
 use crate::services::playlist::IntoPlaylistRepository;
 use crate::services::settings::IntoSettingsRepository;
@@ -41,6 +45,41 @@ impl IntoLibraryPorts for Arc<Mutex<rusqlite::Connection>> {
             artwork: Arc::new(RealArtworkStore::new(dir)),
             #[cfg(test)]
             legacy_conn: Some(self),
+        }
+    }
+}
+
+impl IntoAnalysisPorts for Arc<Mutex<rusqlite::Connection>> {
+    fn into_analysis_ports(self) -> AnalysisPorts {
+        AnalysisPorts {
+            repo: Arc::new(db::analysis_repo::SqliteAnalysisRepository::new(self.clone())),
+            legacy: Some(self),
+        }
+    }
+}
+
+impl IntoBackupPorts for Arc<Mutex<rusqlite::Connection>> {
+    fn into_backup_ports(self) -> BackupPorts {
+        BackupPorts {
+            repo: Arc::new(db::backup_repo::SqliteBackupRepository::new(self.clone())),
+            files: Arc::new(RealBackupFileSystem),
+            legacy: Some(self),
+        }
+    }
+}
+
+impl IntoExportRepository for Arc<Mutex<rusqlite::Connection>> {
+    fn into_export_repository(self) -> Arc<dyn ExportRepository> {
+        Arc::new(db::export_repo::SqliteExportRepository::new(self))
+    }
+}
+
+impl IntoExportPorts for Arc<Mutex<rusqlite::Connection>> {
+    fn into_export_ports(self) -> ExportPorts {
+        ExportPorts {
+            repo: self.clone().into_export_repository(),
+            files: Arc::new(RealExportFileSystem),
+            device: Arc::new(RealExportDevice),
         }
     }
 }

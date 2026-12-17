@@ -1,26 +1,25 @@
-pub mod analysis;
+pub use harmony_services::services::analysis;
 pub use harmony_services::services::audio;
-pub mod backup;
+pub use harmony_services::services::backup;
 pub use harmony_services::services::collection;
 pub use harmony_services::services::cue;
 pub use harmony_services::services::device;
-pub mod device_sync;
+pub use harmony_services::services::device_sync;
 pub use harmony_services::services::diagnostics;
 pub use harmony_services::services::discovery;
-pub mod export;
+pub use harmony_services::services::export;
 pub use harmony_services::services::file_tags;
 pub use harmony_services::services::follow;
-pub use harmony_services::services::hash;
 pub use harmony_services::services::library;
 pub use harmony_services::services::media_controls;
 pub use harmony_services::services::playlist;
 pub use harmony_services::services::settings;
 pub use harmony_services::services::tag;
-pub mod tagger;
+pub use harmony_services::services::tagger;
 // Pure Rust NML import (S3): no platform-specific dependency.
-pub mod traktor;
+pub use harmony_services::services::traktor;
 // DB-aware Traktor NML import (S4, slice A): needs the library + hash services.
-pub mod traktor_import;
+pub use harmony_services::services::traktor_import;
 pub use harmony_services::services::ui_zoom;
 
 pub use analysis::AnalysisService;

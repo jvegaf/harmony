@@ -1,7 +1,7 @@
 pub mod heal;
 pub mod state;
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use harmony_ports::{
     AnalysisRepository, AudioOutputPort, BackupRepository, CollectionRepository, CueRepository,
@@ -39,55 +39,10 @@ use crate::{
     ScanEnrichmentCache, ScanPageCancelFlag, StreamFetchPermits,
 };
 
-// Construction bridges for legacy callers that still hold the shared connection.
-// The traits live with their services; the concrete SQLite adapters live in harmony-db,
-// so the wiring belongs here in the composition root, not in either crate.
-// `IntoLibraryPorts` is implemented for the shared connection inside
-// `harmony-services`: the trait is local there, so the impl would be an orphan here.
-impl crate::services::analysis::IntoAnalysisPorts for Arc<Mutex<rusqlite::Connection>> {
-    fn into_analysis_ports(self) -> AnalysisPorts {
-        let repo: Arc<dyn AnalysisRepository> = Arc::new(
-            crate::db::analysis_repo::SqliteAnalysisRepository::new(self.clone()),
-        );
-        AnalysisPorts {
-            repo,
-            legacy: Some(self),
-        }
-    }
-}
-
-impl crate::services::export::IntoExportRepository for Arc<Mutex<rusqlite::Connection>> {
-    fn into_export_repository(self) -> Arc<dyn ExportRepository> {
-        Arc::new(crate::db::export_repo::SqliteExportRepository::new(self))
-    }
-}
-
-impl crate::services::export::IntoExportPorts for Arc<Mutex<rusqlite::Connection>> {
-    fn into_export_ports(self) -> ExportPorts {
-        let repo: Arc<dyn ExportRepository> = Arc::new(
-            crate::db::export_repo::SqliteExportRepository::new(self.clone()),
-        );
-        ExportPorts {
-            repo,
-            files: Arc::new(RealExportFileSystem),
-            device: Arc::new(RealExportDevice),
-        }
-    }
-}
-
-impl crate::services::backup::IntoBackupPorts for Arc<Mutex<rusqlite::Connection>> {
-    fn into_backup_ports(self) -> BackupPorts {
-        let repo: Arc<dyn BackupRepository> = Arc::new(
-            crate::db::backup_repo::SqliteBackupRepository::new(self.clone()),
-        );
-        BackupPorts {
-            repo,
-            files: Arc::new(RealBackupFileSystem),
-            legacy: Some(self),
-        }
-    }
-}
-
+// All construction bridges for callers holding the shared connection now live in
+// `harmony-services::services::legacy_ports`: their traits are local there, so the
+// connection impls would be orphans in this crate. The composition root below only
+// builds the concrete repositories and ports.
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Get Tauri's app data directory
     let app_data_dir = app

@@ -79,7 +79,7 @@ pub struct TraktorImportOutcome {
 /// Construction bridge: legacy callers hold the app's shared connection, while new
 /// callers (and tests) pass the port. The service only ever stores the port.
 #[allow(dead_code)]
-pub(crate) trait IntoTraktorImportRepository {
+pub trait IntoTraktorImportRepository {
     fn into_traktor_import_repository(
         self,
         library: LibraryService,
@@ -89,7 +89,7 @@ pub(crate) trait IntoTraktorImportRepository {
 /// Composition of the SQLite write adapter with the library/cue/playlist services.
 /// The persistence crate owns the two direct SQL writes; this app-level adapter keeps
 /// the service-only delegation behavior unchanged.
-pub(crate) struct SqliteTraktorRepository {
+pub struct SqliteTraktorRepository {
     writer: crate::db::traktor_repo::SqliteTraktorWriter,
     library: LibraryService,
     cues: super::CueService,
@@ -97,7 +97,7 @@ pub(crate) struct SqliteTraktorRepository {
 }
 
 impl SqliteTraktorRepository {
-    pub(crate) fn new(conn: Arc<Mutex<Connection>>, library: LibraryService) -> Self {
+    pub fn new(conn: Arc<Mutex<Connection>>, library: LibraryService) -> Self {
         Self {
             writer: crate::db::traktor_repo::SqliteTraktorWriter::new(conn.clone()),
             cues: super::CueService::new(conn.clone()),

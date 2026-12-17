@@ -7,7 +7,7 @@ pub mod checkpoint;
 pub mod device_library_plus;
 pub mod sync_diff;
 
-pub(crate) mod adapters;
+pub mod adapters;
 #[cfg(test)]
 mod fake_tests;
 mod cleanup;
