@@ -107,7 +107,9 @@ impl From<HarmonyError> for harmony_ports::PortError {
             HarmonyError::Io(source) => harmony_ports::PortError::Io(source.to_string()),
             HarmonyError::Metadata(message) => harmony_ports::PortError::Metadata(message),
             HarmonyError::FileTags(message) => harmony_ports::PortError::FileTags(message),
+            HarmonyError::Audio(message) => harmony_ports::PortError::Audio(message),
             HarmonyError::Discovery(message) => harmony_ports::PortError::Discovery(message),
+            HarmonyError::Tagger(message) => harmony_ports::PortError::Tagger(message),
             other => harmony_ports::PortError::Database(other.to_string()),
         }
     }
@@ -128,7 +130,9 @@ impl From<harmony_ports::PortError> for HarmonyError {
             Port::Io(message) => HarmonyError::Io(std::io::Error::other(message)),
             Port::Metadata(message) => HarmonyError::Metadata(message),
             Port::FileTags(message) => HarmonyError::FileTags(message),
+            Port::Audio(message) => HarmonyError::Audio(message),
             Port::Discovery(message) => HarmonyError::Discovery(message),
+            Port::Tagger(message) => HarmonyError::Tagger(message),
             Port::InvalidOperation(message) => HarmonyError::InvalidOperation(message),
         }
     }

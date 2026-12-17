@@ -1,6 +1,7 @@
 use std::sync::LazyLock;
 
 use async_trait::async_trait;
+use harmony_ports::HttpClient;
 use regex::Regex;
 
 use crate::error::{HarmonyError, Result};
@@ -55,7 +56,7 @@ impl TaggerProvider for TraxSourceProvider {
 
     async fn search(
         &self,
-        _client: &reqwest::Client,
+        _client: &dyn HttpClient,
         query: &TagSearchQuery,
         limit: usize,
     ) -> Result<Vec<TagCandidate>> {

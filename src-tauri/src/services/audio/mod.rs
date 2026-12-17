@@ -5,7 +5,7 @@ pub use device_watch::DeviceLostPayload;
 
 use std::fs::File;
 use std::io::BufReader;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -24,7 +24,11 @@ use symphonia::core::probe::Hint;
 use crate::error::{HarmonyError, Result};
 use crate::models::AudioDevice;
 
-use device_watch::DeviceEvent;
+use harmony_ports::{
+    AudioCommand, AudioOutputPort, AudioResponse, DeviceEvent, DeviceLostInfo, PortError,
+    PlaybackState as EngineState,
+};
+
 use fade::{FadeOutEnding, FadeState, PauseFade};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -52,77 +56,49 @@ impl Default for PlaybackState {
     }
 }
 
-#[derive(Debug)]
-enum AudioCommand {
-    Play {
-        track_id: String,
-        file_path: PathBuf,
-        duration_ms: u64,
-    },
-    Pause,
-    Resume,
-    Stop,
-    Seek(u64),
-    SetVolume(f32),
-    SetSpeed(f32),
-    SetDevice(Option<String>),
-    /// The output device backing stream generation `epoch` disappeared. Rebuild on the
-    /// current default and leave the sink PAUSED at the live position.
-    HandleDeviceLost {
-        epoch: u64,
-    },
-    /// The system default output device changed while we were following it
-    /// (`selected_device == None`). Rebuild on the new default, preserving play/pause.
-    DefaultDeviceChanged,
-    GetState,
-    #[allow(dead_code)]
-    Shutdown,
+/// The wire DTO and the port's value type have identical fields; only the former needs
+/// serde for the Tauri command surface, so conversion stays at the service boundary.
+impl From<EngineState> for PlaybackState {
+    fn from(s: EngineState) -> Self {
+        Self {
+            is_playing: s.is_playing,
+            position_ms: s.position_ms,
+            duration_ms: s.duration_ms,
+            volume: s.volume,
+            speed: s.speed,
+            current_track_id: s.current_track_id,
+            current_track_path: s.current_track_path,
+        }
+    }
 }
 
-#[derive(Debug)]
-enum AudioResponse {
-    State(PlaybackState),
-    /// `None` = the event was stale (a newer stream already replaced that generation) or
-    /// there was no player — nothing to tell the frontend.
-    DeviceLost(Box<Option<DeviceLostPayload>>),
-    Error(String),
-    Ok,
-}
+// Commands, responses, device events and the engine's playback state are IO-free
+// value types in `harmony-ports`; see `AudioOutputPort`.
 
 pub struct AudioService {
-    command_tx: Sender<AudioCommand>,
-    response_rx: Arc<Mutex<Receiver<AudioResponse>>>,
-    /// Consumed by `start_device_monitoring`. Held here rather than returned from `new`
-    /// so the constructor signature stays unchanged for its single caller in `lib.rs`.
-    device_event_rx: Arc<Mutex<Option<Receiver<DeviceEvent>>>>,
+    /// The only thing the service owns: an object-safe playback engine. The real adapter
+    /// hides the command thread, rodio and every audio-file/device IO call.
+    port: Arc<dyn AudioOutputPort>,
 }
 
 impl AudioService {
+    /// Composition-root constructor. Fakes pass their own port here; no device or thread
+    /// is created.
+    pub fn with_port(port: Arc<dyn AudioOutputPort>) -> Self {
+        Self { port }
+    }
+
+    /// Bridge for legacy callers: build the real engine and spawn its audio thread.
+    #[allow(dead_code)]
     pub fn new() -> Result<Self> {
-        let (command_tx, command_rx) = mpsc::channel::<AudioCommand>();
-        let (response_tx, response_rx) = mpsc::channel::<AudioResponse>();
-        let (device_event_tx, device_event_rx) = mpsc::channel::<DeviceEvent>();
-
-        // Spawn audio thread
-        thread::spawn(move || {
-            audio_thread(command_rx, response_tx, device_event_tx);
-        });
-
-        Ok(Self {
-            command_tx,
-            response_rx: Arc::new(Mutex::new(response_rx)),
-            device_event_rx: Arc::new(Mutex::new(Some(device_event_rx))),
-        })
+        let output: Arc<dyn AudioOutputPort> = Arc::new(RealAudioOutput::new());
+        Ok(Self::with_port(output))
     }
 
     /// Spawn the output-device watcher (pause-on-disconnect + device-list refresh).
-    /// Idempotent — the receiver is consumed on the first call.
+    /// Idempotent — the port hands out its event receiver once.
     pub fn start_device_monitoring(&self, app_handle: tauri::AppHandle) {
-        let Ok(mut slot) = self.device_event_rx.lock() else {
-            log::warn!("audio: device event receiver lock poisoned; monitoring not started");
-            return;
-        };
-        let Some(events) = slot.take() else {
+        let Some(events) = self.port.device_events() else {
             return;
         };
         device_watch::start(app_handle, self.clone(), events);
@@ -132,7 +108,7 @@ impl AudioService {
     /// Called only from the device watcher thread.
     fn handle_device_lost(&self, epoch: u64) -> Result<Option<DeviceLostPayload>> {
         match self.send_command(AudioCommand::HandleDeviceLost { epoch })? {
-            AudioResponse::DeviceLost(payload) => Ok(*payload),
+            AudioResponse::DeviceLost(payload) => Ok(payload.map(Into::into)),
             AudioResponse::Error(e) => Err(HarmonyError::Audio(e)),
             _ => Ok(None),
         }
@@ -145,21 +121,7 @@ impl AudioService {
     }
 
     fn send_command(&self, cmd: AudioCommand) -> Result<AudioResponse> {
-        // Take the response lock BEFORE sending so each command/response pair is atomic.
-        // Sending first would let two concurrent callers pick up each other's response —
-        // harmless while every command came from the UI thread, but the device watcher
-        // issues commands from its own thread.
-        let rx = self
-            .response_rx
-            .lock()
-            .map_err(|_| HarmonyError::Audio("Failed to acquire response lock".to_string()))?;
-
-        self.command_tx
-            .send(cmd)
-            .map_err(|e| HarmonyError::Audio(format!("Failed to send command: {e}")))?;
-
-        rx.recv_timeout(Duration::from_secs(5))
-            .map_err(|e| HarmonyError::Audio(format!("Failed to receive response: {e}")))
+        self.port.execute(cmd).map_err(Into::into)
     }
 
     pub fn play_track(&self, track_id: String, file_path: PathBuf) -> Result<PlaybackState> {
@@ -167,80 +129,23 @@ impl AudioService {
             return Err(HarmonyError::FileNotFound(file_path));
         }
 
-        // Get duration using lenient parsing, with symphonia fallback
-        let duration_ms = self.get_track_duration(&file_path)?;
+        // Duration probing (lofty + symphonia fallback) is an adapter concern.
+        let duration_ms = self.port.probe_duration(&file_path)?;
 
         match self.send_command(AudioCommand::Play {
             track_id,
             file_path,
             duration_ms,
         })? {
-            AudioResponse::State(state) => Ok(state),
+            AudioResponse::State(state) => Ok(state.into()),
             AudioResponse::Error(e) => Err(HarmonyError::Audio(e)),
             _ => Ok(PlaybackState::default()),
         }
     }
 
-    /// Gets track duration, trying lofty with lenient options first, then symphonia fallback.
-    fn get_track_duration(&self, path: &PathBuf) -> Result<u64> {
-        // Try lofty with lenient options
-        if let Some(tagged_file) = Self::read_metadata_lenient(path) {
-            return Ok(tagged_file.properties().duration().as_millis() as u64);
-        }
-
-        // Fall back to symphonia
-        log::warn!(
-            "Lofty failed for {}, falling back to symphonia for duration",
-            path.display()
-        );
-
-        let file =
-            File::open(path).map_err(|e| HarmonyError::Audio(format!("Failed to open: {e}")))?;
-
-        let mss = MediaSourceStream::new(Box::new(file), Default::default());
-
-        let mut hint = Hint::new();
-        if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-            hint.with_extension(ext);
-        }
-
-        let probed = symphonia::default::get_probe()
-            .format(&hint, mss, &Default::default(), &Default::default())
-            .map_err(|e| HarmonyError::Audio(format!("Failed to probe audio: {e}")))?;
-
-        let track = probed
-            .format
-            .default_track()
-            .ok_or_else(|| HarmonyError::Audio("No audio track found".to_string()))?;
-
-        match (track.codec_params.n_frames, track.codec_params.sample_rate) {
-            (Some(frames), Some(sample_rate)) => {
-                Ok(((frames as f64 / sample_rate as f64) * 1000.0) as u64)
-            }
-            _ => Ok(0), // Duration unknown, player can still work
-        }
-    }
-
-    /// Attempts to read audio file metadata with lenient parsing options.
-    fn read_metadata_lenient(path: &PathBuf) -> Option<lofty::file::TaggedFile> {
-        let file = File::open(path).ok()?;
-        let reader = BufReader::new(file);
-
-        let parse_options = ParseOptions::new()
-            .parsing_mode(ParsingMode::Relaxed)
-            .max_junk_bytes(4096);
-
-        Probe::new(reader)
-            .options(parse_options)
-            .guess_file_type()
-            .ok()?
-            .read()
-            .ok()
-    }
-
     pub fn pause(&self) -> Result<PlaybackState> {
         match self.send_command(AudioCommand::Pause)? {
-            AudioResponse::State(state) => Ok(state),
+            AudioResponse::State(state) => Ok(state.into()),
             AudioResponse::Error(e) => Err(HarmonyError::Audio(e)),
             _ => Ok(PlaybackState::default()),
         }
@@ -248,7 +153,7 @@ impl AudioService {
 
     pub fn resume(&self) -> Result<PlaybackState> {
         match self.send_command(AudioCommand::Resume)? {
-            AudioResponse::State(state) => Ok(state),
+            AudioResponse::State(state) => Ok(state.into()),
             AudioResponse::Error(e) => Err(HarmonyError::Audio(e)),
             _ => Ok(PlaybackState::default()),
         }
@@ -256,7 +161,7 @@ impl AudioService {
 
     pub fn stop(&self) -> Result<PlaybackState> {
         match self.send_command(AudioCommand::Stop)? {
-            AudioResponse::State(state) => Ok(state),
+            AudioResponse::State(state) => Ok(state.into()),
             AudioResponse::Error(e) => Err(HarmonyError::Audio(e)),
             _ => Ok(PlaybackState::default()),
         }
@@ -264,7 +169,7 @@ impl AudioService {
 
     pub fn seek(&self, position_ms: u64) -> Result<PlaybackState> {
         match self.send_command(AudioCommand::Seek(position_ms))? {
-            AudioResponse::State(state) => Ok(state),
+            AudioResponse::State(state) => Ok(state.into()),
             AudioResponse::Error(e) => Err(HarmonyError::Audio(e)),
             _ => Ok(PlaybackState::default()),
         }
@@ -272,7 +177,7 @@ impl AudioService {
 
     pub fn set_volume(&self, volume: f32) -> Result<PlaybackState> {
         match self.send_command(AudioCommand::SetVolume(volume))? {
-            AudioResponse::State(state) => Ok(state),
+            AudioResponse::State(state) => Ok(state.into()),
             AudioResponse::Error(e) => Err(HarmonyError::Audio(e)),
             _ => Ok(PlaybackState::default()),
         }
@@ -280,7 +185,7 @@ impl AudioService {
 
     pub fn set_speed(&self, speed: f32) -> Result<PlaybackState> {
         match self.send_command(AudioCommand::SetSpeed(speed))? {
-            AudioResponse::State(state) => Ok(state),
+            AudioResponse::State(state) => Ok(state.into()),
             AudioResponse::Error(e) => Err(HarmonyError::Audio(e)),
             _ => Ok(PlaybackState::default()),
         }
@@ -288,7 +193,7 @@ impl AudioService {
 
     pub fn get_state(&self) -> Result<PlaybackState> {
         match self.send_command(AudioCommand::GetState)? {
-            AudioResponse::State(state) => Ok(state),
+            AudioResponse::State(state) => Ok(state.into()),
             AudioResponse::Error(e) => Err(HarmonyError::Audio(e)),
             _ => Ok(PlaybackState::default()),
         }
@@ -403,17 +308,119 @@ impl AudioService {
 impl Clone for AudioService {
     fn clone(&self) -> Self {
         Self {
-            command_tx: self.command_tx.clone(),
-            response_rx: self.response_rx.clone(),
-            device_event_rx: self.device_event_rx.clone(),
+            port: self.port.clone(),
         }
     }
+}
+
+/// Real playback engine: owns the command channel, the audio thread (rodio) and the
+/// device file/metadata probing. Everything the service sees goes through the port.
+pub(crate) struct RealAudioOutput {
+    command_tx: Sender<AudioCommand>,
+    response_rx: Arc<Mutex<Receiver<AudioResponse>>>,
+    device_events: Arc<Mutex<Option<Receiver<DeviceEvent>>>>,
+}
+
+impl RealAudioOutput {
+    pub(crate) fn new() -> Self {
+        let (command_tx, command_rx) = mpsc::channel::<AudioCommand>();
+        let (response_tx, response_rx) = mpsc::channel::<AudioResponse>();
+        let (device_event_tx, device_event_rx) = mpsc::channel::<DeviceEvent>();
+
+        thread::spawn(move || {
+            audio_thread(command_rx, response_tx, device_event_tx);
+        });
+
+        Self {
+            command_tx,
+            response_rx: Arc::new(Mutex::new(response_rx)),
+            device_events: Arc::new(Mutex::new(Some(device_event_rx))),
+        }
+    }
+}
+
+impl AudioOutputPort for RealAudioOutput {
+    fn execute(&self, cmd: AudioCommand) -> harmony_ports::Result<AudioResponse> {
+        // Take the response lock BEFORE sending so each command/response pair is atomic.
+        // Sending first would let two concurrent callers pick up each other's response —
+        // harmless while every command came from the UI thread, but the device watcher
+        // issues commands from its own thread.
+        let rx = self
+            .response_rx
+            .lock()
+            .map_err(|_| PortError::Audio("Failed to acquire response lock".to_string()))?;
+
+        self.command_tx
+            .send(cmd)
+            .map_err(|e| PortError::Audio(format!("Failed to send command: {e}")))?;
+
+        rx.recv_timeout(Duration::from_secs(5))
+            .map_err(|e| PortError::Audio(format!("Failed to receive response: {e}")))
+    }
+
+    fn probe_duration(&self, path: &Path) -> harmony_ports::Result<u64> {
+        // Try lofty with lenient options, then symphonia as fallback.
+        if let Some(tagged_file) = read_metadata_lenient(path) {
+            return Ok(tagged_file.properties().duration().as_millis() as u64);
+        }
+
+        log::warn!(
+            "Lofty failed for {}, falling back to symphonia for duration",
+            path.display()
+        );
+
+        let file = File::open(path)
+            .map_err(|e| PortError::Audio(format!("Failed to open: {e}")))?;
+        let mss = MediaSourceStream::new(Box::new(file), Default::default());
+
+        let mut hint = Hint::new();
+        if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+            hint.with_extension(ext);
+        }
+
+        let probed = symphonia::default::get_probe()
+            .format(&hint, mss, &Default::default(), &Default::default())
+            .map_err(|e| PortError::Audio(format!("Failed to probe audio: {e}")))?;
+
+        let track = probed
+            .format
+            .default_track()
+            .ok_or_else(|| PortError::Audio("No audio track found".to_string()))?;
+
+        match (track.codec_params.n_frames, track.codec_params.sample_rate) {
+            (Some(frames), Some(sample_rate)) => {
+                Ok(((frames as f64 / sample_rate as f64) * 1000.0) as u64)
+            }
+            _ => Ok(0),
+        }
+    }
+
+    fn device_events(&self) -> Option<Receiver<DeviceEvent>> {
+        self.device_events.lock().ok()?.take()
+    }
+}
+
+/// Attempts to read audio file metadata with lenient parsing options.
+fn read_metadata_lenient(path: &Path) -> Option<lofty::file::TaggedFile> {
+    let file = File::open(path).ok()?;
+    let reader = BufReader::new(file);
+
+    let parse_options = ParseOptions::new()
+        .parsing_mode(ParsingMode::Relaxed)
+        .max_junk_bytes(4096);
+
+    Probe::new(reader)
+        .options(parse_options)
+        .guess_file_type()
+        .ok()?
+        .read()
+        .ok()
 }
 
 struct AudioPlayer {
     _stream: OutputStream,
     sink: Sink,
-    state: PlaybackState,
+    state: EngineState,
     fade_state: Arc<AtomicU8>,
     speed: f32,
     // For tracking playback position
@@ -613,7 +620,7 @@ fn create_player(
         sink.pause();
     }
 
-    let state = PlaybackState {
+    let state = EngineState {
         is_playing,
         position_ms,
         duration_ms,
@@ -759,7 +766,7 @@ fn handle_command(
                 p.state.is_playing = false;
                 AudioResponse::State(p.state.clone())
             } else {
-                AudioResponse::State(PlaybackState::default())
+                AudioResponse::State(EngineState::default())
             }
         }
 
@@ -776,7 +783,7 @@ fn handle_command(
                 p.started_at = Some(Instant::now());
                 AudioResponse::State(p.state.clone())
             } else {
-                AudioResponse::State(PlaybackState::default())
+                AudioResponse::State(EngineState::default())
             }
         }
 
@@ -785,7 +792,7 @@ fn handle_command(
                 p.sink.stop();
             }
             *player = None;
-            AudioResponse::State(PlaybackState {
+            AudioResponse::State(EngineState {
                 volume: *current_volume,
                 speed: *current_speed,
                 ..Default::default()
@@ -850,7 +857,7 @@ fn handle_command(
                     }
                 }
             } else {
-                AudioResponse::State(PlaybackState::default())
+                AudioResponse::State(EngineState::default())
             }
         }
 
@@ -863,7 +870,7 @@ fn handle_command(
                 p.state.volume = clamped;
                 AudioResponse::State(p.state.clone())
             } else {
-                AudioResponse::State(PlaybackState {
+                AudioResponse::State(EngineState {
                     volume: clamped,
                     speed: *current_speed,
                     ..Default::default()
@@ -889,7 +896,7 @@ fn handle_command(
                 p.state.speed = clamped;
                 AudioResponse::State(p.state.clone())
             } else {
-                AudioResponse::State(PlaybackState {
+                AudioResponse::State(EngineState {
                     speed: clamped,
                     volume: *current_volume,
                     ..Default::default()
@@ -929,13 +936,13 @@ fn handle_command(
 
         AudioCommand::HandleDeviceLost { epoch } => {
             let Some(p) = player.as_ref() else {
-                return AudioResponse::DeviceLost(Box::new(None));
+                return AudioResponse::DeviceLost(None);
             };
             // A callback from a stream we have already replaced — the current stream is
             // healthy, so pausing it here would be the bug this guard exists to prevent.
             if p.epoch != epoch {
                 log::debug!("audio: stale device-lost for epoch {epoch}, ignoring");
-                return AudioResponse::DeviceLost(Box::new(None));
+                return AudioResponse::DeviceLost(None);
             }
 
             let lost_device = p.active_device.clone();
@@ -966,11 +973,11 @@ fn handle_command(
                 // report a synthesized paused state carrying the track identity so the UI
                 // keeps showing it instead of blanking.
                 log::warn!("audio: no output device after loss ({e}); playback stopped");
-                return AudioResponse::DeviceLost(Box::new(Some(DeviceLostPayload {
+                return AudioResponse::DeviceLost(Some(DeviceLostInfo {
                     lost_device,
                     new_device: None,
                     was_playing,
-                    playback_state: PlaybackState {
+                    playback_state: EngineState {
                         is_playing: false,
                         position_ms,
                         duration_ms,
@@ -979,19 +986,19 @@ fn handle_command(
                         current_track_id: track_id,
                         current_track_path: track_path,
                     },
-                })));
+                }));
             }
 
             let (new_device, playback_state) = match player.as_ref() {
                 Some(np) => (np.active_device.clone(), np.state.clone()),
-                None => (None, PlaybackState::default()),
+                None => (None, EngineState::default()),
             };
-            AudioResponse::DeviceLost(Box::new(Some(DeviceLostPayload {
+            AudioResponse::DeviceLost(Some(DeviceLostInfo {
                 lost_device,
                 new_device,
                 was_playing,
                 playback_state,
-            })))
+            }))
         }
 
         AudioCommand::DefaultDeviceChanged => {
@@ -1032,7 +1039,7 @@ fn handle_command(
                 state.is_playing = !p.sink.is_paused() && !p.sink.empty();
                 AudioResponse::State(state)
             } else {
-                AudioResponse::State(PlaybackState {
+                AudioResponse::State(EngineState {
                     volume: *current_volume,
                     speed: *current_speed,
                     ..Default::default()
@@ -1125,5 +1132,155 @@ mod tests {
         assert_eq!(cached.len(), 1);
         assert_eq!(cached[0].name, "Speakers");
         assert!(!cached[0].is_default);
+    }
+}
+
+#[cfg(test)]
+mod fake_tests {
+    use super::*;
+    use std::collections::VecDeque;
+
+    #[derive(Default)]
+    struct FakeOutput {
+        commands: Mutex<Vec<AudioCommand>>,
+        responses: Mutex<VecDeque<AudioResponse>>,
+    }
+
+    impl FakeOutput {
+        fn returning(state: EngineState) -> Arc<Self> {
+            let mut responses = VecDeque::new();
+            for _ in 0..16 {
+                responses.push_back(AudioResponse::State(state.clone()));
+            }
+            Arc::new(Self {
+                commands: Mutex::new(Vec::new()),
+                responses: Mutex::new(responses),
+            })
+        }
+
+        fn commands(&self) -> Vec<AudioCommand> {
+            self.commands.lock().unwrap().clone()
+        }
+    }
+
+    impl AudioOutputPort for FakeOutput {
+        fn execute(&self, command: AudioCommand) -> harmony_ports::Result<AudioResponse> {
+            self.commands.lock().unwrap().push(command);
+            Ok(self
+                .responses
+                .lock()
+                .unwrap()
+                .pop_front()
+                .unwrap_or(AudioResponse::Ok))
+        }
+
+        fn probe_duration(&self, _path: &Path) -> harmony_ports::Result<u64> {
+            Ok(4321)
+        }
+
+        fn device_events(&self) -> Option<Receiver<DeviceEvent>> {
+            None
+        }
+    }
+
+    #[test]
+    fn commands_are_forwarded_to_the_output_port_in_order() {
+        let fake = FakeOutput::returning(EngineState {
+            is_playing: true,
+            position_ms: 42,
+            duration_ms: 1000,
+            volume: 0.5,
+            speed: 1.0,
+            current_track_id: Some("t".to_string()),
+            current_track_path: None,
+        });
+        let service = AudioService::with_port(fake.clone());
+
+        let state = service.pause().unwrap();
+        assert_eq!(state.position_ms, 42);
+        assert!(state.is_playing);
+        service.resume().unwrap();
+        service.stop().unwrap();
+        service.seek(250).unwrap();
+        service.set_volume(0.25).unwrap();
+        service.set_speed(1.05).unwrap();
+        service.set_device(Some("Headphones".to_string())).unwrap();
+        service.get_state().unwrap();
+
+        assert_eq!(
+            fake.commands(),
+            vec![
+                AudioCommand::Pause,
+                AudioCommand::Resume,
+                AudioCommand::Stop,
+                AudioCommand::Seek(250),
+                AudioCommand::SetVolume(0.25),
+                AudioCommand::SetSpeed(1.05),
+                AudioCommand::SetDevice(Some("Headphones".to_string())),
+                AudioCommand::GetState,
+            ]
+        );
+    }
+
+    #[test]
+    fn play_track_probes_duration_then_sends_play_with_the_same_values() {
+        let fake = FakeOutput::returning(EngineState::default());
+        let service = AudioService::with_port(fake.clone());
+
+        // A real (empty) file is enough: duration and decoding are the fake's job.
+        let dir = std::env::temp_dir().join(format!("harmony-audio-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("track.mp3");
+        std::fs::write(&path, b"").unwrap();
+
+        service
+            .play_track("track-1".to_string(), path.clone())
+            .unwrap();
+
+        assert_eq!(
+            fake.commands(),
+            vec![AudioCommand::Play {
+                track_id: "track-1".to_string(),
+                file_path: path.clone(),
+                duration_ms: 4321,
+            }]
+        );
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_missing_file_is_rejected_without_touching_the_port() {
+        let fake = FakeOutput::returning(EngineState::default());
+        let service = AudioService::with_port(fake.clone());
+
+        let err = service
+            .play_track("x".to_string(), PathBuf::from("/no/such/track.mp3"))
+            .unwrap_err();
+        assert!(err.to_string().starts_with("File not found:"));
+        assert!(fake.commands().is_empty());
+    }
+
+    #[test]
+    fn engine_errors_keep_the_audio_wording() {
+        let fake = Arc::new(FailingOutput);
+        let service = AudioService::with_port(fake);
+        assert_eq!(service.pause().unwrap_err().to_string(), "Audio error: boom");
+    }
+
+    struct FailingOutput;
+
+    impl AudioOutputPort for FailingOutput {
+        fn execute(&self, _command: AudioCommand) -> harmony_ports::Result<AudioResponse> {
+            Err(PortError::Audio("boom".to_string()))
+        }
+
+        fn probe_duration(&self, _path: &Path) -> harmony_ports::Result<u64> {
+            Ok(0)
+        }
+
+        fn device_events(&self) -> Option<Receiver<DeviceEvent>> {
+            None
+        }
     }
 }

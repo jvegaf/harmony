@@ -1,9 +1,10 @@
+use harmony_ports::{HttpRequest, HttpClient};
 use serde_json::Value;
 
 use crate::error::{HarmonyError, Result};
 use crate::models::BeatportRecommendation;
 
-use super::TaggerService;
+use super::{http::request_error, TaggerService};
 
 /// Beatport catalog v1 "similar tracks" recommendations endpoint.
 ///
@@ -28,23 +29,20 @@ impl TaggerService {
     /// not an array of recommendations yields an empty list (see
     /// [`parse_beatport_recommendations`]).
     pub async fn find_similar_tracks(&self, track_id: u64) -> Result<Vec<BeatportRecommendation>> {
-        let token = self.beatport_tokens.access_token(&self.client).await?;
+        let token = self.beatport_tokens.access_token(self.client.as_ref()).await?;
 
+        let request = HttpRequest::get(API_RECOMMENDATIONS_URL)
+            .query("id", track_id.to_string())
+            .header("Authorization", format!("Bearer {token}"))
+            .header("Accept", "application/json");
         let response = self
             .client
-            .get(API_RECOMMENDATIONS_URL)
-            .query(&[("id", track_id.to_string())])
-            .bearer_auth(&token)
-            .header(reqwest::header::ACCEPT, "application/json")
-            .send()
+            .send(request)
             .await
-            .map_err(|e| {
-                HarmonyError::Tagger(format!("Beatport recommendations request failed: {e}"))
-            })?;
+            .map_err(|e| request_error("Beatport recommendations request failed", e))?;
 
-        let status = response.status();
-        if !status.is_success() {
-            return Err(HarmonyError::Tagger(match status.as_u16() {
+        if !response.is_success() {
+            return Err(HarmonyError::Tagger(match response.status() {
         401 => "Beatport recommendations: Beatport rejected the API token (HTTP 401)".to_string(),
         404 => format!("Beatport recommendations: Beatport track {track_id} not found (HTTP 404)"),
         429 => "Beatport recommendations: rate limited by Beatport (HTTP 429), try again shortly"
@@ -53,12 +51,7 @@ impl TaggerService {
       }));
         }
 
-        let body = response.text().await.map_err(|e| {
-            HarmonyError::Tagger(format!(
-                "Beatport recommendations response read failed: {e}"
-            ))
-        })?;
-
+        let body = response.text();
         Ok(parse_beatport_recommendations(&body))
     }
 }

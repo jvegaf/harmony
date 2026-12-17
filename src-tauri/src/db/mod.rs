@@ -12,7 +12,9 @@ pub mod library_repo;
 pub mod playlist_repo;
 pub mod schema;
 pub mod settings_repo;
+pub mod sync_repo;
 pub mod tag_repo;
+pub mod traktor_repo;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::path::{Path, PathBuf};

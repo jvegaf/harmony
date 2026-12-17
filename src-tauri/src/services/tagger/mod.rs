@@ -10,7 +10,7 @@
 
 mod bandcamp;
 mod beatport;
-mod http;
+pub(crate) mod http;
 mod recommendations;
 mod scoring;
 #[cfg(test)]
@@ -20,7 +20,10 @@ mod traxsource;
 use scoring::{rank_candidates, ScoringWeights, UnifiedScorer};
 use traxsource::TraxSourceProvider;
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
+use harmony_ports::{HttpClient, HttpRequest};
 
 use crate::error::{HarmonyError, Result};
 use crate::models::{
@@ -28,12 +31,14 @@ use crate::models::{
     TagSearchQuery,
 };
 
-/// Shared HTTP client plus the persistent provider instances.
+use self::http::{request_error, TaggerHttpClient};
+
+/// Shared HTTP port plus the persistent provider instances.
 ///
 /// Providers are owned by the service (not rebuilt per call) so Beatport's OAuth
 /// token cache survives across searches and recommendations.
 pub struct TaggerService {
-    client: reqwest::Client,
+    client: Arc<dyn HttpClient>,
     providers: Vec<Box<dyn TaggerProvider>>,
     /// The one Beatport token cache, shared with the Beatport provider inside
     /// `providers` so both features mint a single token per expiry window.
@@ -41,8 +46,8 @@ pub struct TaggerService {
 }
 
 impl TaggerService {
-    /// Build the service. The only failure mode is an HTTP client that cannot be built.
-    pub fn new() -> Result<Self> {
+    /// Composition-root constructor: the service stores only the HTTP port.
+    pub fn with_client(client: Arc<dyn HttpClient>) -> Self {
         let beatport_tokens = beatport::BeatportTokenProvider::new();
         let mut providers: Vec<Box<dyn TaggerProvider>> = vec![Box::new(
             beatport::BeatportProvider::new(beatport_tokens.clone()),
@@ -50,11 +55,19 @@ impl TaggerService {
         providers.push(Box::new(TraxSourceProvider));
         providers.push(Box::new(bandcamp::BandcampProvider));
 
-        Ok(Self {
-            client: http::build_client()?,
+        Self {
+            client,
             providers,
             beatport_tokens,
-        })
+        }
+    }
+
+    /// Bridge for legacy callers: build the real `reqwest` transport.
+    /// The only failure mode is an HTTP client that cannot be built.
+    #[allow(dead_code)]
+    pub fn new() -> Result<Self> {
+        let client: Arc<dyn HttpClient> = Arc::new(TaggerHttpClient::new()?);
+        Ok(Self::with_client(client))
     }
 
     /// Provider ids in service order — what the command layer turns into the
@@ -84,7 +97,7 @@ impl TaggerService {
             if !enabled_providers.iter().any(|id| id == provider.id()) {
                 continue;
             }
-            let result = match provider.search(&self.client, query, limit).await {
+            let result = match provider.search(self.client.as_ref(), query, limit).await {
                 Ok(candidates) => ProviderSearchResult {
                     provider: provider.id().to_string(),
                     candidates,
@@ -177,7 +190,7 @@ impl TaggerService {
                 HarmonyError::Tagger(format!("Unknown tagger provider: {}", candidate.provider))
             })?;
 
-        provider.extend(&self.client, candidate).await
+        provider.extend(self.client.as_ref(), candidate).await
     }
 
     /// Skip the search and go directly to the provider identified by the store
@@ -224,7 +237,7 @@ impl TaggerService {
         };
 
         // Enrich from the provider; a network failure is an error, not a miss.
-        let candidate = provider.extend(&self.client, &candidate).await?;
+        let candidate = provider.extend(self.client.as_ref(), &candidate).await?;
 
         Ok(Some(ScoredTagCandidate {
             candidate,
@@ -247,30 +260,21 @@ impl TaggerService {
 
         let response = self
             .client
-            .get(url)
-            .send()
+            .send(HttpRequest::get(url))
             .await
-            .map_err(|e| HarmonyError::Tagger(format!("Artwork request failed: {e}")))?;
+            .map_err(|e| request_error("Artwork request failed", e))?;
 
-        if !response.status().is_success() {
-            let status = response.status();
+        if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
-                "Artwork download returned HTTP {status}"
+                "Artwork download returned HTTP {}",
+                response.status_text()
             )));
         }
 
-        let content_type = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_string);
+        let content_type = response.header("content-type").map(str::to_string);
         let extension = artwork_extension(content_type.as_deref(), url);
 
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|e| HarmonyError::Tagger(format!("Artwork read failed: {e}")))?;
-
+        let bytes = response.body;
         let file_name = uuid::Uuid::new_v4();
         let path = std::env::temp_dir().join(format!("harmony-artwork-{file_name}.{extension}"));
         std::fs::write(&path, &bytes)?;
@@ -448,7 +452,7 @@ pub(super) trait TaggerProvider: Send + Sync {
     /// Search the provider and return up to `limit` candidates.
     async fn search(
         &self,
-        client: &reqwest::Client,
+        client: &dyn HttpClient,
         query: &TagSearchQuery,
         limit: usize,
     ) -> Result<Vec<TagCandidate>>;
@@ -458,7 +462,7 @@ pub(super) trait TaggerProvider: Send + Sync {
     /// leaves fields empty.
     async fn extend(
         &self,
-        _client: &reqwest::Client,
+        _client: &dyn HttpClient,
         candidate: &TagCandidate,
     ) -> Result<TagCandidate> {
         Ok(candidate.clone())
@@ -551,5 +555,137 @@ mod store_url_tests {
             .await
             .expect("unrecognized URL is not an error");
         assert!(result.is_none());
+    }
+}
+
+#[cfg(test)]
+mod fake_tests {
+    use super::*;
+    use std::future::Future;
+    use std::pin::Pin;
+    use std::sync::Mutex;
+
+    use harmony_ports::{HttpClient, HttpMethod, HttpRequest, HttpResponse};
+
+    struct FakeHttp {
+        requests: Mutex<Vec<HttpRequest>>,
+        status: u16,
+        body: String,
+    }
+
+    impl FakeHttp {
+        fn ok(body: impl Into<String>) -> Self {
+            Self {
+                requests: Mutex::new(Vec::new()),
+                status: 200,
+                body: body.into(),
+            }
+        }
+
+        fn with_status(mut self, status: u16) -> Self {
+            self.status = status;
+            self
+        }
+    }
+
+    impl HttpClient for FakeHttp {
+        fn send<'a>(
+            &'a self,
+            request: HttpRequest,
+        ) -> Pin<Box<dyn Future<Output = harmony_ports::Result<HttpResponse>> + Send + 'a>> {
+            self.requests.lock().unwrap().push(request);
+            let status = self.status;
+            let body = self.body.as_bytes().to_vec();
+            Box::pin(async move {
+                Ok(HttpResponse {
+                    url: "https://bandcamp.com".to_string(),
+                    status,
+                    status_text: format!("{status} Forbidden"),
+                    headers: Vec::new(),
+                    body,
+                })
+            })
+        }
+    }
+
+    fn query() -> TagSearchQuery {
+        TagSearchQuery {
+            artist: Some("Adam Beyer".to_string()),
+            title: "Your Mind".to_string(),
+        }
+    }
+
+    #[tokio::test]
+    async fn bandcamp_search_uses_the_http_port_with_the_expected_request() {
+        let fake = Arc::new(FakeHttp::ok(r##"{"auto":{"results":[{"name":"Your Mind","band_name":"Adam Beyer","item_url_path":"/track/x","id":42}]}}"##));
+        let service = TaggerService::with_client(fake.clone());
+
+        let results = service
+            .search_all(&query(), 5, &["bandcamp".to_string()])
+            .await
+            .unwrap();
+
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].provider, "bandcamp");
+        assert_eq!(results[0].candidates.len(), 1);
+        assert_eq!(results[0].candidates[0].title, "Your Mind");
+
+        let requests = fake.requests.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].method, HttpMethod::Post);
+        assert_eq!(
+            requests[0].url,
+            "https://bandcamp.com/api/bcsearch_public_api/1/autocomplete_elastic"
+        );
+        let body = String::from_utf8_lossy(&requests[0].body);
+        assert!(body.contains("Adam Beyer Your Mind"));
+        assert!(requests[0]
+            .headers
+            .iter()
+            .any(|(name, value)| name == "Content-Type" && value == "application/json"));
+    }
+
+    #[tokio::test]
+    async fn a_failing_provider_is_reported_without_hitting_the_other_providers() {
+        let fake = Arc::new(FakeHttp::ok("").with_status(403));
+        let service = TaggerService::with_client(fake.clone());
+
+        let results = service
+            .search_all(&query(), 5, &["bandcamp".to_string()])
+            .await
+            .unwrap();
+
+        assert_eq!(results.len(), 1);
+        assert!(results[0].candidates.is_empty());
+        assert_eq!(
+            results[0].error.as_deref(),
+            Some("Tagger error: Bandcamp search returned HTTP 403 Forbidden")
+        );
+        assert_eq!(fake.requests.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn transport_errors_keep_the_tagger_wording() {
+        struct Failing;
+        impl HttpClient for Failing {
+            fn send<'a>(
+                &'a self,
+                _request: HttpRequest,
+            ) -> Pin<Box<dyn Future<Output = harmony_ports::Result<HttpResponse>> + Send + 'a>>
+            {
+                Box::pin(async { Err(harmony_ports::PortError::Tagger("offline".to_string())) })
+            }
+        }
+
+        let service = TaggerService::with_client(Arc::new(Failing));
+        let results = service
+            .search_all(&query(), 5, &["bandcamp".to_string()])
+            .await
+            .unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(
+            results[0].error.as_deref(),
+            Some("Tagger error: Bandcamp request failed: offline")
+        );
     }
 }
