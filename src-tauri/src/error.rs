@@ -6,6 +6,11 @@ pub enum HarmonyError {
     #[error("Database error: {0}")]
     Database(#[from] rusqlite::Error),
 
+    /// Message-only database errors raised by ports, which cannot name `rusqlite::Error`.
+    /// Renders exactly like [`HarmonyError::Database`].
+    #[error("Database error: {0}")]
+    DatabaseMessage(String),
+
     #[allow(dead_code)]
     #[error("Audio error: {0}")]
     Audio(String),
@@ -85,11 +90,10 @@ impl From<harmony_ports::PortError> for HarmonyError {
         use harmony_ports::PortError as Port;
         match e {
             Port::LockPoisoned => HarmonyError::LockPoisoned,
-            // `Database` can only carry a `rusqlite::Error`, which a port cannot name.
-            // Keep the existing database-error wording inside an existing variant.
-            Port::Database(message) => {
-                HarmonyError::InvalidOperation(format!("Database error: {message}"))
-            }
+            // A port cannot name `rusqlite::Error`; the message-only variant renders
+            // exactly the same text as `HarmonyError::Database` did before the port split.
+            Port::Database(message) => HarmonyError::DatabaseMessage(message),
+            Port::InvalidOperation(message) => HarmonyError::InvalidOperation(message),
         }
     }
 }
@@ -104,3 +108,22 @@ impl serde::Serialize for HarmonyError {
 }
 
 pub type Result<T> = std::result::Result<T, HarmonyError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn port_database_error_renders_like_the_sqlite_variant() {
+        let error: HarmonyError = harmony_ports::PortError::Database("boom".to_string()).into();
+        assert!(matches!(error, HarmonyError::DatabaseMessage(_)));
+        assert_eq!(error.to_string(), "Database error: boom");
+    }
+
+    #[test]
+    fn port_invalid_operation_keeps_the_app_wording() {
+        let error: HarmonyError =
+            harmony_ports::PortError::InvalidOperation("bad cue".to_string()).into();
+        assert_eq!(error.to_string(), "Invalid operation: bad cue");
+    }
+}

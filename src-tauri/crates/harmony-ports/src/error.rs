@@ -10,6 +10,11 @@ pub enum PortError {
 
     #[error("Database error: {0}")]
     Database(String),
+
+    /// Mirrors the app's `InvalidOperation` wording so an adapter can reject stored
+    /// data (for example an unknown cue type) without changing the rendered error.
+    #[error("Invalid operation: {0}")]
+    InvalidOperation(String),
 }
 
 pub type Result<T> = std::result::Result<T, PortError>;
