@@ -5,10 +5,17 @@
 
 mod cue;
 mod error;
+mod library;
 mod playlist;
 mod settings;
 
 pub use cue::CueRepository;
 pub use error::{PortError, Result};
+pub use library::{
+    ArtworkRepository, ArtworkStageTimings, ArtworkStore, ArtworkUpdate, AudioFileReader,
+    AudioFileWriter, AudioMetadata, AudioProperties, DirectoryEntry, FileLocation, FileSystem,
+    ImportRepository, PlaylistMembership, RootRepository, TrackBatch, TrackLocation,
+    TrackQueryRepository, TrackWriteRepository,
+};
 pub use playlist::{PlaylistMember, PlaylistRepository};
 pub use settings::{SettingValue, SettingsRepository};

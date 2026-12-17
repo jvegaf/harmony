@@ -1,7 +1,5 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 
-use rusqlite::ToSql;
 use uuid::Uuid;
 
 use super::*;
@@ -16,7 +14,12 @@ impl LibraryService {
         let mut track = self.get_track(id)?;
         let media_path = PathBuf::from(&track.file_path);
         let staged_media = if patch.has_embedded_edits() {
-            Some(stage_media_file(&self.file_tags, &media_path, &patch)?)
+            Some(stage_media_file(
+                &*self.files,
+                &*self.audio_writer,
+                &media_path,
+                &patch,
+            )?)
         } else {
             None
         };
@@ -28,8 +31,12 @@ impl LibraryService {
         };
 
         if let (Some(staged), Some(backup)) = (&staged_media, &backup_path) {
-            if let Err(error) = replace_with_staged_file(&media_path, staged, backup) {
-                let _ = fs::remove_file(staged);
+            if let Err(error) =
+                replace_with_staged_file_using(&media_path, staged, backup, |from, to| {
+                    self.files.rename(from, to).map_err(std::io::Error::other)
+                })
+            {
+                let _ = self.files.remove_file(staged);
                 return Err(error);
             }
         }
@@ -38,7 +45,10 @@ impl LibraryService {
             Ok(date_modified) => date_modified,
             Err(error) => {
                 if let Some(backup) = &backup_path {
-                    if let Err(rollback_error) = restore_original_file(&media_path, backup) {
+                    if let Err(rollback_error) =
+                        restore_original_file(&*self.files, &media_path, backup)
+                            .map_err(HarmonyError::Io)
+                    {
                         return Err(HarmonyError::FileTags(format!(
               "Metadata database update failed ({error}); audio rollback also failed ({rollback_error}); original audio backup retained at {}",
               backup.display()
@@ -50,7 +60,7 @@ impl LibraryService {
         };
 
         if let Some(backup) = backup_path {
-            if let Err(error) = fs::remove_file(&backup) {
+            if let Err(error) = self.files.remove_file(&backup) {
                 log::warn!(
                     "Metadata update succeeded but temporary backup cleanup failed for {}: {error}",
                     backup.display()
@@ -64,85 +74,15 @@ impl LibraryService {
     }
 
     fn persist_metadata_patch(&self, id: &str, patch: &TrackMetadataPatch) -> Result<String> {
-        let mut conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        let transaction = conn.transaction()?;
-        let date_modified = chrono::Utc::now().to_rfc3339();
-        let mut updates = vec!["date_modified = ?1".to_string()];
-        let mut params: Vec<Box<dyn ToSql>> = vec![Box::new(date_modified.clone())];
-
-        add_patch_value(&mut updates, &mut params, "title", &patch.title);
-        add_patch_value(&mut updates, &mut params, "artist", &patch.artist);
-        add_patch_value(&mut updates, &mut params, "album", &patch.album);
-        add_patch_value(&mut updates, &mut params, "year", &patch.year);
-        add_patch_value(&mut updates, &mut params, "genre", &patch.genre);
-        add_patch_value(&mut updates, &mut params, "label", &patch.label);
-        add_patch_value(
-            &mut updates,
-            &mut params,
-            "catalog_number",
-            &patch.catalog_number,
-        );
-        add_patch_value(&mut updates, &mut params, "url", &patch.url);
-        add_patch_value(&mut updates, &mut params, "bpm", &patch.bpm);
-        add_patch_value(&mut updates, &mut params, "key", &patch.key);
-        add_rating_patch_value(&mut updates, &mut params, &patch.rating);
-
-        params.push(Box::new(id.to_string()));
-
-        let sql = format!(
-            "UPDATE tracks SET {} WHERE id = ?{}",
-            updates.join(", "),
-            params.len()
-        );
-        let params_refs: Vec<&dyn ToSql> = params.iter().map(|value| value.as_ref()).collect();
-        let changed = transaction.execute(&sql, params_refs.as_slice())?;
-        if changed == 0 {
-            return Err(HarmonyError::TrackNotFound(id.to_string()));
-        }
-        transaction.commit()?;
-        Ok(date_modified)
-    }
-}
-
-fn add_patch_value<T: ToSql + Clone + 'static>(
-    updates: &mut Vec<String>,
-    params: &mut Vec<Box<dyn ToSql>>,
-    column: &str,
-    field: &MetadataField<T>,
-) {
-    match field {
-        MetadataField::Unchanged => {}
-        MetadataField::Set(value) => {
-            updates.push(format!("{column} = ?{}", params.len() + 1));
-            params.push(Box::new(value.clone()));
-        }
-        MetadataField::Clear => {
-            updates.push(format!("{column} = ?{}", params.len() + 1));
-            params.push(Box::new(Option::<T>::None));
-        }
-    }
-}
-
-fn add_rating_patch_value(
-    updates: &mut Vec<String>,
-    params: &mut Vec<Box<dyn ToSql>>,
-    field: &MetadataField<i32>,
-) {
-    match field {
-        MetadataField::Unchanged => {}
-        MetadataField::Set(value) => {
-            updates.push(format!("rating = ?{}", params.len() + 1));
-            params.push(Box::new(*value));
-        }
-        MetadataField::Clear => {
-            updates.push(format!("rating = ?{}", params.len() + 1));
-            params.push(Box::new(0_i32));
-        }
+        let now = chrono::Utc::now().to_rfc3339();
+        self.writes.persist_metadata_patch(id, patch, &now)?;
+        Ok(now)
     }
 }
 
 fn stage_media_file(
-    file_tags: &FileTagsService,
+    files: &dyn FileSystem,
+    audio_writer: &dyn AudioFileWriter,
     original_path: &Path,
     patch: &TrackMetadataPatch,
 ) -> Result<PathBuf> {
@@ -151,16 +91,16 @@ fn stage_media_file(
     }
 
     let staged_path = unique_sibling_path(original_path, "harmony-stage");
-    fs::copy(original_path, &staged_path).map_err(|error| {
+    files.copy(original_path, &staged_path).map_err(|error| {
         HarmonyError::FileTags(format!(
             "Failed to stage audio file {}: {error}",
             original_path.display()
         ))
     })?;
 
-    if let Err(error) = file_tags.write_metadata_patch(&staged_path, patch) {
-        let _ = fs::remove_file(&staged_path);
-        return Err(error);
+    if let Err(error) = audio_writer.write_patch(&staged_path, patch) {
+        let _ = files.remove_file(&staged_path);
+        return Err(error.into());
     }
     Ok(staged_path)
 }
@@ -176,10 +116,6 @@ fn unique_sibling_path(original: &Path, role: &str) -> PathBuf {
         None => format!("{stem}.{role}-{}", Uuid::new_v4()),
     };
     original.with_file_name(name)
-}
-
-fn replace_with_staged_file(original: &Path, staged: &Path, backup: &Path) -> Result<()> {
-    replace_with_staged_file_using(original, staged, backup, |from, to| fs::rename(from, to))
 }
 
 fn replace_with_staged_file_using<F>(
@@ -211,26 +147,24 @@ where
     Ok(())
 }
 
-fn restore_original_file(current: &Path, backup: &Path) -> std::io::Result<()> {
-    fs::remove_file(current).map_err(|error| {
-        std::io::Error::new(
-            error.kind(),
-            format!(
-                "failed to remove replacement {} before restoring backup {}: {error}",
-                current.display(),
-                backup.display()
-            ),
-        )
+fn restore_original_file(
+    files: &dyn FileSystem,
+    current: &Path,
+    backup: &Path,
+) -> std::io::Result<()> {
+    files.remove_file(current).map_err(|error| {
+        std::io::Error::other(format!(
+            "failed to remove replacement {} before restoring backup {}: {error}",
+            current.display(),
+            backup.display()
+        ))
     })?;
-    fs::rename(backup, current).map_err(|error| {
-        std::io::Error::new(
-            error.kind(),
-            format!(
-                "failed to restore original from backup {} to {}: {error}",
-                backup.display(),
-                current.display()
-            ),
-        )
+    files.rename(backup, current).map_err(|error| {
+        std::io::Error::other(format!(
+            "failed to restore original from backup {} to {}: {error}",
+            backup.display(),
+            current.display()
+        ))
     })
 }
 
@@ -267,12 +201,14 @@ mod test_utils;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::io::Cursor;
     use std::sync::{Arc, Mutex};
 
     use lofty::file::TaggedFileExt;
     use tempfile::tempdir;
 
+    use super::adapters::RealFileSystem;
     use crate::models::EmbeddedArtwork;
     use crate::services::FileTagsService;
 
@@ -476,7 +412,8 @@ mod tests {
         fs::create_dir(&current_path).unwrap();
         fs::write(&backup_path, b"original media").unwrap();
 
-        let error = restore_original_file(&current_path, &backup_path).unwrap_err();
+        let error =
+            restore_original_file(&RealFileSystem, &current_path, &backup_path).unwrap_err();
 
         assert!(error
             .to_string()

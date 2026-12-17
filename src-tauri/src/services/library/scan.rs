@@ -7,12 +7,10 @@
 
 use super::*;
 use crate::services::artwork::ArtworkTimings;
-use crate::services::library::roots;
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
-
-use walkdir::WalkDir;
 
 /// Files imported within a single transaction.
 ///
@@ -202,11 +200,44 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+/// Recursive walk through the filesystem port. Symlinks are entries of neither kind,
+/// so they are skipped just like `WalkDir::follow_links(false)`. Directory errors are
+/// counted as per-file failures with the adapter's rendered message.
+fn collect_audio_files(
+    files: &dyn FileSystem,
+    dir: &Path,
+    out: &mut Vec<PathBuf>,
+    result: &mut LibraryFolderScanResult,
+) {
+    let entries = match files.read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => {
+            result.failed_count += 1;
+            result.errors.push(e.to_string());
+            return;
+        }
+    };
+    for entry in entries {
+        if entry.is_dir {
+            collect_audio_files(files, &entry.path, out, result);
+        } else if entry.is_file {
+            let extension = entry
+                .path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.to_lowercase())
+                .unwrap_or_default();
+            if SUPPORTED_AUDIO_EXTENSIONS.contains(&extension.as_str()) {
+                out.push(entry.path);
+            }
+        }
+    }
+}
+
 impl LibraryService {
     /// The local absolute folder mapped to this device's music library root, if set.
     pub fn music_library_folder(&self) -> Result<Option<String>> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        roots::root_mapping(&conn, LOCAL_MUSIC_ROOT_ID)
+        Ok(self.roots.mapping(LOCAL_MUSIC_ROOT_ID)?)
     }
 
     /// Persist the device-local music folder for the well-known root.
@@ -214,16 +245,21 @@ impl LibraryService {
     /// Returns the canonical value that was actually stored, so the caller sees exactly
     /// what later scans will read back.
     pub fn set_music_library_folder(&self, path: &str) -> Result<String> {
-        if !std::path::Path::new(path).is_dir() {
+        if !self.files.is_dir(Path::new(path)) {
             return Err(HarmonyError::InvalidOperation(format!(
                 "Not a directory: {path}"
             )));
         }
 
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        roots::ensure_root(&conn, LOCAL_MUSIC_ROOT_ID, LOCAL_MUSIC_ROOT_NAME)?;
-        roots::set_root_mapping(&conn, LOCAL_MUSIC_ROOT_ID, path)?;
-        roots::root_mapping(&conn, LOCAL_MUSIC_ROOT_ID)?.ok_or_else(|| {
+        self.roots
+            .ensure(LOCAL_MUSIC_ROOT_ID, LOCAL_MUSIC_ROOT_NAME)?;
+        let canonical = self
+            .files
+            .canonicalize(Path::new(path))
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.to_string());
+        self.roots.set_mapping(LOCAL_MUSIC_ROOT_ID, &canonical)?;
+        self.roots.mapping(LOCAL_MUSIC_ROOT_ID)?.ok_or_else(|| {
             HarmonyError::InvalidOperation("Failed to persist music library folder".to_string())
         })
     }
@@ -265,7 +301,7 @@ impl LibraryService {
             HarmonyError::InvalidOperation("No music library folder configured".to_string())
         })?;
 
-        if !std::path::Path::new(&root).is_dir() {
+        if !self.files.is_dir(Path::new(&root)) {
             return Err(HarmonyError::InvalidOperation(format!(
                 "Music library folder is unavailable: {root}"
             )));
@@ -290,29 +326,7 @@ impl LibraryService {
         // produced path stays under the canonical root prefix, so `strip_prefix` matches.
         let walk_started = profile_enabled.then(Instant::now);
         let mut files: Vec<PathBuf> = Vec::new();
-        for entry in WalkDir::new(&root).follow_links(false) {
-            let entry = match entry {
-                Ok(entry) => entry,
-                Err(e) => {
-                    result.failed_count += 1;
-                    result.errors.push(e.to_string());
-                    continue;
-                }
-            };
-            if !entry.file_type().is_file() {
-                continue;
-            }
-            let extension = entry
-                .path()
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.to_lowercase())
-                .unwrap_or_default();
-            if !SUPPORTED_AUDIO_EXTENSIONS.contains(&extension.as_str()) {
-                continue;
-            }
-            files.push(entry.into_path());
-        }
+        collect_audio_files(&*self.files, Path::new(&root), &mut files, &mut result);
         if let Some(started) = walk_started {
             profile.walk.add(started.elapsed());
         }
@@ -342,7 +356,7 @@ impl LibraryService {
                 Vec::with_capacity(chunk.len());
             for path in chunk {
                 let hash_started = profile.enabled.then(Instant::now);
-                let hash = compute_audio_hash(path);
+                let hash = self.files.audio_hash(path);
                 let hash_elapsed = hash_started.map(|started| started.elapsed());
                 if let Some(elapsed) = hash_elapsed {
                     profile.hash.add(elapsed);
@@ -357,28 +371,19 @@ impl LibraryService {
                 }
             }
 
-            // Read-only duplicate hint, taken under one short guard per chunk. Building
-            // metadata and artwork for a file the transaction is about to skip would
-            // redo the entire cost of a rescan and strand the built artwork on disk, so
-            // those files are not built. This hint decides nothing: the lookup inside
-            // the transaction stays authoritative.
-            let duplicate_hint: Vec<bool> = {
-                let conn = timed!(
-                    lock_wait,
-                    self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?
-                );
-                hashed
-                    .iter()
-                    .map(|(_, hash, _)| match hash {
-                        Some(hash) => {
-                            timed!(duplicate_lookup, Self::find_track_by_hash_in(&conn, hash))
-                                .map(|found| found.is_some())
-                                .unwrap_or(false)
-                        }
-                        None => false,
-                    })
-                    .collect()
-            };
+            // Read-only duplicate hint: building metadata and artwork for a file the
+            // transaction is about to skip would redo the entire cost of a rescan and
+            // strand the built artwork on disk. This hint decides nothing: the lookup
+            // inside the transaction stays authoritative.
+            let duplicate_hint: Vec<bool> = hashed
+                .iter()
+                .map(|(_, hash, _)| match hash {
+                    Some(hash) => timed!(duplicate_lookup, self.tracks.find_by_hash(hash))
+                        .map(|found| found.is_some())
+                        .unwrap_or(false),
+                    None => false,
+                })
+                .collect();
 
             // Group by content hash so only the first copy of a chunk is built here.
             let mut first_of_hash: HashMap<String, usize> = HashMap::new();
@@ -479,122 +484,121 @@ impl LibraryService {
             // One guard, one transaction per chunk. The guard is scoped to this block and
             // is never held across an `.await` (the whole scan is synchronous).
             {
-                let conn = timed!(
-                    lock_wait,
-                    self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?
-                );
-                let tx = conn.unchecked_transaction()?;
-
-                for index in 0..chunk_files.len() {
-                    let file_started = profile.enabled.then(Instant::now);
-                    let mut had_artwork = false;
-                    let mut build_elapsed: Option<Duration> = None;
-                    let hash_elapsed = chunk_files[index].hash_elapsed;
-                    if let Some(hash) = chunk_files[index].hash.take() {
-                        let path = &chunk_files[index].path;
-                        // The transaction makes this run's own uncommitted inserts visible
-                        // to this lookup, so a duplicate inside the chunk is still caught
-                        // (and one straddling a chunk boundary is caught by the commit).
-                        // No separate seen-hash set is needed, and a copy whose insert
-                        // failed leaves the next one free to import — matching the
-                        // previous per-file order.
-                        //
-                        // Absorb a lookup error like any other per-file failure:
-                        // propagating it would discard the counts and imported ids
-                        // already accumulated for this run.
-                        match timed!(duplicate_lookup, Self::find_track_by_hash_in(&tx, &hash)) {
-                            Ok(Some(_)) => {
-                                result.skipped_existing_count += 1;
-                            }
-                            Ok(None) => {
-                                // Consume the track built for this content in parallel.
-                                // A later copy whose first copy failed to import finds
-                                // no build left and builds inline, exactly like the old
-                                // per-file loop (same errors, same isolation).
-                                let leader = chunk_files[index].leader;
-                                let (outcome, elapsed) = match built[leader].take() {
-                                    Some(built_file) => {
-                                        (built_file.outcome, built_file.elapsed)
-                                    }
-                                    None => {
-                                        let started = profile.enabled.then(Instant::now);
-                                        let outcome = self.build_track_without_artwork(path, hash);
-                                        // Already inside the file timer below, so it is
-                                        // not added again when recording the slowest.
-                                        if let Some(started) = started {
-                                            profile.metadata_artwork.add(started.elapsed());
+                // One transaction per chunk, owned by the import port. Lookup and insert
+                // below share it, so a duplicate within the chunk is still seen.
+                let mut work = |batch: &dyn TrackBatch| -> harmony_ports::Result<()> {
+                    for index in 0..chunk_files.len() {
+                        let file_started = profile.enabled.then(Instant::now);
+                        let mut had_artwork = false;
+                        let mut build_elapsed: Option<Duration> = None;
+                        let hash_elapsed = chunk_files[index].hash_elapsed;
+                        if let Some(hash) = chunk_files[index].hash.take() {
+                            let path = &chunk_files[index].path;
+                            // The transaction makes this run's own uncommitted inserts visible
+                            // to this lookup, so a duplicate inside the chunk is still caught
+                            // (and one straddling a chunk boundary is caught by the commit).
+                            // No separate seen-hash set is needed, and a copy whose insert
+                            // failed leaves the next one free to import — matching the
+                            // previous per-file order.
+                            //
+                            // Absorb a lookup error like any other per-file failure:
+                            // propagating it would discard the counts and imported ids
+                            // already accumulated for this run.
+                            match timed!(duplicate_lookup, batch.find_by_hash(&hash)) {
+                                Ok(Some(_)) => {
+                                    result.skipped_existing_count += 1;
+                                }
+                                Ok(None) => {
+                                    // Consume the track built for this content in parallel.
+                                    // A later copy whose first copy failed to import finds
+                                    // no build left and builds inline, exactly like the old
+                                    // per-file loop (same errors, same isolation).
+                                    let leader = chunk_files[index].leader;
+                                    let (outcome, elapsed) = match built[leader].take() {
+                                        Some(built_file) => {
+                                            (built_file.outcome, built_file.elapsed)
                                         }
-                                        (outcome, None)
-                                    }
-                                };
-                                build_elapsed = elapsed;
-                                match outcome {
-                                    Ok(track) => {
-                                        had_artwork = track.artwork_path.is_some();
-                                        match timed!(insert, Self::insert_track_in(&tx, &track)) {
-                                            Ok(()) => {
-                                                result.imported_count += 1;
-                                                result.imported_track_ids.push(track.id.clone());
+                                        None => {
+                                            let started = profile.enabled.then(Instant::now);
+                                            let outcome =
+                                                self.build_track_without_artwork(path, hash);
+                                            // Already inside the file timer below, so it is
+                                            // not added again when recording the slowest.
+                                            if let Some(started) = started {
+                                                profile.metadata_artwork.add(started.elapsed());
                                             }
-                                            Err(e) => {
-                                                result.failed_count += 1;
-                                                result.errors.push(format!(
-                                                    "{}: {e}",
-                                                    path.display()
-                                                ));
+                                            (outcome, None)
+                                        }
+                                    };
+                                    build_elapsed = elapsed;
+                                    match outcome {
+                                        Ok(track) => {
+                                            had_artwork = track.artwork_path.is_some();
+                                            match timed!(insert, batch.insert_track(&track)) {
+                                                Ok(()) => {
+                                                    result.imported_count += 1;
+                                                    result
+                                                        .imported_track_ids
+                                                        .push(track.id.clone());
+                                                }
+                                                Err(e) => {
+                                                    result.failed_count += 1;
+                                                    result
+                                                        .errors
+                                                        .push(format!("{}: {e}", path.display()));
+                                                }
                                             }
                                         }
-                                    }
-                                    Err(e) => {
-                                        result.failed_count += 1;
-                                        result
-                                            .errors
-                                            .push(format!("{}: {e}", path.display()));
+                                        Err(e) => {
+                                            result.failed_count += 1;
+                                            result.errors.push(format!("{}: {e}", path.display()));
+                                        }
                                     }
                                 }
-                            }
-                            Err(e) => {
-                                result.failed_count += 1;
-                                result.errors.push(format!("{}: {e}", path.display()));
+                                Err(e) => {
+                                    result.failed_count += 1;
+                                    result.errors.push(format!("{}: {e}", path.display()));
+                                }
                             }
                         }
-                    }
 
-                    if profile.enabled {
-                        if let Some(timings) = crate::services::artwork::take_last_timings() {
-                            profile.artwork.add(timings);
+                        if profile.enabled {
+                            if let Some(timings) = crate::services::artwork::take_last_timings() {
+                                profile.artwork.add(timings);
+                            }
                         }
-                    }
 
-                    processed += 1;
-                    let path = &chunk_files[index].path;
-                    timed!(
-                        progress_emit,
-                        on_progress(&LibraryScanProgress {
-                            current: processed,
-                            total: result.scanned_count,
-                            imported_count: result.imported_count,
-                            skipped_existing_count: result.skipped_existing_count,
-                            failed_count: result.failed_count,
-                            current_file: path
-                                .file_name()
-                                .and_then(|name| name.to_str())
-                                .map(str::to_string),
-                        })
-                    );
-
-                    if let Some(started) = file_started {
-                        profile.record_slowest(
-                            chunk_files[index].path.to_string_lossy().into_owned(),
-                            hash_elapsed.unwrap_or_default()
-                                + build_elapsed.unwrap_or_default()
-                                + started.elapsed(),
-                            had_artwork,
+                        processed += 1;
+                        let path = &chunk_files[index].path;
+                        timed!(
+                            progress_emit,
+                            on_progress(&LibraryScanProgress {
+                                current: processed,
+                                total: result.scanned_count,
+                                imported_count: result.imported_count,
+                                skipped_existing_count: result.skipped_existing_count,
+                                failed_count: result.failed_count,
+                                current_file: path
+                                    .file_name()
+                                    .and_then(|name| name.to_str())
+                                    .map(str::to_string),
+                            })
                         );
-                    }
-                }
 
-                timed!(commit, tx.commit()?);
+                        if let Some(started) = file_started {
+                            profile.record_slowest(
+                                chunk_files[index].path.to_string_lossy().into_owned(),
+                                hash_elapsed.unwrap_or_default()
+                                    + build_elapsed.unwrap_or_default()
+                                    + started.elapsed(),
+                                had_artwork,
+                            );
+                        }
+                    }
+                    Ok(())
+                };
+                let batch_result = self.imports.run_batch(&mut work);
+                timed!(lock_wait, batch_result?);
             }
         }
 
@@ -620,7 +624,6 @@ mod test_utils;
 mod tests {
     use super::*;
     use std::io::Write;
-    use std::path::Path;
     use std::sync::{Arc, Mutex};
 
     use rusqlite::Connection;
@@ -1079,7 +1082,9 @@ mod tests {
         let (service, tmp, root) = service_with_root();
 
         // (total, covered) for the synthetic run; None on the real-folder path.
-        let (result, expected) = if let Some(real_root) = std::env::var_os("HARMONY_SCAN_PROFILE_ROOT") {
+        let (result, expected) = if let Some(real_root) =
+            std::env::var_os("HARMONY_SCAN_PROFILE_ROOT")
+        {
             service
                 .set_music_library_folder(real_root.to_str().expect("UTF-8 profile root"))
                 .unwrap();
@@ -1111,7 +1116,7 @@ mod tests {
                 "the scan defers artwork to the background worker"
             );
             let pending: i64 = {
-                let conn = service.conn.lock().unwrap();
+                let conn = service.legacy_conn.as_ref().unwrap().lock().unwrap();
                 conn.query_row(
                     "SELECT COUNT(*) FROM tracks WHERE artwork_source = 'pending' AND artwork_path IS NULL",
                     [],
@@ -1119,7 +1124,10 @@ mod tests {
                 )
                 .unwrap()
             };
-            assert_eq!(pending, total as i64, "every scanned track waits as pending");
+            assert_eq!(
+                pending, total as i64,
+                "every scanned track waits as pending"
+            );
 
             (result, Some((total, covered)))
         };

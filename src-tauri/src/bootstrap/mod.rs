@@ -11,6 +11,7 @@ use crate::db::Database;
 use crate::menu;
 use crate::proxy;
 use crate::services;
+use crate::services::library::IntoLibraryPorts;
 use crate::services::{
     discovery::n_transform::NsigSolverState, export::CheckpointService, AnalysisService,
     AudioService, BackupService, CueService, DeviceService, DiagnosticsService, DiscoveryService,
@@ -51,8 +52,14 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Initialize services (file import/analysis, audio playback, USB export/sync,
     // device detection, diagnostics).
     let file_tags_service = FileTagsService::new();
+    // Composition root: build the library's SQLite and IO adapters once and hand the
+    // service only ports. The `IntoLibraryPorts` bridge lives on the connection and
+    // keeps out-of-scope callers (and existing tests) source-compatible.
+    let library_ports = conn
+        .clone()
+        .into_library_ports(&app_data_dir, file_tags_service.clone());
     let library_service = LibraryService::new(
-        conn.clone(),
+        library_ports,
         app_data_dir.clone(),
         file_tags_service.clone(),
     );

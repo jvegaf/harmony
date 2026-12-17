@@ -98,6 +98,11 @@ impl From<HarmonyError> for harmony_ports::PortError {
             HarmonyError::InvalidOperation(message) => {
                 harmony_ports::PortError::InvalidOperation(message)
             }
+            HarmonyError::TrackNotFound(message) => {
+                harmony_ports::PortError::TrackNotFound(message)
+            }
+            HarmonyError::Io(source) => harmony_ports::PortError::Io(source.to_string()),
+            HarmonyError::Metadata(message) => harmony_ports::PortError::Metadata(message),
             other => harmony_ports::PortError::Database(other.to_string()),
         }
     }
@@ -111,6 +116,9 @@ impl From<harmony_ports::PortError> for HarmonyError {
             // A port cannot name `rusqlite::Error`; the message-only variant renders
             // exactly the same text as `HarmonyError::Database` did before the port split.
             Port::Database(message) => HarmonyError::DatabaseMessage(message),
+            Port::TrackNotFound(message) => HarmonyError::TrackNotFound(message),
+            Port::Io(message) => HarmonyError::Io(std::io::Error::other(message)),
+            Port::Metadata(message) => HarmonyError::Metadata(message),
             Port::InvalidOperation(message) => HarmonyError::InvalidOperation(message),
         }
     }
@@ -143,5 +151,26 @@ mod tests {
         let error: HarmonyError =
             harmony_ports::PortError::InvalidOperation("bad cue".to_string()).into();
         assert_eq!(error.to_string(), "Invalid operation: bad cue");
+    }
+
+    #[test]
+    fn library_port_errors_round_trip_through_the_app_error() {
+        use harmony_ports::PortError;
+        let variants = [
+            PortError::TrackNotFound("id".to_string()),
+            PortError::Io("disk".to_string()),
+            PortError::Metadata("tag".to_string()),
+        ];
+        let expected = [
+            "Track not found: id",
+            "IO error: disk",
+            "Metadata error: tag",
+        ];
+        for (port, text) in variants.into_iter().zip(expected) {
+            let error: HarmonyError = port.into();
+            assert_eq!(error.to_string(), text);
+            let back: PortError = error.into();
+            assert_eq!(back.to_string(), text);
+        }
     }
 }
