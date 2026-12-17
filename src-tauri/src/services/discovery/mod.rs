@@ -1,6 +1,9 @@
+pub mod adapters;
 mod artwork_cache;
 mod audio_cache;
 mod dedupe;
+#[cfg(test)]
+mod fake_tests;
 mod release_crud;
 mod release_ops;
 mod renormalize;
@@ -16,9 +19,13 @@ pub mod n_transform;
 pub mod streams;
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use harmony_ports::{
+    DiscoveryFileSystem, DiscoveryRepository, HttpClient, SettingsRepository,
+};
+pub use harmony_ports::CachedStream;
 use rusqlite::Connection;
 
 use crate::db::Db;
@@ -32,23 +39,46 @@ use crate::services::ArtworkService;
 use metadata::FetchedTrack;
 use streams::StreamInfo;
 
-pub struct CachedStream {
-    pub stream_url: String,
-    pub proxy_ua: Option<String>,
+/// All IO the discovery service needs, expressed as ports. Production builds these
+/// in `bootstrap`; tests supply in-memory fakes for any subset.
+#[derive(Clone)]
+pub struct DiscoveryPorts {
+    pub repo: Arc<dyn DiscoveryRepository>,
+    pub http: Arc<dyn HttpClient>,
+    pub files: Arc<dyn DiscoveryFileSystem>,
+    pub settings: Arc<dyn SettingsRepository>,
+    /// Raw handles retained only for `connection()` / `db()` callers outside the
+    /// service (the exit handler and a background re-import path).
+    pub legacy: Option<DiscoveryLegacy>,
+}
+
+/// The two handles legacy callers still ask for; never used by service IO once the
+/// submodule migration is complete.
+#[derive(Clone)]
+pub struct DiscoveryLegacy {
+    pub conn: Arc<Mutex<Connection>>,
+    pub db: Db,
+}
+
+/// Construction bridge: legacy callers still hold a connection or a `Db`, while new
+/// callers pass [`DiscoveryPorts`]. The service only ever performs IO through ports.
+pub trait IntoDiscoveryPorts {
+    fn into_discovery_ports(self, app_data_dir: &Path) -> DiscoveryPorts;
+}
+
+impl IntoDiscoveryPorts for DiscoveryPorts {
+    fn into_discovery_ports(self, _app_data_dir: &Path) -> DiscoveryPorts {
+        self
+    }
 }
 
 pub struct DiscoveryService {
-    /// Read/write-split handle: hot read paths go through `db.read` (pooled snapshot
-    /// readers under WAL), writes through the shared writer.
-    db: Db,
-    /// The legacy writer Arc (`== db.writer()`), kept so write paths and not-yet-
-    /// migrated reads stay untouched.
-    conn: Arc<Mutex<Connection>>,
+    repo: Arc<dyn DiscoveryRepository>,
+    http: Arc<dyn HttpClient>,
+    files: Arc<dyn DiscoveryFileSystem>,
+    settings: Arc<dyn SettingsRepository>,
     artwork_service: ArtworkService,
     app_data_dir: PathBuf,
-    /// Shared client for artwork downloads — building a fresh client (connection pool, TLS
-    /// context) per cover fetch is wasteful when the feed requests dozens while scrolling.
-    artwork_http: reqwest::Client,
     /// Caps concurrent artwork download+decode work: a fast flick through a large uncached feed
     /// mounts many rows at once, and an unbounded fan-out of fetches and image decodes can
     /// pressure a mobile device into killing the webview process.
@@ -56,42 +86,59 @@ pub struct DiscoveryService {
     /// Release ids with an artwork download currently in flight (dedup — the virtualized feed
     /// can remount a row while its first request is still running).
     artwork_in_flight: Mutex<HashSet<String>>,
+    // Legacy handles, kept until `connection()` / `db()` callers move to ports.
+    conn: Arc<Mutex<Connection>>,
+    db: Db,
 }
 
 impl DiscoveryService {
-    /// Construct from the legacy writer Arc alone (no reader pool — reads fall back to
-    /// the writer mutex). Kept so background construction sites (follow watch, spawned
-    /// enrichment tasks) compile unchanged; prefer [`Self::with_db`].
-    pub fn new(conn: Arc<Mutex<Connection>>, app_data_dir: PathBuf) -> Self {
-        Self::with_db(Db::from_writer(conn), app_data_dir)
+    /// Construct from any source that can become ports: a legacy writer Arc, a `Db`,
+    /// or a fully built [`DiscoveryPorts`] in tests.
+    pub fn new<P: IntoDiscoveryPorts>(source: P, app_data_dir: PathBuf) -> Self {
+        Self::with_ports(source.into_discovery_ports(&app_data_dir), app_data_dir)
     }
 
-    pub fn with_db(db: Db, app_data_dir: PathBuf) -> Self {
+    /// Alias kept for the composition root and the background re-import path.
+    pub fn with_db<P: IntoDiscoveryPorts>(source: P, app_data_dir: PathBuf) -> Self {
+        Self::new(source, app_data_dir)
+    }
+
+    /// Construct directly from ports, without a database, network or real files.
+    pub fn with_ports(ports: DiscoveryPorts, app_data_dir: PathBuf) -> Self {
+        let legacy = ports.legacy.unwrap_or_else(|| {
+            // Only the non-port `connection()` / `db()` accessors need these; fakes
+            // never call them. An in-memory handle keeps those signatures unchanged.
+            let conn = Arc::new(Mutex::new(
+                Connection::open_in_memory().expect("in-memory SQLite handle"),
+            ));
+            DiscoveryLegacy {
+                db: Db::from_writer(conn.clone()),
+                conn,
+            }
+        });
         let artwork_service = ArtworkService::new(app_data_dir.clone());
 
         let streams_dir = app_data_dir.join("discovery").join("streams");
-        if let Err(e) = std::fs::create_dir_all(&streams_dir) {
+        if let Err(e) = ports.files.create_dir_all(&streams_dir) {
             log::warn!("Failed to create audio cache directory: {e}");
         }
 
         let artwork_cache_dir = app_data_dir.join("discovery").join("artwork");
-        if let Err(e) = std::fs::create_dir_all(&artwork_cache_dir) {
+        if let Err(e) = ports.files.create_dir_all(&artwork_cache_dir) {
             log::warn!("Failed to create artwork cache directory: {e}");
         }
 
-        let artwork_http = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(30))
-            .build()
-            .unwrap_or_default();
-
         Self {
-            conn: db.writer(),
-            db,
+            repo: ports.repo,
+            http: ports.http,
+            files: ports.files,
+            settings: ports.settings,
             artwork_service,
             app_data_dir,
-            artwork_http,
             artwork_fetch_permits: tokio::sync::Semaphore::new(3),
             artwork_in_flight: Mutex::new(HashSet::new()),
+            conn: legacy.conn,
+            db: legacy.db,
         }
     }
 
@@ -99,19 +146,13 @@ impl DiscoveryService {
         self.app_data_dir.clone()
     }
 
-    /// Read a device-local cache-size cap (in MB) from the `settings` table, converted to
-    /// bytes. Falls back to `default_mb` when the setting is unset, unparseable, or non-positive.
-    /// Shared by the audio and artwork LRU sweeps so their caps are user-configurable.
+    /// Read a device-local cache-size cap (in MB) through the settings port, converted
+    /// to bytes. Falls back to `default_mb` when the setting is unset, unparseable, or
+    /// non-positive. Shared by the audio and artwork LRU sweeps.
     fn cache_limit_bytes(&self, key: &str, default_mb: i64) -> i64 {
         let mb = self
-            .db
-            .read(|conn| {
-                Ok(conn
-                    .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
-                        row.get::<_, String>(0)
-                    })
-                    .ok())
-            })
+            .settings
+            .read_setting(key)
             .ok()
             .flatten()
             .and_then(|v| v.parse::<i64>().ok())
@@ -132,33 +173,11 @@ impl DiscoveryService {
     }
 
     pub fn assign_tags(&self, release_ids: Vec<String>, tag_ids: Vec<String>) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        for release_id in &release_ids {
-            for tag_id in &tag_ids {
-                conn.execute(
-                    "INSERT OR IGNORE INTO discovery_release_tags (release_id, tag_id) VALUES (?1, ?2)",
-                    rusqlite::params![release_id, tag_id],
-                )?;
-            }
-        }
-
-        Ok(())
+        Ok(self.repo.assign_release_tags(&release_ids, &tag_ids)?)
     }
 
     pub fn remove_tags(&self, release_ids: Vec<String>, tag_ids: Vec<String>) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        for release_id in &release_ids {
-            for tag_id in &tag_ids {
-                conn.execute(
-                    "DELETE FROM discovery_release_tags WHERE release_id = ?1 AND tag_id = ?2",
-                    rusqlite::params![release_id, tag_id],
-                )?;
-            }
-        }
-
-        Ok(())
+        Ok(self.repo.remove_release_tags(&release_ids, &tag_ids)?)
     }
 }
 

@@ -105,6 +105,7 @@ impl From<HarmonyError> for harmony_ports::PortError {
             }
             HarmonyError::Io(source) => harmony_ports::PortError::Io(source.to_string()),
             HarmonyError::Metadata(message) => harmony_ports::PortError::Metadata(message),
+            HarmonyError::Discovery(message) => harmony_ports::PortError::Discovery(message),
             other => harmony_ports::PortError::Database(other.to_string()),
         }
     }
@@ -123,6 +124,7 @@ impl From<harmony_ports::PortError> for HarmonyError {
             Port::TrackNotFound(message) => HarmonyError::TrackNotFound(message),
             Port::Io(message) => HarmonyError::Io(std::io::Error::other(message)),
             Port::Metadata(message) => HarmonyError::Metadata(message),
+            Port::Discovery(message) => HarmonyError::Discovery(message),
             Port::InvalidOperation(message) => HarmonyError::InvalidOperation(message),
         }
     }

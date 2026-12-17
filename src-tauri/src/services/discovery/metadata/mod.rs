@@ -10,10 +10,14 @@ mod canary;
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+
+use harmony_ports::HttpClient;
 use serde::Serialize;
 
 use crate::error::{HarmonyError, Result};
 
+use super::adapters::RealHttpClient;
 use super::detect_source_type;
 
 /// Chrome User-Agent shared across all YouTube-facing HTTP clients.
@@ -55,24 +59,28 @@ pub(super) fn is_compilation(artist: &Option<String>) -> bool {
     )
 }
 
-pub(crate) fn build_client() -> Result<reqwest::Client> {
-    reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_secs(10))
-        .timeout(std::time::Duration::from_secs(15))
-        .user_agent(CHROME_USER_AGENT)
-        .build()
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to create HTTP client: {e}")))
+pub(crate) fn build_client() -> Result<Arc<dyn HttpClient>> {
+    Ok(Arc::new(RealHttpClient::new()?))
 }
 
+/// Scraper entry point used by the app. Tests call [`fetch_metadata_with`] with a
+/// fake client so no scraper needs to reach the network.
 pub async fn fetch_metadata(url: &str) -> Result<FetchedMetadata> {
     let client = build_client()?;
+    fetch_metadata_with(&client, url).await
+}
+
+pub async fn fetch_metadata_with(
+    client: &dyn HttpClient,
+    url: &str,
+) -> Result<FetchedMetadata> {
     let source_type = detect_source_type(url);
 
     let mut metadata = match source_type.as_str() {
-        "bandcamp" => bandcamp::fetch_bandcamp(&client, url).await,
-        "soundcloud" => soundcloud::fetch_soundcloud(&client, url).await,
-        "youtube" => youtube::fetch_youtube(&client, url).await,
-        "discogs" => discogs::fetch_discogs(&client, url).await,
+        "bandcamp" => bandcamp::fetch_bandcamp(client, url).await,
+        "soundcloud" => soundcloud::fetch_soundcloud(client, url).await,
+        "youtube" => youtube::fetch_youtube(client, url).await,
+        "discogs" => discogs::fetch_discogs(client, url).await,
         _ => return Err(HarmonyError::Discovery("Unsupported URL domain".into())),
     }?;
 
@@ -86,15 +94,21 @@ pub async fn fetch_metadata(url: &str) -> Result<FetchedMetadata> {
 /// scanning its releases — for previewing a follow target before following.
 pub async fn fetch_page_avatar(url: &str) -> Result<Option<String>> {
     let client = build_client()?;
-    let html = client
-        .get(url)
-        .send()
+    fetch_page_avatar_with(&client, url).await
+}
+
+pub async fn fetch_page_avatar_with(
+    client: &dyn HttpClient,
+    url: &str,
+) -> Result<Option<String>> {
+    let response = client
+        .send(harmony_ports::HttpRequest::get(url))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch page: {e}")))?
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read page: {e}")))?;
-    Ok(common::extract_meta_content(&html, "og:image"))
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch page: {e}")))?;
+    Ok(common::extract_meta_content(
+        &response.text(),
+        "og:image",
+    ))
 }
 
 pub async fn scan_page(
@@ -103,8 +117,19 @@ pub async fn scan_page(
     cancel_flag: &std::sync::atomic::AtomicBool,
     app_handle: Option<&tauri::AppHandle>,
 ) -> Result<crate::models::ScannedPage> {
-    log::info!("Starting page scan for URL: {url}");
     let client = build_client()?;
+    scan_page_with(&client, url, existing_urls, cancel_flag, app_handle).await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn scan_page_with(
+    client: &dyn HttpClient,
+    url: &str,
+    existing_urls: &std::collections::HashSet<String>,
+    cancel_flag: &std::sync::atomic::AtomicBool,
+    app_handle: Option<&tauri::AppHandle>,
+) -> Result<crate::models::ScannedPage> {
+    log::info!("Starting page scan for URL: {url}");
 
     // Fan profiles (bandcamp.com/<username>) would otherwise pass the artist-page check
     // below and produce a follow of the bare bandcamp.com origin.
@@ -117,7 +142,7 @@ pub async fn scan_page(
 
     if bandcamp::is_bandcamp_page_url(url) {
         let (mut releases, page_name, avatar_url) =
-            bandcamp::scan_bandcamp_page(&client, url).await?;
+            bandcamp::scan_bandcamp_page(client, url).await?;
 
         // Normalize URLs and check existing
         let mut already_in_discovery = 0;
@@ -145,7 +170,7 @@ pub async fn scan_page(
 
     if soundcloud::is_soundcloud_page_url(url) {
         let (mut releases, page_name, avatar_url) =
-            soundcloud::scan_soundcloud_page(&client, url).await?;
+            soundcloud::scan_soundcloud_page(client, url).await?;
 
         let mut already_in_discovery = 0;
         for r in &mut releases {
@@ -176,7 +201,7 @@ pub async fn scan_page(
             discogs::DiscogsUrlKind::Artist(_) | discogs::DiscogsUrlKind::Label(_)
         ) {
             let (mut releases, page_artist, page_label, avatar_url) =
-                discogs::scan_discogs_page(&client, &kind, cancel_flag, app_handle).await?;
+                discogs::scan_discogs_page(client, &kind, cancel_flag, app_handle).await?;
 
             let mut already_in_discovery = 0;
             for r in &mut releases {
@@ -209,7 +234,7 @@ pub async fn scan_page(
 
 // Re-exports for streams.rs, n_transform.rs, and commands/discovery.rs
 pub(crate) use youtube::{
-    build_yt_client_with_config, extract_playlist_videos, extract_query_param,
-    fetch_yt_player_response_with_config, jittered_delay, parse_youtube_url, parse_yt_initial_data,
-    reset_yt_session, yt_session, YtClientConfig, YT_CLIENTS,
+    extract_playlist_videos, extract_query_param, fetch_yt_player_response_with_config,
+    jittered_delay, parse_youtube_url, parse_yt_initial_data, reset_yt_session_with,
+    yt_session_with, YtClientConfig, YT_CLIENTS,
 };

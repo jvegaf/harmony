@@ -2,9 +2,12 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use harmony_ports::{DiscoveryFileSystem, HttpClient, HttpRequest};
 use tauri::Manager;
 
 use crate::error::{HarmonyError, Result};
+
+use super::adapters::{RealDiscoveryFileSystem, RealHttpClient};
 
 use super::metadata::{extract_query_param, YT_CONSENT_COOKIE};
 
@@ -52,7 +55,32 @@ pub async fn transform_n_param(
     app_handle: &tauri::AppHandle,
     app_data_dir: &Path,
 ) -> String {
-    match try_transform(stream_url, app_handle, app_data_dir).await {
+    let client = match RealHttpClient::new() {
+        Ok(client) => client,
+        Err(e) => {
+            log::warn!("n-param transformation failed, using original URL: {e}");
+            return stream_url.to_string();
+        }
+    };
+    transform_n_param_with(
+        stream_url,
+        app_handle,
+        app_data_dir,
+        &client,
+        &RealDiscoveryFileSystem,
+    )
+    .await
+}
+
+/// Injectable form used by tests with fake HTTP and filesystem ports.
+pub async fn transform_n_param_with(
+    stream_url: &str,
+    app_handle: &tauri::AppHandle,
+    app_data_dir: &Path,
+    http: &dyn HttpClient,
+    files: &dyn DiscoveryFileSystem,
+) -> String {
+    match try_transform(stream_url, app_handle, app_data_dir, http, files).await {
         Ok(transformed) => {
             log::info!("n-param transformation succeeded");
             transformed
@@ -68,6 +96,8 @@ async fn try_transform(
     stream_url: &str,
     app_handle: &tauri::AppHandle,
     app_data_dir: &Path,
+    http: &dyn HttpClient,
+    files: &dyn DiscoveryFileSystem,
 ) -> Result<String> {
     // Log the URL's query parameters for debugging (redact the full URL for privacy)
     if let Some(query) = stream_url.split('?').nth(1) {
@@ -96,21 +126,19 @@ async fn try_transform(
         }
     }
 
-    let client = super::metadata::build_client()?;
-
     // 3. Fetch player version
-    let player_version = fetch_player_version(&client).await?;
+    let player_version = fetch_player_version(http).await?;
 
     // 4. Ensure solver scripts on disk
     let solver_dir = app_data_dir.join("ejs_solver").join(EJS_VERSION);
-    ensure_solver_scripts(&client, &solver_dir).await?;
+    ensure_solver_scripts(http, files, &solver_dir).await?;
 
     // 5. Ensure player JS on disk
-    let player_js = fetch_player_js(&client, &player_version, app_data_dir).await?;
+    let player_js = fetch_player_js(http, files, &player_version, app_data_dir).await?;
 
     // 6. Ensure solver loaded into WebView (one-time)
     if !state.solver_loaded.load(Ordering::Acquire) {
-        load_solver_into_webview(app_handle, &solver_dir).await?;
+        load_solver_into_webview(files, app_handle, &solver_dir).await?;
         state.solver_loaded.store(true, Ordering::Release);
     }
 
@@ -170,16 +198,12 @@ async fn try_transform(
 }
 
 /// Fetch the current YouTube player version from the iframe API.
-async fn fetch_player_version(client: &reqwest::Client) -> Result<String> {
-    let body = client
-        .get(YT_IFRAME_API_URL)
-        .header("Cookie", YT_CONSENT_COOKIE)
-        .send()
+async fn fetch_player_version(client: &dyn HttpClient) -> Result<String> {
+    let response = client
+        .send(HttpRequest::get(YT_IFRAME_API_URL).header("Cookie", YT_CONSENT_COOKIE))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch iframe_api: {e}")))?
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read iframe_api: {e}")))?;
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch iframe_api: {e}")))?;
+    let body = response.text();
 
     // iframe_api inlines the player path as a JS string literal with escaped slashes
     // (`https:\/\/www.youtube.com\/s\/player\/8c3fda2d\/...`), so the separators are
@@ -201,75 +225,77 @@ async fn fetch_player_version(client: &reqwest::Client) -> Result<String> {
 }
 
 /// Download solver scripts (core.js + lib.js) to disk if not already cached.
-async fn ensure_solver_scripts(client: &reqwest::Client, solver_dir: &Path) -> Result<()> {
+async fn ensure_solver_scripts(
+    client: &dyn HttpClient,
+    files: &dyn DiscoveryFileSystem,
+    solver_dir: &Path,
+) -> Result<()> {
     let core_path = solver_dir.join("yt.solver.core.js");
     let lib_path = solver_dir.join("yt.solver.lib.js");
 
-    if core_path.exists() && lib_path.exists() {
+    if files.exists(&core_path) && files.exists(&lib_path) {
         return Ok(());
     }
 
-    std::fs::create_dir_all(solver_dir)?;
+    files.create_dir_all(solver_dir)?;
 
-    download_file(client, EJS_CORE_URL, &core_path).await?;
-    download_file(client, EJS_LIB_URL, &lib_path).await?;
+    download_file(client, EJS_CORE_URL, &core_path, files).await?;
+    download_file(client, EJS_LIB_URL, &lib_path, files).await?;
 
     log::info!("Downloaded EJS solver scripts v{EJS_VERSION}");
     Ok(())
 }
 
 /// Download a file to disk.
-async fn download_file(client: &reqwest::Client, url: &str, dest: &Path) -> Result<()> {
-    let bytes = client
-        .get(url)
-        .send()
+async fn download_file(
+    client: &dyn HttpClient,
+    url: &str,
+    dest: &Path,
+    files: &dyn DiscoveryFileSystem,
+) -> Result<()> {
+    let response = client
+        .send(HttpRequest::get(url))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to download {url}: {e}")))?
-        .bytes()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read {url}: {e}")))?;
-
-    std::fs::write(dest, &bytes)?;
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to download {url}: {e}")))?;
+    files.write(dest, &response.body)?;
     Ok(())
 }
 
 /// Download player base.js if not cached, clean old versions.
 async fn fetch_player_js(
-    client: &reqwest::Client,
+    client: &dyn HttpClient,
+    files: &dyn DiscoveryFileSystem,
     version: &str,
     app_data_dir: &Path,
 ) -> Result<String> {
     let cache_dir = app_data_dir.join("yt_player_cache");
     let player_path = cache_dir.join(format!("{version}.js"));
 
-    if player_path.exists() {
-        return std::fs::read_to_string(&player_path)
-            .map_err(|e| HarmonyError::Discovery(format!("Failed to read cached player JS: {e}")));
+    if files.exists(&player_path) {
+        return files
+            .read(&player_path)
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+            .ok_or_else(|| {
+                HarmonyError::Discovery("Failed to read cached player JS".to_string())
+            });
     }
 
-    std::fs::create_dir_all(&cache_dir)?;
+    files.create_dir_all(&cache_dir)?;
 
     let url = format!("https://www.youtube.com/s/player/{version}/player_ias.vflset/en_US/base.js");
-    let body = client
-        .get(&url)
-        .header("Cookie", YT_CONSENT_COOKIE)
-        .send()
+    let response = client
+        .send(HttpRequest::get(&url).header("Cookie", YT_CONSENT_COOKIE))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to download player JS: {e}")))?
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read player JS: {e}")))?;
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to download player JS: {e}")))?;
+    let body = response.text();
 
-    std::fs::write(&player_path, &body)?;
+    files.write(&player_path, body.as_bytes())?;
 
     // Clean old player versions
-    if let Ok(entries) = std::fs::read_dir(&cache_dir) {
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let name_str = name.to_string_lossy();
-            if name_str.ends_with(".js") && name_str != format!("{version}.js") {
-                let _ = std::fs::remove_file(entry.path());
-            }
+    for path in files.read_dir_files(&cache_dir) {
+        let name_str = path.file_name().unwrap_or_default().to_string_lossy();
+        if name_str.ends_with(".js") && name_str != format!("{version}.js") {
+            let _ = files.remove_file(&path);
         }
     }
 
@@ -281,11 +307,19 @@ async fn fetch_player_js(
 ///
 /// # Safety of WebView eval usage
 /// Only executes yt-dlp's verified EJS solver scripts downloaded from a pinned GitHub release.
-async fn load_solver_into_webview(app_handle: &tauri::AppHandle, solver_dir: &Path) -> Result<()> {
-    let lib_js = std::fs::read_to_string(solver_dir.join("yt.solver.lib.js"))
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read solver lib: {e}")))?;
-    let core_js = std::fs::read_to_string(solver_dir.join("yt.solver.core.js"))
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read solver core: {e}")))?;
+async fn load_solver_into_webview(
+    files: &dyn DiscoveryFileSystem,
+    app_handle: &tauri::AppHandle,
+    solver_dir: &Path,
+) -> Result<()> {
+    let lib_js = files
+        .read(&solver_dir.join("yt.solver.lib.js"))
+        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+        .ok_or_else(|| HarmonyError::Discovery("Failed to read solver lib".into()))?;
+    let core_js = files
+        .read(&solver_dir.join("yt.solver.core.js"))
+        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+        .ok_or_else(|| HarmonyError::Discovery("Failed to read solver core".into()))?;
 
     // Wrap in IIFE to avoid polluting the global scope, expose only the solver function.
     // lib.js binds its bundled dependencies to a single `lib` object and core.js expects

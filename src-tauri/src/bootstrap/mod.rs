@@ -3,7 +3,10 @@ pub mod state;
 
 use std::sync::Arc;
 
-use harmony_ports::{CueRepository, ExportRepository, PlaylistRepository, SettingsRepository};
+use harmony_ports::{
+    CueRepository, DiscoveryRepository, ExportRepository, HttpClient, PlaylistRepository,
+    SettingsRepository,
+};
 use tauri::Manager;
 
 use crate::db;
@@ -11,6 +14,8 @@ use crate::db::Database;
 use crate::menu;
 use crate::proxy;
 use crate::services;
+use crate::services::discovery::adapters::{RealDiscoveryFileSystem, RealHttpClient};
+use crate::services::discovery::{DiscoveryLegacy, DiscoveryPorts};
 use crate::services::export::adapters::{RealExportDevice, RealExportFileSystem};
 use crate::services::export::ExportPorts;
 use crate::services::library::IntoLibraryPorts;
@@ -76,7 +81,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let playlist_service = PlaylistService::new(playlist_repository);
     let settings_repository: Arc<dyn SettingsRepository> =
         Arc::new(db::settings_repo::SqliteSettingsRepository::new(conn.clone()));
-    let settings_service = SettingsService::new(settings_repository);
+    let settings_service = SettingsService::new(settings_repository.clone());
     // Composition root for export: one SQLite repository plus the real source-file
     // and USB adapters. CheckpointService shares the repository.
     let export_repository: Arc<dyn ExportRepository> =
@@ -95,7 +100,25 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let diagnostics_service = DiagnosticsService::new(app_data_dir.clone());
     let analysis_service = AnalysisService::new(conn.clone(), file_tags_service);
     let backup_service = BackupService::new(conn.clone());
-    let discovery_service = DiscoveryService::with_db(db.handle(), app_data_dir.clone());
+    // Composition root for discovery: one SQLite repository plus the real HTTP and
+    // cache-filesystem adapters. Settings reuse the port already built for the app.
+    let discovery_repository: Arc<dyn DiscoveryRepository> = Arc::new(
+        db::discovery_repo::SqliteDiscoveryRepository::with_db(db.handle()),
+    );
+    let discovery_http: Arc<dyn HttpClient> =
+        Arc::new(RealHttpClient::new().map_err(|e| e.to_string())?);
+    let discovery_ports = DiscoveryPorts {
+        repo: discovery_repository,
+        http: discovery_http,
+        files: Arc::new(RealDiscoveryFileSystem),
+        settings: settings_repository.clone(),
+        legacy: Some(DiscoveryLegacy {
+            conn: conn.clone(),
+            db: db.handle(),
+        }),
+    };
+    let discovery_service =
+        DiscoveryService::with_ports(discovery_ports, app_data_dir.clone());
     let follow_service = FollowService::new(conn.clone(), app_data_dir.clone());
     let tagger_service = TaggerService::new().map_err(|e| e.to_string())?;
     let collection_service = services::CollectionService::new(conn.clone(), app_data_dir.clone());

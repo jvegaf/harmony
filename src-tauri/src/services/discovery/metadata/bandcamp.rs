@@ -1,3 +1,5 @@
+use harmony_ports::{HttpClient, HttpRequest};
+
 use crate::error::{HarmonyError, Result};
 
 use super::common::{decode_html_entities, extract_meta_content, parse_iso_duration};
@@ -22,7 +24,7 @@ pub(super) fn is_bandcamp_page_url(url: &str) -> bool {
 ///
 /// Extracts releases from the music grid and returns them along with the page name.
 pub(super) async fn scan_bandcamp_page(
-    client: &reqwest::Client,
+    client: &dyn HttpClient,
     url: &str,
 ) -> Result<(
     Vec<crate::models::ScannedRelease>,
@@ -30,27 +32,23 @@ pub(super) async fn scan_bandcamp_page(
     Option<String>,
 )> {
     let response = client
-        .get(url)
-        .send()
+        .send(HttpRequest::get(url))
         .await
         .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch Bandcamp page: {e}")))?;
 
     // Surface a 429 explicitly so the follow watch loop can back off instead of hammering.
-    if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
+    if response.status() == 429 {
         return Err(HarmonyError::Discovery(
             "Bandcamp rate limit exceeded (429)".into(),
         ));
     }
 
     // Check if we were redirected to an album/track page (common for single-release artists)
-    let final_url = response.url().to_string();
+    let final_url = response.url.clone();
     let final_lower = final_url.to_lowercase();
     let redirected_to_release = final_lower.contains("/album/") || final_lower.contains("/track/");
 
-    let html = response
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read Bandcamp response: {e}")))?;
+    let html = response.text();
 
     log::info!(
         "Fetched Bandcamp page: {} bytes, final URL: {final_url}",
@@ -547,15 +545,12 @@ pub(super) fn parse_client_items(
         .collect()
 }
 
-pub(super) async fn fetch_bandcamp(client: &reqwest::Client, url: &str) -> Result<FetchedMetadata> {
-    let html = client
-        .get(url)
-        .send()
+pub(super) async fn fetch_bandcamp(client: &dyn HttpClient, url: &str) -> Result<FetchedMetadata> {
+    let response = client
+        .send(HttpRequest::get(url))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch Bandcamp page: {e}")))?
-        .text()
-        .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to read Bandcamp response: {e}")))?;
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch Bandcamp page: {e}")))?;
+    let html = response.text();
 
     // Try JSON-LD first (structured data)
     if let Some(metadata) = parse_bandcamp_json_ld(&html) {
