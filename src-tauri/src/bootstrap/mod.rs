@@ -3,7 +3,7 @@ pub mod state;
 
 use std::sync::Arc;
 
-use harmony_ports::{CueRepository, PlaylistRepository, SettingsRepository};
+use harmony_ports::{CueRepository, ExportRepository, PlaylistRepository, SettingsRepository};
 use tauri::Manager;
 
 use crate::db;
@@ -11,6 +11,8 @@ use crate::db::Database;
 use crate::menu;
 use crate::proxy;
 use crate::services;
+use crate::services::export::adapters::{RealExportDevice, RealExportFileSystem};
+use crate::services::export::ExportPorts;
 use crate::services::library::IntoLibraryPorts;
 use crate::services::{
     discovery::n_transform::NsigSolverState, export::CheckpointService, AnalysisService,
@@ -75,8 +77,17 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let settings_repository: Arc<dyn SettingsRepository> =
         Arc::new(db::settings_repo::SqliteSettingsRepository::new(conn.clone()));
     let settings_service = SettingsService::new(settings_repository);
-    let export_service = Arc::new(ExportService::new(conn.clone()));
-    let checkpoint_service = Arc::new(CheckpointService::new(conn.clone()));
+    // Composition root for export: one SQLite repository plus the real source-file
+    // and USB adapters. CheckpointService shares the repository.
+    let export_repository: Arc<dyn ExportRepository> =
+        Arc::new(db::export_repo::SqliteExportRepository::new(conn.clone()));
+    let export_ports = ExportPorts {
+        repo: export_repository.clone(),
+        files: Arc::new(RealExportFileSystem),
+        device: Arc::new(RealExportDevice),
+    };
+    let export_service = Arc::new(ExportService::new(export_ports));
+    let checkpoint_service = Arc::new(CheckpointService::new(export_repository));
     let sync_service = SyncService::new(conn.clone(), export_service.clone());
     let audio_service =
         AudioService::new().map_err(|e| format!("Failed to initialize audio service: {e}"))?;

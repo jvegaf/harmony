@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 
 use super::*;
@@ -12,20 +11,10 @@ impl ExportService {
         playlists_with_tracks: &[(Playlist, Vec<Track>)],
         device_tracks: &[DeviceTrack],
     ) -> Result<()> {
-        let pdb_path = Path::new(mount_point)
-            .join("PIONEER")
-            .join("rekordbox")
-            .join("export.pdb");
+        let pdb_path = self.device.pdb_path(mount_point);
 
-        // Check if existing PDB exists for merging
-        let existing_pdb = if pdb_path.exists() {
-            Some(
-                fs::read(&pdb_path)
-                    .map_err(|e| HarmonyError::Device(format!("Failed to read existing PDB: {e}")))?,
-            )
-        } else {
-            None
-        };
+        // The device adapter owns the existence check and the exact error wording.
+        let existing_pdb = self.device.read_pdb(&pdb_path)?;
 
         // Create PDB writer
         let mut writer = if let Some(ref data) = existing_pdb {
@@ -92,10 +81,7 @@ impl ExportService {
         playlists_with_tracks: &[(Playlist, Vec<Track>)],
         device_tracks: &[DeviceTrack],
     ) -> Result<()> {
-        let db_path = Path::new(mount_point)
-            .join("PIONEER")
-            .join("rekordbox")
-            .join("exportLibrary.db");
+        let db_path = self.device.dlp_path(mount_point);
 
         // Create the Device Library Plus writer (creates encrypted database)
         let mut writer = DeviceLibraryPlusWriter::create(&db_path)?;
@@ -266,8 +252,10 @@ impl ExportService {
             .to_string();
 
         // Get file size
-        let file_size = fs::metadata(&track.file_path)
-            .map(|m| m.len() as i64)
+        let file_size = self
+            .files
+            .metadata_len(Path::new(&track.file_path))
+            .map(|len| len as i64)
             .unwrap_or(0);
 
         // Build content entry
@@ -333,36 +321,7 @@ impl ExportService {
 
     /// Get all cue points for a track
     pub(super) fn get_track_cues(&self, track_id: &str) -> Result<Vec<Cue>> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        let mut stmt = conn.prepare(
-            r#"
-            SELECT id, track_id, position_ms, type, loop_end_ms, hot_cue_index, name, color
-            FROM cues
-            WHERE track_id = ?1
-            ORDER BY position_ms
-            "#,
-        )?;
-
-        let cues = stmt
-            .query_map([track_id], |row| {
-                let cue_type_str: String = row.get(3)?;
-                let cue_type = cue_type_str.parse::<CueType>().unwrap_or(CueType::Memory);
-
-                Ok(Cue {
-                    id: row.get(0)?,
-                    track_id: row.get(1)?,
-                    position_ms: row.get(2)?,
-                    cue_type,
-                    loop_end_ms: row.get(4)?,
-                    hot_cue_index: row.get(5)?,
-                    name: row.get(6)?,
-                    color: row.get(7)?,
-                })
-            })?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-
-        Ok(cues)
+        Ok(self.repo.track_cues(track_id)?)
     }
 
     /// Generate ANLZ files for a track and return the device path
@@ -379,7 +338,7 @@ impl ExportService {
         let cues = self.get_track_cues(track_id)?;
 
         // Build device audio path
-        let device_audio_path = format!("/Contents/{usb_audio_path}");
+        let device_audio_path = self.device.device_audio_path(usb_audio_path);
 
         // Write all ANLZ variants (.DAT, .EXT, .2EX) using the new module
         let anlz_path = anlz::write_anlz_files(

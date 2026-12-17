@@ -1,4 +1,5 @@
 pub mod cue_repo;
+pub mod export_repo;
 pub mod handle;
 mod key_provider;
 pub mod library_repo;

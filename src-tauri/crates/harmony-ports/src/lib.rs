@@ -5,12 +5,14 @@
 
 mod cue;
 mod error;
+mod export;
 mod library;
 mod playlist;
 mod settings;
 
 pub use cue::CueRepository;
 pub use error::{PortError, Result};
+pub use export::{CheckpointRow, ExportDevice, ExportFileSystem, ExportRepository};
 pub use library::{
     ArtworkRepository, ArtworkStageTimings, ArtworkStore, ArtworkUpdate, AudioFileReader,
     AudioFileWriter, AudioMetadata, AudioProperties, DirectoryEntry, FileLocation, FileSystem,

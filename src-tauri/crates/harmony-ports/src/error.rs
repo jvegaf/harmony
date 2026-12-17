@@ -11,10 +11,19 @@ pub enum PortError {
     #[error("Database error: {0}")]
     Database(String),
 
+    /// Device/USB failure. Adapters format the app's `HarmonyError::Device` text so
+    /// it survives the round trip verbatim.
+    #[error("Device error: {0}")]
+    Device(String),
+
     /// Mirrors the app's `TrackNotFound` wording for a lookup an adapter can see but
     /// the service cannot name without a database type.
     #[error("Track not found: {0}")]
     TrackNotFound(String),
+
+    /// Message-only export error, matching `HarmonyError::Export` word for word.
+    #[error("Export error: {0}")]
+    Export(String),
 
     /// Message-only IO error; the app rebuilds an `std::io::Error` with the same text.
     #[error("IO error: {0}")]

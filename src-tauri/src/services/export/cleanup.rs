@@ -1,4 +1,3 @@
-use std::fs;
 use std::path::Path;
 
 use super::*;
@@ -9,31 +8,31 @@ impl ExportService {
         // Get all tracks that were exported to this device
         let device_tracks = self.get_device_tracks(device_id)?;
 
-        let contents_path = Path::new(mount_point).join("Contents");
+        let contents_path = self.device.contents_dir(mount_point);
 
         // Remove each file
         for dt in &device_tracks {
             let file_path = contents_path.join(&dt.usb_path);
-            if file_path.exists() {
-                let _ = fs::remove_file(&file_path);
+            if self.device.exists(&file_path) {
+                let _ = self.device.remove_file(&file_path);
             }
         }
 
         // Clean up empty directories
-        cleanup_empty_dirs(&contents_path);
+        self.cleanup_empty_dirs(&contents_path);
 
         // Remove from database
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
+        Ok(self.repo.clear_device(device_id)?)
+    }
 
-        conn.execute(
-            "DELETE FROM device_tracks WHERE device_id = ?1",
-            [device_id],
-        )?;
-        conn.execute(
-            "DELETE FROM device_exports WHERE device_id = ?1",
-            [device_id],
-        )?;
-
-        Ok(())
+    fn cleanup_empty_dirs(&self, path: &Path) {
+        if let Ok(entries) = self.device.read_dir(path) {
+            for entry in entries {
+                if self.device.is_dir(&entry) {
+                    self.cleanup_empty_dirs(&entry);
+                    let _ = self.device.remove_dir(&entry);
+                }
+            }
+        }
     }
 }
