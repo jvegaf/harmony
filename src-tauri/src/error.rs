@@ -80,6 +80,20 @@ impl From<harmony_codec::CodecError> for HarmonyError {
     }
 }
 
+impl From<harmony_ports::PortError> for HarmonyError {
+    fn from(e: harmony_ports::PortError) -> Self {
+        use harmony_ports::PortError as Port;
+        match e {
+            Port::LockPoisoned => HarmonyError::LockPoisoned,
+            // `Database` can only carry a `rusqlite::Error`, which a port cannot name.
+            // Keep the existing database-error wording inside an existing variant.
+            Port::Database(message) => {
+                HarmonyError::InvalidOperation(format!("Database error: {message}"))
+            }
+        }
+    }
+}
+
 impl serde::Serialize for HarmonyError {
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
     where

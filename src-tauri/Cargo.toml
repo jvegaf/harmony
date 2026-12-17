@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = [".", "crates/harmony-domain", "crates/harmony-codec"]
+members = [".", "crates/harmony-domain", "crates/harmony-codec", "crates/harmony-ports"]
 
 [package]
 description = "Music manager for old-school DJs"
@@ -90,6 +90,8 @@ regex = "1"
 harmony-domain = { path = "crates/harmony-domain" }
 # Pure binary-format code (Serato PDB, ANLZ, Traktor NML) has no IO dependencies.
 harmony-codec = { path = "crates/harmony-codec" }
+# Ports are IO-free contracts; the app crate supplies the SQLite adapters.
+harmony-ports = { path = "crates/harmony-ports" }
 
 # Utilities
 uuid = { version = "1.19.0", features = ["v4", "v5", "serde"] }

@@ -1,0 +1,8 @@
+[package]
+name = "harmony-ports"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+harmony-domain = { path = "../harmony-domain" }
+thiserror = "2.0.17"
