@@ -1,6 +1,7 @@
 pub mod cue_repo;
 pub mod handle;
 mod key_provider;
+pub mod playlist_repo;
 pub mod schema;
 pub mod settings_repo;
 

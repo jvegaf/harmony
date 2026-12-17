@@ -85,6 +85,24 @@ impl From<harmony_codec::CodecError> for HarmonyError {
     }
 }
 
+/// Adapters call app helpers (smart-rule SQL building, discovery tag attachment)
+/// that report `HarmonyError`; keep each variant's rendered text when it crosses
+/// back into a port result.
+impl From<HarmonyError> for harmony_ports::PortError {
+    fn from(e: HarmonyError) -> Self {
+        match e {
+            HarmonyError::LockPoisoned => harmony_ports::PortError::LockPoisoned,
+            HarmonyError::Database(source) => {
+                harmony_ports::PortError::Database(source.to_string())
+            }
+            HarmonyError::InvalidOperation(message) => {
+                harmony_ports::PortError::InvalidOperation(message)
+            }
+            other => harmony_ports::PortError::Database(other.to_string()),
+        }
+    }
+}
+
 impl From<harmony_ports::PortError> for HarmonyError {
     fn from(e: harmony_ports::PortError) -> Self {
         use harmony_ports::PortError as Port;

@@ -5,8 +5,10 @@
 
 mod cue;
 mod error;
+mod playlist;
 mod settings;
 
 pub use cue::CueRepository;
 pub use error::{PortError, Result};
+pub use playlist::{PlaylistMember, PlaylistRepository};
 pub use settings::{SettingValue, SettingsRepository};

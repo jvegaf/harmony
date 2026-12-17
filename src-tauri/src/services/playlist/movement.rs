@@ -2,71 +2,15 @@ use super::*;
 
 impl PlaylistService {
     /// Find a playlist/folder with the same name in the target location (excluding the item being moved)
+    /// Find a playlist/folder with the same name in the target location (excluding the item being moved)
     pub fn find_conflict(&self, id: &str, parent_id: Option<&str>) -> Result<Option<Playlist>> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        let moving = self.get_playlist_with_conn(&conn, id)?;
-
-        let conflict: Option<Playlist> = conn
-            .query_row(
-                r#"
-                SELECT
-                    p.id, p.name, p.parent_id, p.is_folder, p.is_smart,
-                    p.smart_rules, p.sort_order, p.date_created, p.date_modified,
-                    COALESCE(
-                        CASE WHEN p.context = 'discovery'
-                            THEN (SELECT COUNT(*) FROM playlist_discovery_tracks WHERE playlist_id = p.id)
-                               + (SELECT COUNT(*) FROM playlist_discovery_releases WHERE playlist_id = p.id)
-                            ELSE (SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = p.id)
-                        END, 0
-                    ) as track_count,
-                    p.context
-                FROM playlists p
-                WHERE p.parent_id IS ?1 AND p.name = ?2 AND p.id != ?3
-                "#,
-                rusqlite::params![parent_id, moving.name, id],
-                |row| {
-                    Ok(Playlist {
-                        id: row.get(0)?,
-                        name: row.get(1)?,
-                        parent_id: row.get(2)?,
-                        is_folder: row.get(3)?,
-                        is_smart: row.get(4)?,
-                        smart_rules: row.get(5)?,
-                        sort_order: row.get(6)?,
-                        date_created: row.get(7)?,
-                        date_modified: row.get(8)?,
-                        track_count: row.get(9)?,
-                        context: row.get(10)?,
-                    })
-                },
-            )
-            .ok();
-
-        Ok(conflict)
+        let moving = self.get_playlist(id)?;
+        Ok(self.repo.find_conflict(&moving.name, parent_id, id)?)
     }
 
     /// Internal helper to perform the actual move operation
     fn do_move(&self, id: &str, parent_id: Option<String>) -> Result<Playlist> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        let now = chrono::Utc::now().to_rfc3339();
-
-        // Get next sort order in the target location
-        let max_order: i32 = conn
-            .query_row(
-                "SELECT COALESCE(MAX(sort_order), -1) FROM playlists WHERE parent_id IS ?1",
-                rusqlite::params![parent_id],
-                |row| row.get(0),
-            )
-            .unwrap_or(-1);
-
-        conn.execute(
-            "UPDATE playlists SET parent_id = ?1, sort_order = ?2, date_modified = ?3 WHERE id = ?4",
-            rusqlite::params![parent_id, max_order + 1, now, id],
-        )?;
-
-        drop(conn);
+        self.repo.move_playlist(id, parent_id.as_deref())?;
         self.get_playlist(id)
     }
 
