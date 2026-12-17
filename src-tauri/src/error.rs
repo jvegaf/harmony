@@ -95,6 +95,8 @@ impl From<HarmonyError> for harmony_ports::PortError {
             HarmonyError::Database(source) => {
                 harmony_ports::PortError::Database(source.to_string())
             }
+            HarmonyError::Device(message) => harmony_ports::PortError::Device(message),
+            HarmonyError::Export(message) => harmony_ports::PortError::Export(message),
             HarmonyError::InvalidOperation(message) => {
                 harmony_ports::PortError::InvalidOperation(message)
             }
@@ -116,6 +118,8 @@ impl From<harmony_ports::PortError> for HarmonyError {
             // A port cannot name `rusqlite::Error`; the message-only variant renders
             // exactly the same text as `HarmonyError::Database` did before the port split.
             Port::Database(message) => HarmonyError::DatabaseMessage(message),
+            Port::Device(message) => HarmonyError::Device(message),
+            Port::Export(message) => HarmonyError::Export(message),
             Port::TrackNotFound(message) => HarmonyError::TrackNotFound(message),
             Port::Io(message) => HarmonyError::Io(std::io::Error::other(message)),
             Port::Metadata(message) => HarmonyError::Metadata(message),

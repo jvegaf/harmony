@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::fs;
+use std::path::Path;
 
 use tauri::{AppHandle, Emitter};
 
@@ -39,8 +39,7 @@ impl ExportService {
         // Calculate total bytes
         let total_bytes: u64 = all_tracks
             .iter()
-            .filter_map(|t| fs::metadata(&t.file_path).ok())
-            .map(|m| m.len())
+            .filter_map(|t| self.files.metadata_len(Path::new(&t.file_path)))
             .sum();
 
         // Initialize progress
