@@ -1,3 +1,4 @@
+pub mod cue_repo;
 pub mod handle;
 mod key_provider;
 pub mod schema;

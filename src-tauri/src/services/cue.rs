@@ -4,63 +4,40 @@
 //! track (what an importer needs), validated against the schema's CHECK constraints,
 //! and de-duplicated by identity before they reach the database.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use rusqlite::Connection;
+use harmony_ports::CueRepository;
 
 use crate::error::{HarmonyError, Result};
 use crate::models::{Cue, CueType};
 
-/// Cue points CRUD over a single SQLCipher connection.
+/// Cue points CRUD over a cue repository.
 pub struct CueService {
-    conn: Arc<Mutex<Connection>>,
+    repo: Arc<dyn CueRepository>,
+}
+
+/// Construction bridge: legacy callers hold the app's shared connection, while new
+/// callers (and tests) pass the port. The service only ever stores the port.
+pub(crate) trait IntoCueRepository {
+    fn into_cue_repository(self) -> Arc<dyn CueRepository>;
+}
+
+impl IntoCueRepository for Arc<dyn CueRepository> {
+    fn into_cue_repository(self) -> Arc<dyn CueRepository> {
+        self
+    }
 }
 
 impl CueService {
-    pub fn new(conn: Arc<Mutex<Connection>>) -> Self {
-        Self { conn }
+    pub fn new<P: IntoCueRepository>(port: P) -> Self {
+        Self {
+            repo: port.into_cue_repository(),
+        }
     }
 
     /// All cues of `track_id`, ordered deterministically.
     pub fn get_cues_for_track(&self, track_id: &str) -> Result<Vec<Cue>> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        let mut stmt = conn.prepare(
-            "SELECT id, track_id, position_ms, type, loop_end_ms, hot_cue_index, name, color \
-             FROM cues WHERE track_id = ?1 \
-             ORDER BY position_ms ASC, type ASC, hot_cue_index ASC, id ASC",
-        )?;
-        let rows = stmt
-            .query_map([track_id], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, i64>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, Option<i64>>(4)?,
-                    row.get::<_, Option<i32>>(5)?,
-                    row.get::<_, Option<String>>(6)?,
-                    row.get::<_, Option<String>>(7)?,
-                ))
-            })?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-
-        let mut cues = Vec::with_capacity(rows.len());
-        for (id, track_id, position_ms, type_str, loop_end_ms, hot_cue_index, name, color) in rows {
-            let cue_type = type_str
-                .parse::<CueType>()
-                .map_err(HarmonyError::InvalidOperation)?;
-            cues.push(Cue {
-                id,
-                track_id,
-                position_ms,
-                cue_type,
-                loop_end_ms,
-                hot_cue_index,
-                name,
-                color,
-            });
-        }
-        Ok(cues)
+        Ok(self.repo.get_cues_for_track(track_id)?)
     }
 
     /// Replace the entire cue list of `track_id` with `cues`, returning what was stored.
@@ -73,54 +50,20 @@ impl CueService {
         }
         let deduped = dedup_cues(cues);
 
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        let tx = conn.unchecked_transaction()?;
+        self.repo.replace_cues_for_track(track_id, &deduped)?;
 
-        tx.execute("DELETE FROM cues WHERE track_id = ?1", [track_id])?;
-
-        for cue in &deduped {
-            let cue_type = cue.cue_type.to_string();
-            tx.execute(
-                "INSERT INTO cues \
-                     (id, track_id, position_ms, type, loop_end_ms, hot_cue_index, name, color) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                rusqlite::params![
-                    cue.id,
-                    track_id,
-                    cue.position_ms,
-                    cue_type,
-                    cue.loop_end_ms,
-                    cue.hot_cue_index,
-                    cue.name,
-                    cue.color,
-                ],
-            )?;
-        }
-        tx.commit()?;
-
-        // The read helper locks again, so the guard must be released first.
-        drop(conn);
+        // The port reports what was stored, not what was requested.
         self.get_cues_for_track(track_id)
     }
 
     /// Delete every cue of `track_id`.
     pub fn delete_cues_for_track(&self, track_id: &str) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        let tx = conn.unchecked_transaction()?;
-
-        tx.execute("DELETE FROM cues WHERE track_id = ?1", [track_id])?;
-        tx.commit()?;
-        Ok(())
+        Ok(self.repo.delete_cues_for_track(track_id)?)
     }
 
     /// Delete a single cue by id. Idempotent: a missing id is not an error.
     pub fn delete_cue(&self, id: &str) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        let tx = conn.unchecked_transaction()?;
-
-        tx.execute("DELETE FROM cues WHERE id = ?1", [id])?;
-        tx.commit()?;
-        Ok(())
+        Ok(self.repo.delete_cue(id)?)
     }
 }
 
@@ -188,7 +131,90 @@ mod test_utils;
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use harmony_ports::{CueRepository, Result as PortResult};
+    use rusqlite::Connection;
+
     use super::*;
+
+    /// In-memory repository for service-only tests: no database, no schema.
+    #[derive(Default)]
+    struct FakeCueRepository {
+        cues: Mutex<Vec<Cue>>,
+    }
+
+    impl CueRepository for FakeCueRepository {
+        fn get_cues_for_track(&self, track_id: &str) -> PortResult<Vec<Cue>> {
+            let mut cues: Vec<Cue> = self
+                .cues
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|cue| cue.track_id == track_id)
+                .cloned()
+                .collect();
+            // Mirror the SQLite adapter's deterministic order.
+            cues.sort_by(|a, b| {
+                a.position_ms
+                    .cmp(&b.position_ms)
+                    .then_with(|| a.cue_type.to_string().cmp(&b.cue_type.to_string()))
+                    .then_with(|| a.hot_cue_index.cmp(&b.hot_cue_index))
+                    .then_with(|| a.id.cmp(&b.id))
+            });
+            Ok(cues)
+        }
+
+        fn replace_cues_for_track(&self, track_id: &str, cues: &[Cue]) -> PortResult<()> {
+            let mut stored = self.cues.lock().unwrap();
+            stored.retain(|cue| cue.track_id != track_id);
+            stored.extend_from_slice(cues);
+            Ok(())
+        }
+
+        fn delete_cues_for_track(&self, track_id: &str) -> PortResult<()> {
+            self.cues
+                .lock()
+                .unwrap()
+                .retain(|cue| cue.track_id != track_id);
+            Ok(())
+        }
+
+        fn delete_cue(&self, id: &str) -> PortResult<()> {
+            self.cues.lock().unwrap().retain(|cue| cue.id != id);
+            Ok(())
+        }
+    }
+
+    fn service_with_fake_repo() -> CueService {
+        CueService::new(Arc::new(FakeCueRepository::default()) as Arc<dyn CueRepository>)
+    }
+
+    #[test]
+    fn empty_read_from_fake_repository() {
+        assert!(service_with_fake_repo()
+            .get_cues_for_track("unknown-track")
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn replace_then_read_round_trip_on_fake_repository() {
+        let service = service_with_fake_repo();
+        let cue = hot("track-1", 1_000, 3);
+
+        let stored = service
+            .replace_cues_for_track("track-1", vec![cue.clone()])
+            .unwrap();
+        let read = service.get_cues_for_track("track-1").unwrap();
+
+        assert_eq!(stored.len(), 1);
+        assert_eq!(read.len(), 1);
+        assert_eq!(read[0].id, cue.id);
+        assert_eq!(read[0].position_ms, cue.position_ms);
+        assert_eq!(read[0].cue_type, cue.cue_type);
+        assert_eq!(read[0].hot_cue_index, cue.hot_cue_index);
+    }
 
     /// A service over an in-memory DB that already owns `track_id` (the FK target).
     fn service_with_track(track_id: &str) -> CueService {
