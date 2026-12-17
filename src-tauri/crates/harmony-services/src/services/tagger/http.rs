@@ -16,14 +16,14 @@ pub(super) const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) A
 /// Real transport for Beatport (bearer-token API), Bandcamp (public JSON) and the
 /// artwork download. TraxSource does not use it — Cloudflare blocks `reqwest`'s
 /// fingerprint, so it shells out to the system `curl` instead (see `traxsource`).
-pub(crate) struct TaggerHttpClient {
+pub struct TaggerHttpClient {
     client: reqwest::Client,
 }
 
 impl TaggerHttpClient {
     /// The builder settings are the exact ones the pre-port `build_client()` used
     /// (10s connect, 20s total, Chrome UA).
-    pub(crate) fn new() -> Result<Self, PortError> {
+    pub fn new() -> Result<Self, PortError> {
         let client = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(20))

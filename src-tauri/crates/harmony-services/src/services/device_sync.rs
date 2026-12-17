@@ -23,7 +23,7 @@ pub struct SyncResult {
 
 /// Construction bridge: legacy callers hold the app's shared connection, while new
 /// callers (and tests) pass the port. The service only ever stores the port.
-pub(crate) trait IntoSyncRepository {
+pub trait IntoSyncRepository {
     fn into_sync_repository(self) -> Arc<dyn SyncRepository>;
 }
 

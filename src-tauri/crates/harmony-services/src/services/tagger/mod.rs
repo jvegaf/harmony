@@ -10,7 +10,7 @@
 
 mod bandcamp;
 mod beatport;
-pub(crate) mod http;
+pub mod http;
 mod recommendations;
 mod scoring;
 #[cfg(test)]

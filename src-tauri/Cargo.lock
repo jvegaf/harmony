@@ -2065,9 +2065,13 @@ dependencies = [
 name = "harmony-services"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "base64 0.22.1",
+ "base85",
  "blake3",
  "chrono",
+ "flate2",
+ "harmony-codec",
  "harmony-db",
  "harmony-domain",
  "harmony-error",
@@ -2084,12 +2088,14 @@ dependencies = [
  "serde",
  "serde_json",
  "souvlaki",
+ "stratum-dsp",
  "symphonia",
  "sysinfo",
  "tauri",
  "tauri-plugin-notification",
  "tempfile",
  "tokio",
+ "tokio-util",
  "uuid",
 ]
 
