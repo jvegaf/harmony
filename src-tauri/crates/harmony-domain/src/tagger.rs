@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 /// Fields are intentionally sparse: providers that do not expose a value in
 /// their search payload leave it as `None` (the deferred `extend` step would
 /// enrich them per ID).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct TagCandidate {
     pub provider: String,
@@ -28,6 +30,8 @@ pub struct TagCandidate {
 }
 
 /// The free-text a tagger provider is searched with.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct TagSearchQuery {
     pub artist: Option<String>,
@@ -51,6 +55,8 @@ impl TagSearchQuery {
 }
 
 /// The outcome of one provider within a multi-provider search.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProviderSearchResult {
     pub provider: String,
@@ -60,6 +66,8 @@ pub struct ProviderSearchResult {
 }
 
 /// A candidate plus its similarity score against the local track.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScoredTagCandidate {
     /// Flattened: the wire shape is the candidate's own fields plus `similarity_score`.
@@ -71,6 +79,8 @@ pub struct ScoredTagCandidate {
 }
 
 /// A provider that failed during a ranked search; the others still contributed.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProviderError {
     pub provider: String,
@@ -82,6 +92,8 @@ pub struct ProviderError {
 /// `candidates` is rank-ordered; `similarity_score` values are therefore **not**
 /// guaranteed to be non-increasing (within a near-tie group, provider priority
 /// can place a slightly lower score first).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RankedSearchResult {
     pub candidates: Vec<ScoredTagCandidate>,

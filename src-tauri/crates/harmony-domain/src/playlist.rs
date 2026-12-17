@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Playlist {
     pub id: String,
@@ -14,6 +16,8 @@ pub struct Playlist {
     pub date_modified: String,
     #[serde(default)]
     pub track_count: i32,
+    // Only the library context is emitted today; the frontend's `ActiveView` is narrow.
+    #[cfg_attr(feature = "ts", ts(type = "'library'"))]
     #[serde(default = "default_context")]
     pub context: String,
 }
@@ -49,6 +53,8 @@ impl Playlist {
 }
 
 #[allow(dead_code)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlaylistTrack {
     pub playlist_id: String,
@@ -57,6 +63,8 @@ pub struct PlaylistTrack {
     pub date_added: String,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MoveConflict {
@@ -64,6 +72,8 @@ pub struct MoveConflict {
     pub existing_item: Playlist,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MovePlaylistResult {
@@ -73,6 +83,8 @@ pub struct MovePlaylistResult {
 
 /// Membership inserts are `OR IGNORE`, so the counts are the only way a caller can tell
 /// a fresh add from a re-add of tracks the playlist already holds.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AddToPlaylistResult {
@@ -84,6 +96,8 @@ pub struct AddToPlaylistResult {
 /// The first few distinct release covers for a playlist, used to render Spotify-style
 /// 2x2 mosaic thumbnails in playlist lists without loading the full playlist contents.
 /// Serialized snake_case to match the `DiscoveryRelease` field convention on the frontend.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Serialize)]
 pub struct PlaylistCoverArt {
     pub playlist_id: String,

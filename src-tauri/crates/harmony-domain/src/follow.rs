@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 
 /// Whether a followed source is an artist or a label. Stored as a plain string in
 /// the DB (`'artist'` / `'label'`), mirroring how `source_type` is handled.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum FollowType {
@@ -38,6 +40,8 @@ impl std::str::FromStr for FollowType {
 }
 
 /// Per-source health for the watch loop (device-local; never synced).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum FollowHealth {
@@ -75,6 +79,8 @@ impl std::str::FromStr for FollowHealth {
 /// A followed artist or label, flattened for the frontend. The first block mirrors
 /// the synced `followed_sources` row; the trailing fields are joined from the local
 /// `followed_source_state` and computed counts (defaulted when absent).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FollowedSource {
@@ -106,6 +112,8 @@ pub struct FollowedSource {
 /// Input to follow a source. From a pasted URL only `url` is set (the service scans
 /// to fill the rest); from a known release (the row popover) the caller supplies the
 /// entity details so no fetch is needed.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FollowedSourceCreate {
@@ -121,6 +129,8 @@ pub struct FollowedSourceCreate {
 }
 
 /// Result of checking one followed source.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceCheckResult {
@@ -133,6 +143,8 @@ pub struct SourceCheckResult {
 
 /// Aggregate payload emitted as the `followed-releases-found` event after a check
 /// sweep (and returned by "check all now").
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FollowedReleasesFound {

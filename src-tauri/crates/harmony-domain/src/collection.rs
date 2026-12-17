@@ -38,6 +38,8 @@ pub fn deterministic_collection_item_id(account_id: &str, normalized_item_url: &
 
 /// One owned item as produced by a source scraper (URL still raw — the service
 /// normalizes at write time).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize)]
 pub struct ScrapedCollectionItem {
     /// `"album"` or `"track"`.
@@ -55,6 +57,8 @@ pub struct ScrapedCollectionItem {
 
 /// A linked collection account, flattened for the frontend: the synced row plus the
 /// device-local refresh state and an item count.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CollectionAccount {
@@ -81,6 +85,8 @@ pub struct CollectionAccount {
 
 /// One owned item, for the Purchased view. `matched_release_id` is the discovery
 /// release this purchase corresponds to (by URL identity), when one exists locally.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CollectionItem {
@@ -102,6 +108,8 @@ pub struct CollectionItem {
 /// Derived ownership of discovery releases/tracks, computed from `collection_items`
 /// URLs at read time (never stored). `owned_track_ids` holds only INDIVIDUALLY
 /// purchased tracks — a track inside a fully-owned release is implied by its release.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CollectionOwnership {
@@ -113,6 +121,8 @@ pub struct CollectionOwnership {
 /// One purchase's presence in the local track library (the desktop "purchased but not
 /// in library" gap view). Matching is fuzzy (normalized artist + album/title), so this
 /// is advisory, never stored.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CollectionGapItem {
@@ -121,6 +131,8 @@ pub struct CollectionGapItem {
 }
 
 /// Result of refreshing one linked account.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountRefreshResult {
@@ -132,6 +144,8 @@ pub struct AccountRefreshResult {
 }
 
 /// Aggregate payload returned by "refresh all collections".
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CollectionRefreshSummary {

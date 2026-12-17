@@ -1,3 +1,134 @@
+// Types mirrored from `harmony-domain` Rust DTOs. Regenerate with `pnpm gen:types`.
+// Hand-written UI-only types follow below.
+import type {
+	AccentColor,
+	AutoFollowOnImport,
+	BackupFrequency,
+	CueType,
+	DateFormat,
+	FollowCheckCadence,
+	Font,
+	KeyNotationFormat,
+	Language,
+	LibraryOrganization,
+	Playlist,
+	Tag,
+	TagCategory,
+	Theme,
+	Track,
+} from './generated'
+
+export type {
+	AccentColor,
+	AccountRefreshResult,
+	AddToPlaylistResult,
+	AudioDevice,
+	AutoFollowOnImport,
+	BackupCollectionAccount,
+	BackupCollectionAccountState,
+	BackupCollectionItem,
+	BackupCounts,
+	BackupData,
+	BackupDiscoveryReleaseSource,
+	BackupDiscoveryReleaseTag,
+	BackupDiscoveryTrackTag,
+	BackupFollowedSource,
+	BackupFollowedSourceRelease,
+	BackupFollowedSourceState,
+	BackupFrequency,
+	BackupInfo,
+	BackupPlaylistDiscoveryRelease,
+	BackupPlaylistDiscoveryTrack,
+	BackupProgress,
+	BackupStatus,
+	BackupTrack,
+	BackupTrackTag,
+	BeatportArtist,
+	BeatportGenre,
+	BeatportNamedEntity,
+	BeatportRecommendation,
+	BeatportRelease,
+	BulkImportProgress,
+	BulkImportResult,
+	CheckpointState,
+	CollectionAccount,
+	CollectionGapItem,
+	CollectionItem,
+	CollectionOwnership,
+	CollectionRefreshSummary,
+	Cue,
+	CueType,
+	DateFormat,
+	DateOperator,
+	DeviceExport,
+	DeviceTrack,
+	DiagnosticEntry,
+	DiagnosticLevel,
+	DiagnosticsReport,
+	DiscoveryFilter,
+	DiscoveryRelease,
+	DiscoveryReleaseCreate,
+	DiscoveryReleaseUpdate,
+	DiscoveryTrack,
+	DiscoveryTrackCreate,
+	DuplicateResolution,
+	DuplicateTrack,
+	EmbeddedArtwork,
+	EnumOperator,
+	ExportCheckpoint,
+	ExportProgress,
+	ExportRequest,
+	ExportResult,
+	ExportStatus,
+	FileMatchResult,
+	FollowCheckCadence,
+	FollowedReleasesFound,
+	FollowedSource,
+	FollowedSourceCreate,
+	FollowHealth,
+	FollowType,
+	Font,
+	ImportResult,
+	ImportResultWithDuplicates,
+	KeyNotationFormat,
+	Language,
+	LibraryOrganization,
+	MatchMode,
+	MoveConflict,
+	MovePlaylistResult,
+	NumericOperator,
+	Playlist,
+	PlaylistCoverArt,
+	PlaylistTrack,
+	PreviewStream,
+	ProviderError,
+	ProviderSearchResult,
+	RankedSearchResult,
+	ScannedPage,
+	ScannedRelease,
+	ScanPageProgress,
+	ScoredTagCandidate,
+	ScrapedCollectionItem,
+	SmartCondition,
+	SmartLimit,
+	SmartRules,
+	SortDirection as SmartSortDirection,
+	SourceCheckResult,
+	SystemInfo,
+	Tag,
+	TagCandidate,
+	TagCategory,
+	TagOperator,
+	TagSearchQuery,
+	TextOperator,
+	Theme,
+	Track,
+	TrackFilter,
+	TrackMetadataPatch,
+	TrackUpdate,
+	UsbDevice,
+} from './generated'
+
 // =============================================================================
 // Track Color Types
 // =============================================================================
@@ -94,120 +225,6 @@ export type ArtworkSource = 'extracted' | 'user_provided' | 'pending'
 // Track Types
 // =============================================================================
 
-export interface Track {
-	id: string
-	file_path: string
-	file_hash: string | null
-
-	// Metadata
-	title: string | null
-	artist: string | null
-	album: string | null
-	year: number | null
-	genre: string | null
-	label: string | null
-	catalog_number: string | null
-
-	// Audio properties
-	duration_ms: number
-	bpm: number | null
-	key: string | null
-	bitrate: number | null
-	sample_rate: number | null
-	format: string
-
-	// Analysis metadata
-	analysis_source: string | null
-	waveform_data: number[] | null
-
-	// User data
-	rating: number
-	play_count: number
-
-	// Timestamps
-	date_added: string
-	date_modified: string
-	last_played: string | null
-
-	// External references
-	rekordbox_id: string | null
-	// Store page URL (Beatport/Bandcamp/Traxsource), persisted in the audio file's ID3v2 WOAR frame
-	url: string | null
-
-	// Album artwork
-	artwork_path: string | null
-	artwork_source: ArtworkSource | null
-
-	// Track color (Rekordbox-compatible)
-	color: TrackColor | null
-
-	// Library root association
-	library_root_id: string | null
-	relative_path: string | null
-
-	// Beat grid: a (bpm, anchor, source) triple, kept separate from `bpm` above
-	grid_bpm: number | null
-	grid_anchor_ms: number | null
-	grid_source: string | null
-
-	// Related data
-	tags: Tag[]
-}
-
-export interface TrackFilter {
-	search?: string
-	tag_ids?: string[]
-	tag_filter_mode?: TagFilterMode
-	playlist_id?: string
-	bpm_min?: number
-	bpm_max?: number
-	key?: string
-}
-
-export interface TrackUpdate {
-	title?: string
-	artist?: string
-	album?: string
-	year?: number
-	genre?: string
-	label?: string
-	url?: string | null
-	bpm?: number
-	key?: string
-	rating?: number
-}
-
-/** Embedded audio artwork payload accepted by the desktop metadata patch command. */
-export interface EmbeddedArtwork {
-	mime_type: string
-	data: number[]
-}
-
-/**
- * Single-track metadata patch. Omitted keys are unchanged; null explicitly clears nullable values.
- * Rating uses 0 as its clear value, and embedded artwork is written into the audio file.
- */
-export interface TrackMetadataPatch {
-	title?: string | null
-	artist?: string | null
-	album?: string | null
-	year?: number | null
-	genre?: string | null
-	label?: string | null
-	catalog_number?: string | null
-	url?: string | null
-	bpm?: number | null
-	key?: string | null
-	rating?: number
-	embedded_artwork?: EmbeddedArtwork | null
-}
-
-export interface ImportResult {
-	tracks: Track[]
-	failed_count: number
-	errors: string[]
-}
-
 /**
  * Outcome of a recursive scan of this device's configured music folder.
  *
@@ -252,32 +269,7 @@ export interface LibraryArtworkReady {
 // Duplicate Track Detection Types
 // =============================================================================
 
-export interface DuplicateTrack {
-	new_file_path: string
-	new_file_hash: string
-	existing_track: Track
-}
-
-export interface ImportResultWithDuplicates {
-	tracks: Track[]
-	failed_count: number
-	errors: string[]
-	duplicates: DuplicateTrack[]
-}
-
 export type DuplicateResolutionAction = 'skip' | 'update_path' | 'replace'
-
-export type DuplicateResolution =
-	| { action: 'skip' }
-	| { action: 'update_path'; new_path: string }
-	| { action: 'replace'; new_path: string; new_hash: string }
-
-export interface FileMatchResult {
-	matches: boolean
-	original_hash: string | null
-	new_hash: string
-	format_valid: boolean
-}
 
 // =============================================================================
 // Bulk Edit Types
@@ -307,22 +299,6 @@ export interface BulkTrackInfo {
 // Tag Types
 // =============================================================================
 
-export interface TagCategory {
-	id: string
-	name: string
-	color: string | null
-	sort_order: number
-	tags: Tag[]
-}
-
-export interface Tag {
-	id: string
-	category_id: string
-	name: string
-	color: string | null
-	sort_order: number
-}
-
 export type TagSelectionState = 'active' | 'inactive' | 'mixed'
 
 export type TagFilterMode = 'and' | 'or'
@@ -331,88 +307,11 @@ export type TagFilterMode = 'and' | 'or'
 // Playlist Types
 // =============================================================================
 
-export interface Playlist {
-	id: string
-	name: string
-	parent_id: string | null
-	is_folder: boolean
-	is_smart: boolean
-	smart_rules: string | null
-	sort_order: number
-	date_created: string
-	date_modified: string
-	track_count: number
-	context: ActiveView
-}
-
-/** The first few distinct release covers for a playlist, for 2x2 mosaic thumbnails. */
-export interface PlaylistCoverArt {
-	playlist_id: string
-	artwork_urls: string[]
-}
-
 export type MoveConflictResolution = 'overwrite' | 'merge'
-
-export interface MoveConflict {
-	movingItem: Playlist
-	existingItem: Playlist
-}
-
-export interface MovePlaylistResult {
-	playlist: Playlist
-	nestedConflicts: MoveConflict[]
-}
-
-export interface AddToPlaylistResult {
-	playlist: Playlist
-	added: number
-	alreadyPresent: number
-}
 
 // =============================================================================
 // Smart Playlist Types
 // =============================================================================
-
-export type MatchMode = 'all' | 'any'
-
-export type TextOperator =
-	| 'contains'
-	| 'not_contains'
-	| 'equals'
-	| 'not_equals'
-	| 'starts_with'
-	| 'ends_with'
-	| 'is_empty'
-	| 'is_not_empty'
-
-export type NumericOperator = 'equals' | 'not_equals' | 'greater_than' | 'less_than' | 'in_range'
-
-export type DateOperator = 'in_last_days' | 'not_in_last_days' | 'before' | 'after' | 'is_empty' | 'is_not_empty'
-
-export type EnumOperator = 'equals' | 'not_equals' | 'is_empty' | 'is_not_empty'
-
-export type TagOperator = 'has_any' | 'has_all' | 'has_none'
-
-export type SmartCondition =
-	| { type: 'text'; field: string; operator: TextOperator; value?: string }
-	| { type: 'numeric'; field: string; operator: NumericOperator; value?: number; value2?: number }
-	| { type: 'date'; field: string; operator: DateOperator; value?: string }
-	| { type: 'enum'; field: string; operator: EnumOperator; value?: string }
-	| { type: 'tags'; operator: TagOperator; tag_ids: string[] }
-
-export type SmartSortDirection = 'ascending' | 'descending'
-
-export interface SmartLimit {
-	count: number
-	sort_field: string
-	sort_direction: SmartSortDirection
-}
-
-export interface SmartRules {
-	match_mode: MatchMode
-	conditions: SmartCondition[]
-	limit?: SmartLimit
-}
 
 // =============================================================================
 // Playback Types
@@ -446,19 +345,6 @@ export interface AudioDeviceLostPayload {
 // =============================================================================
 // Cue Types
 // =============================================================================
-
-export type CueType = 'memory' | 'hot' | 'loop'
-
-export interface Cue {
-	id: string
-	track_id: string
-	position_ms: number
-	cue_type: CueType
-	loop_end_ms: number | null
-	hot_cue_index: number | null
-	name: string | null
-	color: string | null
-}
 
 // =============================================================================
 // UI Types
@@ -505,6 +391,7 @@ export type TracklistColumnId =
 	| 'rating'
 	| 'provider'
 
+// Rust stores the column id as an unrestricted String; the UI relies on this closed set.
 export interface TracklistColumnPref {
 	id: TracklistColumnId
 	visible: boolean
@@ -568,65 +455,11 @@ export interface SidebarState {
 // Device Types
 // =============================================================================
 
-export interface UsbDevice {
-	id: string
-	name: string
-	mount_point: string
-	/** Volume UUID for stable identification across reconnections (platform-specific) */
-	volume_uuid: string | null
-	total_space_bytes: number
-	available_space_bytes: number
-	is_removable: boolean
-	file_system: string
-	disk_kind: string
-}
-
 // =============================================================================
 // Settings Types
 // =============================================================================
 
-export type Theme = 'light' | 'dark' | 'system'
-
-export type AccentColor =
-	| 'blue'
-	| 'indigo'
-	| 'violet'
-	| 'purple'
-	| 'pink'
-	| 'rose'
-	| 'orange'
-	| 'amber'
-	| 'emerald'
-	| 'teal'
-
-export type Font = 'system' | 'inter' | 'nunito' | 'open-sans' | 'fira-code' | 'ibm-plex-mono' | 'source-code-pro'
-
-export type Language =
-	| 'en'
-	| 'ja'
-	| 'nl'
-	| 'fr'
-	| 'de'
-	| 'es'
-	| 'it'
-	| 'sv'
-	| 'ko'
-	| 'pt'
-	| 'zh'
-	| 'uk'
-	| 'ro'
-	| 'pl'
-	| 'tr'
-
-export type KeyNotationFormat = 'standard' | 'camelot' | 'openkey'
-
-export type LibraryOrganization = 'date' | 'genre'
-
-export type DateFormat = 'locale' | 'iso' | 'us' | 'eu' | 'dot'
-
 export type ExportFormat = 'pdb' | 'device_library_plus'
-
-export type BackupFrequency = 'daily' | 'weekly' | 'monthly' | 'never'
 
 export type SettingsPage =
 	| 'general'
@@ -638,9 +471,8 @@ export type SettingsPage =
 	| 'tagger'
 	| 'traktor'
 
-export type FollowCheckCadence = 'on-launch' | 'hourly' | 'daily' | 'manual'
-export type AutoFollowOnImport = 'off' | 'artist' | 'label' | 'both'
-
+// The Rust AppSettings DTO has no `exportFormat` (it is a frontend-only setting),
+// so this one stays hand-written until the backend stores it.
 export interface AppSettings {
 	theme: Theme
 	accentColor: AccentColor
@@ -682,100 +514,13 @@ export interface AppSettings {
 	taggerProvidersEnabled: Record<string, boolean>
 }
 
-export interface AudioDevice {
-	name: string
-	isDefault: boolean
-	isBuiltIn: boolean
-}
-
 // =============================================================================
 // Diagnostics Types
 // =============================================================================
 
-export type DiagnosticLevel = 'error' | 'warning'
-
-export interface DiagnosticEntry {
-	id: string
-	timestamp: string
-	level: DiagnosticLevel
-	category: string
-	message: string
-	details: string | null
-}
-
-export interface SystemInfo {
-	osName: string
-	osVersion: string
-	cpuBrand: string
-	cpuCores: number
-	totalMemoryBytes: number
-	usedMemoryBytes: number
-	dataDirSizeBytes: number | null
-	databaseSizeBytes: number | null
-}
-
-export interface DiagnosticsReport {
-	appVersion: string
-	generatedAt: string
-	systemInfo: SystemInfo
-	entries: DiagnosticEntry[]
-}
-
 // =============================================================================
 // Export Types
 // =============================================================================
-
-export type ExportStatus = 'pending' | 'copying' | 'generating_database' | 'completed' | 'failed'
-
-export interface ExportProgress {
-	status: ExportStatus
-	current_file: string | null
-	files_copied: number
-	files_total: number
-	bytes_copied: number
-	bytes_total: number
-}
-
-export interface ExportRequest {
-	device_id: string
-	mount_point: string
-	device_name: string
-	playlist_ids: string[]
-	enable_sync: boolean
-	use_device_library_plus: boolean
-}
-
-export interface ExportResult {
-	success: boolean
-	tracks_copied: number
-	tracks_skipped: number
-	errors: string[]
-}
-
-export interface DeviceExport {
-	id: string
-	device_id: string
-	device_name: string
-	playlist_id: string
-	last_export_at: string
-	sync_enabled: boolean
-}
-
-export type CheckpointState =
-	| { type: 'copying'; current_track_id: string | null; bytes_copied: number }
-	| { type: 'generating_pdb' }
-
-export interface ExportCheckpoint {
-	id: string
-	device_id: string
-	device_name: string
-	started_at: string
-	state: CheckpointState
-	playlist_ids: string[]
-	tracks_completed: string[]
-	tracks_failed: [string, string][]
-	last_updated_at: string
-}
 
 // =============================================================================
 // Sync Types
@@ -840,117 +585,11 @@ export interface TrackAnalysisEvent {
 // Follow (artists & labels)
 // =============================================================================
 
-export type FollowType = 'artist' | 'label'
-
 export type SourceType = 'bandcamp' | 'soundcloud' | 'youtube' | 'discogs' | 'other'
-
-export interface FollowedSource {
-	id: string
-	url: string
-	sourceType: SourceType
-	followType: FollowType
-	name: string | null
-	artworkUrl: string | null
-	artworkPath: string | null
-	enabled: boolean
-	dateAdded: string
-	dateModified: string
-	lastCheckedAt: string | null
-	health: string
-	lastError: string | null
-	newCount: number
-	lastReleaseAt: string | null
-}
-
-export interface FollowedSourceCreate {
-	url: string
-	sourceType?: SourceType
-	followType?: FollowType
-	name?: string | null
-	artworkUrl?: string | null
-}
-
-export interface SourceCheckResult {
-	sourceId: string
-	name: string | null
-	newCount: number
-	health: string
-	error: string | null
-}
-
-export interface FollowedReleasesFound {
-	totalNew: number
-	bySource: SourceCheckResult[]
-	releaseIds: string[]
-	checkedAt: string
-}
 
 // =============================================================================
 // Purchased collection (linked Bandcamp fan accounts + owned items)
 // =============================================================================
-
-/** A linked collection account: the synced row + device-local refresh state + item count. */
-export interface CollectionAccount {
-	id: string
-	url: string
-	sourceType: string
-	externalId: string | null
-	username: string | null
-	name: string | null
-	avatarUrl: string | null
-	enabled: boolean
-	dateAdded: string
-	dateModified: string
-	lastCheckedAt: string | null
-	health: string
-	lastError: string | null
-	itemCount: number
-}
-
-/** One owned item (album or single-track purchase) for the Purchased view. */
-export interface CollectionItem {
-	id: string
-	accountId: string
-	sourceType: string
-	itemType: 'album' | 'track'
-	url: string
-	externalId: string | null
-	artist: string | null
-	title: string | null
-	artworkUrl: string | null
-	purchasedAt: string | null
-	dateAdded: string
-	/** The local release this purchase corresponds to (by URL identity), if any. */
-	matchedReleaseId: string | null
-}
-
-/** Derived ownership id-sets. `ownedTrackIds` holds only individually purchased tracks —
- *  a track inside a fully-owned release is implied by its release. */
-export interface CollectionOwnership {
-	fullyOwnedReleaseIds: string[]
-	partiallyOwnedReleaseIds: string[]
-	ownedTrackIds: string[]
-}
-
-/** One purchase's presence in the local track library (desktop gap view; fuzzy match). */
-export interface CollectionGapItem {
-	item: CollectionItem
-	inLibrary: boolean
-}
-
-export interface AccountRefreshResult {
-	accountId: string
-	name: string | null
-	newItems: number
-	health: string
-	error: string | null
-}
-
-export interface CollectionRefreshSummary {
-	totalNew: number
-	byAccount: AccountRefreshResult[]
-	checkedAt: string
-}
 
 // =============================================================================
 // Playback queue (two-tier: implicit context queue + explicit user queue)
@@ -986,134 +625,13 @@ export type UpNextEntry = {
 // Backup Types
 // =============================================================================
 
-export type BackupStatus =
-	| 'pending'
-	| 'reading_data'
-	| 'collecting_artwork'
-	| 'writing_file'
-	| 'restoring_data'
-	| 'restoring_artwork'
-	| 'completed'
-
-export interface BackupProgress {
-	status: BackupStatus
-}
-
 // =============================================================================
 // Tagger Types
 // =============================================================================
 
-/**
- * A single metadata candidate returned by a tagger provider search.
- *
- * Mirrors `models/tagger.rs` in snake_case. Optional fields are `T | null`
- * because serde emits `null` for `None`, never `undefined`.
- */
-export interface TagCandidate {
-	provider: string
-	title: string
-	version: string | null
-	artists: string[]
-	album: string | null
-	label: string | null
-	catalog_number: string | null
-	genre: string | null
-	release_date: string | null
-	bpm: number | null
-	key: string | null
-	duration_ms: number | null
-	isrc: string | null
-	track_number: number | null
-	artwork_url: string | null
-	url: string
-	provider_track_id: string | null
-	provider_release_id: string | null
-}
-
-/** `ScoredTagCandidate` is `#[serde(flatten)]` + `similarity_score`, so the wire shape is flat. */
-export interface ScoredTagCandidate extends TagCandidate {
-	similarity_score: number
-}
-
-/** A provider that failed during a ranked search; the others still contributed. */
-export interface ProviderError {
-	provider: string
-	error: string
-}
-
-/** Best-N candidates for the user to choose from, plus any provider failures. */
-export interface RankedSearchResult {
-	candidates: ScoredTagCandidate[]
-	errors: ProviderError[]
-}
-
 // =============================================================================
 // Beatport Recommendations Types
 // =============================================================================
-
-/**
- * One "similar tracks" recommendation from Beatport's catalog API.
- *
- * Mirrors `models/recommendations.rs` in snake_case. Optional fields are
- * `T | null` because serde emits `null` for `None`, never `undefined`.
- */
-export interface BeatportRecommendation {
-	/** Beatport numeric track id — also the identity of the row. */
-	track_id: number
-	track_name: string
-	mix_name: string | null
-	track_length_ms: number | null
-	bpm: number | null
-	/** Long-form key as Beatport reports it (`"Bb Minor"`), not Harmony's notation. */
-	key: string | null
-	key_camelot: string | null
-	isrc: string | null
-	track_number: number | null
-	/** Waveform image URL (not audio), pre-resolved to a fixed display size. */
-	track_waveform_url: string | null
-	/** Preview sample mp3 URL, trimmed to `sample_start_ms`..`sample_end_ms`. */
-	sample_url: string | null
-	sample_start_ms: number | null
-	sample_end_ms: number | null
-	artists: BeatportArtist[]
-	genre: BeatportGenre | null
-	release: BeatportRelease | null
-	label: BeatportNamedEntity | null
-}
-
-/** An artist credit on a recommendation. */
-export interface BeatportArtist {
-	id: number | null
-	name: string | null
-	/** Credit role as Beatport reports it; the wire key is `type`. */
-	type: string | null
-}
-
-/** A genre with its optional sub-genre and top-level category. */
-export interface BeatportGenre {
-	id: number | null
-	name: string | null
-	/** May arrive as `{ id: null, name: null }` rather than being absent. */
-	sub_genre: BeatportNamedEntity | null
-	category: BeatportNamedEntity | null
-}
-
-/** A plain `{id, name}` reference: genre sub-category, category and label share it. */
-export interface BeatportNamedEntity {
-	id: number | null
-	name: string | null
-}
-
-/** The release a recommendation belongs to. */
-export interface BeatportRelease {
-	id: number | null
-	name: string | null
-	/** Artwork URL already resolved by the backend to `…/image_size/800x800/….jpg`. */
-	image_url: string | null
-	catalog_number: string | null
-	/** `"2025-10-17T00:00:00"` — no timezone marker; read the leading YYYY-MM-DD. */
-	release_date: string | null
-}
 
 // =============================================================================
 // Traktor NML Import Types

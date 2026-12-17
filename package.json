@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "gen:types": "cross-env TS_RS_EXPORT_DIR=../../../shared/types/generated TS_RS_LARGE_INT=number cargo test --manifest-path src-tauri/Cargo.toml -p harmony-domain --features ts export_bindings",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri"
   },
