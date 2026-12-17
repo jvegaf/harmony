@@ -64,7 +64,7 @@ impl HashService {
     }
 
     /// Bridge for callers that do not pass a port.
-    #[allow(dead_code)]
+    #[allow(dead_code, clippy::new_without_default)]
     pub fn new() -> Self {
         Self::with_reader(Arc::new(RealAudioHashReader))
     }

@@ -1967,6 +1967,7 @@ dependencies = [
  "harmony-domain",
  "harmony-error",
  "harmony-ports",
+ "harmony-services",
  "image",
  "lofty",
  "log",
@@ -2058,6 +2059,29 @@ version = "0.1.0"
 dependencies = [
  "harmony-domain",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "harmony-services"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "chrono",
+ "harmony-db",
+ "harmony-domain",
+ "harmony-error",
+ "harmony-ports",
+ "image",
+ "lofty",
+ "log",
+ "raw-window-handle",
+ "rusqlite",
+ "serde_json",
+ "souvlaki",
+ "sysinfo",
+ "tauri",
+ "tempfile",
+ "uuid",
 ]
 
 [[package]]

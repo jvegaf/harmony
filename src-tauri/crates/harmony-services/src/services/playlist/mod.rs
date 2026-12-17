@@ -26,7 +26,7 @@ pub struct PlaylistService {
 
 /// Construction bridge: legacy callers hold the app's shared connection, while new
 /// callers (and tests) pass the port. The service only ever stores the port.
-pub(crate) trait IntoPlaylistRepository {
+pub trait IntoPlaylistRepository {
     fn into_playlist_repository(self) -> Arc<dyn PlaylistRepository>;
 }
 

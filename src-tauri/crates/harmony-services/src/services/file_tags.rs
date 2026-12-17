@@ -39,10 +39,10 @@ use crate::models::{EmbeddedArtwork, MetadataField, TrackMetadataPatch};
 /// Designed as a reusable module — many APIs stay unused until future
 /// tag-editing features hook into them.
 #[allow(dead_code)]
-pub(crate) struct RealAudioTagFilePort;
+pub struct RealAudioTagFilePort;
 
 impl RealAudioTagFilePort {
-    #[allow(dead_code)]
+    #[allow(dead_code, clippy::new_without_default)]
     pub fn new() -> Self {
         Self
     }
@@ -79,7 +79,7 @@ impl RealAudioTagFilePort {
 
     /// Read a lenient [`TaggedFile`] (shared with import/analysis).
     #[allow(dead_code)]
-    pub(crate) fn probe_file(path: &Path) -> Option<TaggedFile> {
+    pub fn probe_file(path: &Path) -> Option<TaggedFile> {
         let file = File::open(path).ok()?;
         let reader = BufReader::new(file);
 
@@ -514,7 +514,7 @@ impl FileTagsService {
     }
 
     /// Bridge for callers that do not pass a port.
-    #[allow(dead_code)]
+    #[allow(dead_code, clippy::new_without_default)]
     pub fn new() -> Self {
         Self::with_port(Arc::new(RealAudioTagFilePort))
     }
@@ -522,7 +522,7 @@ impl FileTagsService {
     /// Lenient probe shared with import/analysis. Kept as a bridge: callers that already
     /// hold a lofty `TaggedFile` are outside the port boundary.
     #[allow(dead_code)]
-    pub(crate) fn probe_file(path: &Path) -> Option<TaggedFile> {
+    pub fn probe_file(path: &Path) -> Option<TaggedFile> {
         RealAudioTagFilePort::probe_file(path)
     }
 
@@ -646,7 +646,7 @@ mod tests {
 
     /// Bytes of the tiny silent mono MP3 committed under `test_assets/`. Tests operate on
     /// unique temporary copies so the fixture itself is never mutated.
-    const WOAR_SAMPLE_MP3: &[u8] = include_bytes!("../../test_assets/woar-sample.mp3");
+    const WOAR_SAMPLE_MP3: &[u8] = include_bytes!("../test_assets/woar-sample.mp3");
 
     /// Disambiguates the temporary copies taken from the fixture within one test binary.
     static WOAR_TEST_COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);

@@ -13,7 +13,7 @@ pub struct SettingsService {
 
 /// Construction bridge: legacy callers hold the app's shared connection, while new
 /// callers (and tests) pass the port. The service only ever stores the port.
-pub(crate) trait IntoSettingsRepository {
+pub trait IntoSettingsRepository {
     fn into_settings_repository(self) -> Arc<dyn SettingsRepository>;
 }
 

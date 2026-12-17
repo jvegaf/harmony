@@ -108,30 +108,6 @@ impl crate::services::follow::IntoFollowPorts for Arc<Mutex<rusqlite::Connection
     }
 }
 
-impl crate::services::playlist::IntoPlaylistRepository for Arc<Mutex<rusqlite::Connection>> {
-    fn into_playlist_repository(self) -> Arc<dyn PlaylistRepository> {
-        Arc::new(crate::db::playlist_repo::SqlitePlaylistRepository::new(self))
-    }
-}
-
-impl crate::services::settings::IntoSettingsRepository for Arc<Mutex<rusqlite::Connection>> {
-    fn into_settings_repository(self) -> Arc<dyn SettingsRepository> {
-        Arc::new(crate::db::settings_repo::SqliteSettingsRepository::new(self))
-    }
-}
-
-impl crate::services::tag::IntoTagsRepository for Arc<Mutex<rusqlite::Connection>> {
-    fn into_tags_repository(self) -> Arc<dyn TagRepository> {
-        Arc::new(crate::db::tag_repo::SqliteTagRepository::new(self))
-    }
-}
-
-impl crate::services::cue::IntoCueRepository for Arc<Mutex<rusqlite::Connection>> {
-    fn into_cue_repository(self) -> Arc<dyn CueRepository> {
-        Arc::new(crate::db::cue_repo::SqliteCueRepository::new(self))
-    }
-}
-
 impl crate::services::export::IntoExportRepository for Arc<Mutex<rusqlite::Connection>> {
     fn into_export_repository(self) -> Arc<dyn ExportRepository> {
         Arc::new(crate::db::export_repo::SqliteExportRepository::new(self))

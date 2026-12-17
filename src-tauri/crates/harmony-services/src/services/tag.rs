@@ -7,7 +7,7 @@ use crate::error::Result;
 
 /// Construction bridge: legacy callers hold the app's shared connection, while new
 /// callers (and tests) pass the port. The service only ever stores the port.
-pub(crate) trait IntoTagsRepository {
+pub trait IntoTagsRepository {
     fn into_tags_repository(self) -> Arc<dyn TagRepository>;
 }
 

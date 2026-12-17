@@ -1,0 +1,32 @@
+[package]
+name = "harmony-services"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+harmony-domain = { path = "../harmony-domain" }
+harmony-ports = { path = "../harmony-ports" }
+harmony-error = { path = "../harmony-error" }
+harmony-db = { path = "../harmony-db" }
+blake3 = "1.8.2"
+chrono = { version = "0.4.42", features = ["serde"] }
+image = { version = "0.25.9", default-features = false, features = [
+  "png",
+  "jpeg",
+  "webp",
+] }
+lofty = { version = "0.22.4" }
+log = "0.4.29"
+raw-window-handle = { version = "0.6" }
+# Legacy construction bridges accept the app's shared SQLite connection.
+rusqlite = { version = "0.38.0", features = [
+  "bundled-sqlcipher-vendored-openssl",
+] }
+serde_json = "1.0.145"
+souvlaki = { version = "0.8" }
+sysinfo = { version = "0.37.2" }
+tauri = "2.11"
+uuid = { version = "1.19.0", features = ["v4", "v5", "serde"] }
+
+[dev-dependencies]
+tempfile = "3"
