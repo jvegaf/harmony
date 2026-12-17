@@ -41,6 +41,12 @@ pub enum PortError {
     #[error("Tagger error: {0}")]
     Tagger(String),
 
+    /// A response-body read failure. The adapter carries `reqwest`'s original
+    /// error text; the provider adds the call-site context it used before the
+    /// port split, so the rendered wording is byte-for-byte unchanged.
+    #[error("Tagger error: {0}")]
+    TaggerBodyRead(String),
+
     /// Message-only metadata error, matching `HarmonyError::Metadata`.
     #[error("Metadata error: {0}")]
     Metadata(String),
