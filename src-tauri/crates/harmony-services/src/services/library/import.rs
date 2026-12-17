@@ -3,13 +3,61 @@ use lofty::prelude::*;
 use lofty::tag::{ItemValue, Tag, TagType};
 
 use super::*;
+use crate::models::LibraryImportProgress;
+
+/// Build the payload published as `library-import-progress`. The live ticks name the
+/// file being processed; the final summary leaves it empty and sets `finished`.
+fn import_progress(
+    path: Option<&Path>,
+    current: usize,
+    total: usize,
+    imported_count: usize,
+    duplicate_count: usize,
+    failed_count: usize,
+    finished: bool,
+) -> LibraryImportProgress {
+    LibraryImportProgress {
+        current,
+        total,
+        current_file: path
+            .and_then(|p| p.file_name())
+            .map(|name| name.to_string_lossy().into_owned()),
+        imported_count,
+        duplicate_count,
+        failed_count,
+        finished,
+    }
+}
 
 impl LibraryService {
     pub fn import_tracks(&self, paths: Vec<PathBuf>) -> Result<ImportResult> {
+        self.import_tracks_with_progress(paths, |_| {})
+    }
+
+    /// Same import as [`Self::import_tracks`], reporting one live tick per file and one
+    /// final tick so a command can publish both through a single event channel.
+    pub fn import_tracks_with_progress<F>(
+        &self,
+        paths: Vec<PathBuf>,
+        mut on_progress: F,
+    ) -> Result<ImportResult>
+    where
+        F: FnMut(LibraryImportProgress),
+    {
         let mut tracks = Vec::new();
         let mut errors = Vec::new();
+        let total = paths.len();
 
-        for path in paths {
+        for (index, path) in paths.iter().enumerate() {
+            on_progress(import_progress(
+                Some(path),
+                index + 1,
+                total,
+                tracks.len(),
+                0,
+                errors.len(),
+                false,
+            ));
             match self.import_single_track(path.as_path()) {
                 Ok(track) => tracks.push(track),
                 Err(e) => {
@@ -19,6 +67,16 @@ impl LibraryService {
                 }
             }
         }
+
+        on_progress(import_progress(
+            None,
+            total,
+            total,
+            tracks.len(),
+            0,
+            errors.len(),
+            true,
+        ));
 
         Ok(ImportResult {
             tracks,
@@ -158,11 +216,33 @@ impl LibraryService {
         &self,
         paths: Vec<PathBuf>,
     ) -> Result<ImportResultWithDuplicates> {
+        self.import_tracks_with_duplicate_detection_and_progress(paths, |_| {})
+    }
+
+    /// Duplicate-aware counterpart of [`Self::import_tracks_with_progress`].
+    pub fn import_tracks_with_duplicate_detection_and_progress<F>(
+        &self,
+        paths: Vec<PathBuf>,
+        mut on_progress: F,
+    ) -> Result<ImportResultWithDuplicates>
+    where
+        F: FnMut(LibraryImportProgress),
+    {
         let mut tracks = Vec::new();
         let mut errors = Vec::new();
         let mut duplicates = Vec::new();
+        let total = paths.len();
 
-        for path in paths {
+        for (index, path) in paths.iter().enumerate() {
+            on_progress(import_progress(
+                Some(path),
+                index + 1,
+                total,
+                tracks.len(),
+                duplicates.len(),
+                errors.len(),
+                false,
+            ));
             match self.process_import_path(path.as_path()) {
                 Ok(ImportPathResult::NewTrack(track)) => tracks.push(track),
                 Ok(ImportPathResult::Duplicate(dup)) => duplicates.push(dup),
@@ -173,6 +253,16 @@ impl LibraryService {
                 }
             }
         }
+
+        on_progress(import_progress(
+            None,
+            total,
+            total,
+            tracks.len(),
+            duplicates.len(),
+            errors.len(),
+            true,
+        ));
 
         Ok(ImportResultWithDuplicates {
             tracks,
@@ -871,5 +961,116 @@ mod tests {
         assert_eq!(bpm, Some(128.0));
         assert_eq!(anchor, Some(500));
         assert_eq!(source.as_deref(), Some("traktor"));
+    }
+
+    /// The progress payload is a serde DTO: the event must carry snake_case keys so the
+    /// generated TS contract matches what the frontend listener reads.
+    #[test]
+    fn library_import_progress_serializes_with_snake_case_fields() {
+        let payload = LibraryImportProgress {
+            current: 2,
+            total: 3,
+            current_file: Some("song.mp3".to_string()),
+            imported_count: 1,
+            duplicate_count: 1,
+            failed_count: 0,
+            finished: false,
+        };
+
+        let json = serde_json::to_value(&payload).unwrap();
+        assert_eq!(json["current"], 2);
+        assert_eq!(json["total"], 3);
+        assert_eq!(json["current_file"], serde_json::json!("song.mp3"));
+        assert_eq!(json["imported_count"], 1);
+        assert_eq!(json["duplicate_count"], 1);
+        assert_eq!(json["failed_count"], 0);
+        assert_eq!(json["finished"], false);
+    }
+
+    /// One live tick per processed file plus a single final summary carrying the outcome.
+    #[test]
+    fn import_tracks_with_progress_emits_live_ticks_and_final_summary() {
+        let tmp = std::env::temp_dir().join(format!(
+            "harmony-import-progress-{}",
+            uuid::Uuid::new_v4()
+        ));
+        let outside = tmp.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        let good = outside.join("good.wav");
+        write_wav(&good, 3, 512);
+        let missing = outside.join("missing.wav");
+
+        let service = LibraryService::new(
+            Arc::new(Mutex::new(test_utils::make_memory_db())),
+            tmp.join("appdata"),
+            FileTagsService::new(),
+        );
+
+        let mut events = Vec::new();
+        let result = service
+            .import_tracks_with_progress(vec![good, missing], |progress| events.push(progress))
+            .unwrap();
+
+        assert_eq!(result.tracks.len(), 1);
+        assert_eq!(result.failed_count, 1);
+        assert_eq!(events.len(), 3);
+        assert_eq!(events[0].total, 2);
+        assert_eq!(events[0].current, 1);
+        assert_eq!(events[0].current_file.as_deref(), Some("good.wav"));
+        assert!(!events[0].finished);
+        assert_eq!(events[1].current, 2);
+        assert_eq!(events[1].current_file.as_deref(), Some("missing.wav"));
+        // A live tick is emitted before its file is processed, so it reports the
+        // counts completed so far; the final tick carries the full outcome.
+        assert_eq!(events[1].imported_count, 1);
+        assert_eq!(events[1].failed_count, 0);
+
+        let final_event = events.last().unwrap();
+        assert!(final_event.finished);
+        assert_eq!(final_event.current, 2);
+        assert_eq!(final_event.imported_count, 1);
+        assert_eq!(final_event.failed_count, 1);
+        assert!(final_event.current_file.is_none());
+
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// The duplicate count in the final payload is the one the completion toast shows.
+    #[test]
+    fn import_tracks_with_duplicate_detection_and_progress_counts_duplicates() {
+        let tmp = std::env::temp_dir().join(format!(
+            "harmony-import-progress-dup-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let file = tmp.join("dup.wav");
+        write_wav(&file, 4, 512);
+
+        let service = LibraryService::new(
+            Arc::new(Mutex::new(test_utils::make_memory_db())),
+            tmp.join("appdata"),
+            FileTagsService::new(),
+        );
+
+        let first = service
+            .import_tracks_with_duplicate_detection_and_progress(vec![file.clone()], |_| {})
+            .unwrap();
+        assert_eq!(first.tracks.len(), 1);
+        assert!(first.duplicates.is_empty());
+
+        let mut events = Vec::new();
+        let second = service
+            .import_tracks_with_duplicate_detection_and_progress(vec![file], |p| events.push(p))
+            .unwrap();
+        assert!(second.tracks.is_empty());
+        assert_eq!(second.duplicates.len(), 1);
+
+        let final_event = events.last().unwrap();
+        assert!(final_event.finished);
+        assert_eq!(final_event.imported_count, 0);
+        assert_eq!(final_event.duplicate_count, 1);
+        assert_eq!(final_event.failed_count, 0);
+
+        std::fs::remove_dir_all(&tmp).ok();
     }
 }

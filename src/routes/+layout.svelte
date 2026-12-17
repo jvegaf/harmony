@@ -12,6 +12,10 @@
 	import { PUBLIC_APP_VERSION } from '$env/static/public'
 	import { isDev } from '$lib/stores/app'
 	import { settingsStore, hasCompletedOnboarding, hasCompletedWizard } from '$shared/stores/settings'
+	import {
+		startListening as startImportProgressListening,
+		stopListening as stopImportProgressListening,
+	} from '$shared/stores/library'
 	import { splashVisible } from '$lib/stores/splash'
 	import { useGlobalErrorHandler, hasAudioDrag } from '$lib/hooks'
 	import { initializeI18n, translate } from '$shared/i18n'
@@ -217,6 +221,7 @@
 			await initializeI18n(cachedLanguage)
 			i18nReady = true
 			await settingsStore.load()
+			await startImportProgressListening()
 		}
 		init()
 
@@ -259,6 +264,7 @@
 
 		return () => {
 			cleanupErrorHandler()
+			stopImportProgressListening()
 			unlistenMenuAction?.()
 			window.removeEventListener('dragover', dragoverHandler)
 			window.removeEventListener('drop', dropHandler)

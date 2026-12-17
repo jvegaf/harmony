@@ -13,10 +13,23 @@ use crate::services::LibraryService;
 #[tauri::command]
 pub async fn import_tracks(
     paths: Vec<String>,
+    app: tauri::AppHandle,
     library: State<'_, LibraryService>,
 ) -> Result<ImportResult> {
     let pathbufs: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-    library.import_tracks(pathbufs)
+    let library = library.inner().clone();
+
+    // Hashing and SQLCipher writes are blocking: run the batch off the async runtime so
+    // each progress event reaches the UI while the import is still running.
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        library.import_tracks_with_progress(pathbufs, |progress| {
+            let _ = app.emit("library-import-progress", progress);
+        })
+    })
+    .await
+    .map_err(|e| HarmonyError::InvalidOperation(format!("Import task failed: {e}")))??;
+
+    Ok(result)
 }
 
 #[tauri::command]
@@ -173,10 +186,21 @@ pub async fn compare_track_artworks(
 #[tauri::command]
 pub async fn import_tracks_with_duplicates(
     paths: Vec<String>,
+    app: tauri::AppHandle,
     library: State<'_, LibraryService>,
 ) -> Result<ImportResultWithDuplicates> {
     let pathbufs: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-    library.import_tracks_with_duplicate_detection(pathbufs)
+    let library = library.inner().clone();
+
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        library.import_tracks_with_duplicate_detection_and_progress(pathbufs, |progress| {
+            let _ = app.emit("library-import-progress", progress);
+        })
+    })
+    .await
+    .map_err(|e| HarmonyError::InvalidOperation(format!("Import task failed: {e}")))??;
+
+    Ok(result)
 }
 
 #[tauri::command]

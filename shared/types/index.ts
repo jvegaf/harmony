@@ -257,6 +257,21 @@ export interface LibraryScanProgress {
 }
 
 /**
+ * Payload of the `library-import-progress` event emitted by both manual import
+ * commands. Live ticks carry the running counts; the final tick (`finished`)
+ * carries the complete imported / duplicates / errors outcome.
+ */
+export interface LibraryImportProgress {
+	current: number
+	total: number
+	current_file: string | null
+	imported_count: number
+	duplicate_count: number
+	failed_count: number
+	finished: boolean
+}
+
+/**
  * Payload of the `library-artwork-ready` event: the deferred artwork worker
  * finished a track, so the frontend can patch its row without a refetch.
  */
