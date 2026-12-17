@@ -315,14 +315,20 @@ impl Clone for AudioService {
 
 /// Real playback engine: owns the command channel, the audio thread (rodio) and the
 /// device file/metadata probing. Everything the service sees goes through the port.
-pub(crate) struct RealAudioOutput {
+pub struct RealAudioOutput {
     command_tx: Sender<AudioCommand>,
     response_rx: Arc<Mutex<Receiver<AudioResponse>>>,
     device_events: Arc<Mutex<Option<Receiver<DeviceEvent>>>>,
 }
 
+impl Default for RealAudioOutput {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl RealAudioOutput {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         let (command_tx, command_rx) = mpsc::channel::<AudioCommand>();
         let (response_tx, response_rx) = mpsc::channel::<AudioResponse>();
         let (device_event_tx, device_event_rx) = mpsc::channel::<DeviceEvent>();

@@ -42,38 +42,8 @@ use crate::{
 // Construction bridges for legacy callers that still hold the shared connection.
 // The traits live with their services; the concrete SQLite adapters live in harmony-db,
 // so the wiring belongs here in the composition root, not in either crate.
-impl crate::services::library::IntoLibraryPorts for Arc<Mutex<rusqlite::Connection>> {
-    fn into_library_ports(
-        self,
-        app_data_dir: &std::path::Path,
-        file_tags: FileTagsService,
-    ) -> crate::services::library::LibraryPorts {
-        use crate::services::library::adapters::{
-            RealArtworkStore, RealAudioFileReader, RealAudioFileWriter, RealFileSystem,
-        };
-        let repo = Arc::new(crate::db::library_repo::SqliteLibraryRepository::new(
-            self.clone(),
-        ));
-        let dir = app_data_dir.to_path_buf();
-        crate::services::library::LibraryPorts {
-            tracks: repo.clone(),
-            writes: repo.clone(),
-            imports: repo.clone(),
-            artwork_db: repo.clone(),
-            roots: repo,
-            settings: Arc::new(crate::db::settings_repo::SqliteSettingsRepository::new(
-                self.clone(),
-            )),
-            files: Arc::new(RealFileSystem),
-            audio_reader: Arc::new(RealAudioFileReader),
-            audio_writer: Arc::new(RealAudioFileWriter::new(file_tags.clone())),
-            artwork: Arc::new(RealArtworkStore::new(dir)),
-            #[cfg(test)]
-            legacy_conn: Some(self),
-        }
-    }
-}
-
+// `IntoLibraryPorts` is implemented for the shared connection inside
+// `harmony-services`: the trait is local there, so the impl would be an orphan here.
 impl crate::services::analysis::IntoAnalysisPorts for Arc<Mutex<rusqlite::Connection>> {
     fn into_analysis_ports(self) -> AnalysisPorts {
         let repo: Arc<dyn AnalysisRepository> = Arc::new(

@@ -1,4 +1,4 @@
-pub(crate) mod adapters;
+pub mod adapters;
 mod artwork;
 mod artwork_worker;
 mod duplicates;
@@ -35,7 +35,7 @@ use crate::models::{
 };
 use crate::services::file_tags::FileTagsService;
 
-pub(crate) use artwork_worker::process_pending_artwork;
+pub use artwork_worker::process_pending_artwork;
 
 /// Single source of truth for the audio file extensions the backend accepts when
 /// importing or validating a track. The extension is always lowercased before it is
