@@ -2,17 +2,36 @@ use super::*;
 use std::path::PathBuf;
 
 impl LibraryService {
-    /// Write BPM/key and the 0-5 rating back to the audio file after the DB update.
-    /// The caller commits the database first and reports any file error with the
-    /// track id and path; the database remains the source of truth.
-    fn write_file_meta_to_path(
-        &self,
-        file_path: &str,
-        bpm: Option<f64>,
-        key: Option<&str>,
-        rating: Option<i32>,
-    ) -> Result<()> {
-        if bpm.is_none() && key.is_none() && rating.is_none() {
+    /// Map an edited `TrackUpdate` onto the patch writer. `TrackUpdate` has no Clear
+    /// semantic: `None` means untouched, `Some(value)` means write that value.
+    fn patch_from_update(update: &TrackUpdate) -> TrackMetadataPatch {
+        fn set_or_unchanged<T>(value: Option<T>) -> MetadataField<T> {
+            match value {
+                Some(value) => MetadataField::Set(value),
+                None => MetadataField::Unchanged,
+            }
+        }
+
+        TrackMetadataPatch {
+            title: set_or_unchanged(update.title.clone()),
+            artist: set_or_unchanged(update.artist.clone()),
+            album: set_or_unchanged(update.album.clone()),
+            year: set_or_unchanged(update.year),
+            genre: set_or_unchanged(update.genre.clone()),
+            label: set_or_unchanged(update.label.clone()),
+            url: set_or_unchanged(update.url.clone()),
+            bpm: set_or_unchanged(update.bpm),
+            key: set_or_unchanged(update.key.clone()),
+            rating: set_or_unchanged(update.rating),
+            ..Default::default()
+        }
+    }
+
+    /// Write every edited tag back to the audio file after the DB update. The caller
+    /// commits the database first and reports any file error with the track id and path;
+    /// the database remains the source of truth.
+    fn write_file_meta_to_path(&self, file_path: &str, patch: &TrackMetadataPatch) -> Result<()> {
+        if !patch.has_embedded_edits() {
             return Ok(());
         }
 
@@ -22,29 +41,15 @@ impl LibraryService {
             return Ok(());
         }
 
-        if bpm.is_some() || key.is_some() {
-            self.audio_writer
-                .write_bpm_and_key(&path, bpm.unwrap_or(0.0), key)?;
-        }
-        if let Some(stars) = rating {
-            let patch = TrackMetadataPatch {
-                rating: MetadataField::Set(stars),
-                ..Default::default()
-            };
-            self.audio_writer.write_patch(&path, &patch)?;
-        }
+        self.audio_writer.write_patch(&path, patch)?;
         Ok(())
     }
 
     /// File writes are best-effort after the database commit: log failures with the
     /// track id and path instead of discarding them or rolling back the stored value.
     fn write_file_meta(&self, id: &str, track: &Track, update: &TrackUpdate) {
-        if let Err(error) = self.write_file_meta_to_path(
-            &track.file_path,
-            update.bpm,
-            update.key.as_deref(),
-            update.rating,
-        ) {
+        let patch = Self::patch_from_update(update);
+        if let Err(error) = self.write_file_meta_to_path(&track.file_path, &patch) {
             log::error!(
                 "Failed to write tags for track {id} at {}: {error}",
                 track.file_path
@@ -68,7 +73,7 @@ impl LibraryService {
         }
         self.writes.update_tracks(&ids, &update)?;
 
-        // Return all updated tracks, writing BPM/key and rating to audio files too.
+        // Return all updated tracks, writing every edited tag to audio files too.
         let mut updated_tracks = Vec::new();
         for id in &ids {
             if let Ok(track) = self.get_track(id) {
@@ -145,7 +150,11 @@ mod test_utils;
 mod tests {
     use super::*;
     use crate::models::MetadataField;
+    use crate::services::library::adapters::{harmony_popm_rating, popm_rating_to_stars};
     use harmony_ports::{AudioTagFilePort, FileMetadata, PortError, TrackMetaFields};
+    use lofty::file::TaggedFileExt;
+    use lofty::prelude::ItemKey;
+    use lofty::tag::ItemValue;
     use std::path::Path;
     use std::sync::{Arc, Mutex, Once};
 
@@ -248,8 +257,8 @@ mod tests {
         assert_eq!(patches[0].1.rating, MetadataField::Set(3));
     }
 
-    /// PRESERVE: the bpm/key path through `write_track_meta` must still run when only
-    /// those fields change, and must not spuriously write a rating patch.
+    /// PRESERVE: bpm/key still reach the tag writer when only those fields change,
+    /// and every other tag stays UNCHANGED.
     #[test]
     fn update_track_still_writes_bpm_and_key_to_the_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -269,12 +278,13 @@ mod tests {
             )
             .unwrap();
 
-        let metas = port.metas.lock().unwrap();
-        assert_eq!(metas.len(), 1);
-        assert_eq!(metas[0].0, audio);
-        assert_eq!(metas[0].1.bpm, Some(145.5));
-        assert_eq!(metas[0].1.key.as_deref(), Some("Bm"));
-        assert!(port.patches.lock().unwrap().is_empty());
+        let patches = port.patches.lock().unwrap();
+        assert_eq!(patches.len(), 1, "bpm/key must reach the tag writer");
+        assert_eq!(patches[0].0, audio);
+        assert_eq!(patches[0].1.bpm, MetadataField::Set(145.5));
+        assert_eq!(patches[0].1.key, MetadataField::Set("Bm".to_string()));
+        assert_eq!(patches[0].1.title, MetadataField::Unchanged);
+        assert_eq!(patches[0].1.rating, MetadataField::Unchanged);
     }
 
     /// PRESERVE: the bulk path still writes bpm/key for every track it updates.
@@ -302,10 +312,14 @@ mod tests {
             .unwrap();
         assert_eq!(updated.len(), 2);
 
-        let metas = port.metas.lock().unwrap();
-        assert_eq!(metas.len(), 2);
-        assert!(metas.iter().any(|(path, fields)| path == &audio && fields.bpm == Some(150.0)));
-        assert!(metas.iter().any(|(path, fields)| path == &other_audio && fields.bpm == Some(150.0)));
+        let patches = port.patches.lock().unwrap();
+        assert_eq!(patches.len(), 2);
+        assert!(patches
+            .iter()
+            .any(|(path, patch)| path == &audio && patch.bpm == MetadataField::Set(150.0)));
+        assert!(patches
+            .iter()
+            .any(|(path, patch)| path == &other_audio && patch.bpm == MetadataField::Set(150.0)));
     }
 
     /// Log capture for the failure contract: the error must name the track and its path.
@@ -619,6 +633,227 @@ mod tests {
         assert_eq!(
             memberships, 0,
             "cascade must clear every playlist membership"
+        );
+    }
+
+    /// Minimal valid WAV so lofty can attach and read an ID3v2 tag on read-back.
+    fn write_minimal_wav(path: &Path) {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&40_u32.to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16_u32.to_le_bytes());
+        bytes.extend_from_slice(&1_u16.to_le_bytes());
+        bytes.extend_from_slice(&1_u16.to_le_bytes());
+        bytes.extend_from_slice(&44_100_u32.to_le_bytes());
+        bytes.extend_from_slice(&88_200_u32.to_le_bytes());
+        bytes.extend_from_slice(&2_u16.to_le_bytes());
+        bytes.extend_from_slice(&16_u16.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&4_u32.to_le_bytes());
+        bytes.extend_from_slice(&[0, 0, 0, 0]);
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    /// WOAR is a Locator frame; `Tag::get_string` would miss it.
+    fn url_from_tag(tag: &lofty::tag::Tag) -> Option<&str> {
+        tag.items()
+            .find(|item| item.key() == &ItemKey::TrackArtistUrl)
+            .and_then(|item| match item.value() {
+                ItemValue::Locator(value) | ItemValue::Text(value) => Some(value.as_str()),
+                _ => None,
+            })
+    }
+
+    fn rating_from_file(path: &Path) -> Option<i32> {
+        let tagged = lofty::read_from_path(path).ok()?;
+        let tag = tagged.primary_tag()?;
+        harmony_popm_rating(tag).map(popm_rating_to_stars)
+    }
+
+    /// Every editable `TrackUpdate` field with a tag equivalent must reach the audio
+    /// file, including the fields `write_track_meta` cannot carry (label) and rating.
+    #[test]
+    fn update_track_writes_every_editable_tag_to_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = test_utils::make_memory_db();
+        let audio = dir.path().join("all-tags.wav");
+        write_minimal_wav(&audio);
+        let mut track = test_utils::sentinel_track();
+        track.file_path = audio.to_string_lossy().to_string();
+        test_utils::insert_sentinel_track(&conn, &track);
+        let library = library(conn, dir.path());
+
+        library
+            .update_track(
+                &track.id,
+                TrackUpdate {
+                    title: Some("Tag Title".to_string()),
+                    artist: Some("Tag Artist".to_string()),
+                    album: Some("Tag Album".to_string()),
+                    year: Some(1999),
+                    genre: Some("Tag Genre".to_string()),
+                    label: Some("Tag Label".to_string()),
+                    url: Some("https://example.test/tag".to_string()),
+                    bpm: Some(133.5),
+                    key: Some("F#m".to_string()),
+                    rating: Some(4),
+                },
+            )
+            .unwrap();
+
+        let read = FileTagsService::new().read_all(&audio).unwrap();
+        assert_eq!(read.title.as_deref(), Some("Tag Title"));
+        assert_eq!(read.artist.as_deref(), Some("Tag Artist"));
+        assert_eq!(read.album.as_deref(), Some("Tag Album"));
+        assert_eq!(read.year, Some(1999));
+        assert_eq!(read.genre.as_deref(), Some("Tag Genre"));
+        assert_eq!(read.bpm, Some(133.5));
+        assert_eq!(read.key.as_deref(), Some("F#m"));
+
+        let tagged = lofty::read_from_path(&audio).unwrap();
+        let tag = tagged.primary_tag().unwrap();
+        assert_eq!(tag.get_string(&ItemKey::Label), Some("Tag Label"));
+        assert_eq!(url_from_tag(tag), Some("https://example.test/tag"));
+        assert_eq!(rating_from_file(&audio), Some(4));
+    }
+
+    /// Absent `TrackUpdate` fields are UNCHANGED, not Clear: editing two tags must leave
+    /// every other tag and every other stored column at its seeded value.
+    #[test]
+    fn update_track_leaves_absent_tags_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = test_utils::make_memory_db();
+        let audio = dir.path().join("partial-tags.wav");
+        write_minimal_wav(&audio);
+        let tags = FileTagsService::new();
+        tags.write_metadata_patch(
+            &audio,
+            &TrackMetadataPatch {
+                title: MetadataField::Set("Seed Title".to_string()),
+                artist: MetadataField::Set("Seed Artist".to_string()),
+                album: MetadataField::Set("Seed Album".to_string()),
+                year: MetadataField::Set(1980),
+                genre: MetadataField::Set("Seed Genre".to_string()),
+                label: MetadataField::Set("Seed Label".to_string()),
+                url: MetadataField::Set("https://example.test/seed".to_string()),
+                bpm: MetadataField::Set(110.0),
+                key: MetadataField::Set("Cmin".to_string()),
+                rating: MetadataField::Set(3),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut track = test_utils::sentinel_track();
+        track.file_path = audio.to_string_lossy().to_string();
+        test_utils::insert_sentinel_track(&conn, &track);
+        let library = library(conn, dir.path());
+
+        library
+            .update_track(
+                &track.id,
+                TrackUpdate {
+                    title: Some("New Title".to_string()),
+                    genre: Some("New Genre".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let read = tags.read_all(&audio).unwrap();
+        assert_eq!(read.title.as_deref(), Some("New Title"));
+        assert_eq!(read.genre.as_deref(), Some("New Genre"));
+        assert_eq!(read.artist.as_deref(), Some("Seed Artist"));
+        assert_eq!(read.album.as_deref(), Some("Seed Album"));
+        assert_eq!(read.year, Some(1980));
+        assert_eq!(read.bpm, Some(110.0));
+        assert_eq!(read.key.as_deref(), Some("Cmin"));
+
+        let tagged = lofty::read_from_path(&audio).unwrap();
+        let tag = tagged.primary_tag().unwrap();
+        assert_eq!(tag.get_string(&ItemKey::Label), Some("Seed Label"));
+        assert_eq!(url_from_tag(tag), Some("https://example.test/seed"));
+        assert_eq!(rating_from_file(&audio), Some(3));
+
+        let stored = library.get_track(&track.id).unwrap();
+        assert_eq!(stored.title.as_deref(), Some("New Title"));
+        assert_eq!(stored.genre.as_deref(), Some("New Genre"));
+        assert_eq!(stored.artist, track.artist);
+        assert_eq!(stored.album, track.album);
+        assert_eq!(stored.rating, track.rating);
+    }
+
+    /// The bulk path must route every editable field to every file, not just bpm/key/rating.
+    #[test]
+    fn update_tracks_routes_every_editable_tag_to_every_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = test_utils::make_memory_db();
+        let (first, first_audio) = track_with_real_file(&conn, dir.path());
+        let second_audio = dir.path().join("all-tags-2.mp3");
+        std::fs::write(&second_audio, b"fake audio bytes").unwrap();
+        let mut second = test_utils::fixture_track("all-tags-2", "Second", "hash-all-tags-2");
+        second.file_path = second_audio.to_string_lossy().to_string();
+        test_utils::insert_sentinel_track(&conn, &second);
+        let port = Arc::new(RecordingTagPort::default());
+        let library = library_with_tag_port(conn, dir.path(), port.clone());
+
+        let updated = library
+            .update_tracks(
+                vec![first.id.clone(), second.id.clone()],
+                TrackUpdate {
+                    title: Some("Bulk Title".to_string()),
+                    label: Some("Bulk Label".to_string()),
+                    rating: Some(2),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(updated.len(), 2);
+
+        let patches = port.patches.lock().unwrap();
+        assert_eq!(patches.len(), 2, "every updated file gets a tag write");
+        for (path, patch) in patches.iter() {
+            assert!(path == &first_audio || path == &second_audio);
+            assert_eq!(patch.title, MetadataField::Set("Bulk Title".to_string()));
+            assert_eq!(patch.label, MetadataField::Set("Bulk Label".to_string()));
+            assert_eq!(patch.rating, MetadataField::Set(2));
+        }
+    }
+
+    /// The error policy also covers the newly routed text tags: a failed write must be
+    /// logged with track id and path while the database keeps the edited value.
+    #[test]
+    fn failed_text_tag_write_is_logged_with_track_id_and_path() {
+        capture_errors();
+        let dir = tempfile::tempdir().unwrap();
+        let conn = test_utils::make_memory_db();
+        let (track, audio) = track_with_real_file(&conn, dir.path());
+        let port = Arc::new(RecordingTagPort {
+            fail: Mutex::new(true),
+            ..Default::default()
+        });
+        let library = library_with_tag_port(conn, dir.path(), port);
+
+        let updated = library
+            .update_track(
+                &track.id,
+                TrackUpdate {
+                    title: Some("New Title".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        assert_eq!(updated.title.as_deref(), Some("New Title"));
+        let lines = LOG_LINES.lock().unwrap();
+        let path = audio.to_string_lossy();
+        assert!(
+            lines.iter().any(|line| {
+                line.contains(&track.id)
+                    && line.contains(path.as_ref())
+                    && line.contains("disc full")
+            }),
+            "text tag write error must be logged with track id and path, got {lines:?}"
         );
     }
 }
