@@ -17,6 +17,7 @@
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
+use std::sync::Arc;
 
 use lofty::config::{ParseOptions, ParsingMode, WriteOptions};
 use lofty::file::{AudioFile, TaggedFile, TaggedFileExt};
@@ -24,7 +25,10 @@ use lofty::prelude::*;
 use lofty::probe::Probe;
 use lofty::tag::{ItemValue, Tag, TagItem};
 
-use crate::error::{HarmonyError, Result};
+use harmony_ports::{AudioTagFilePort, PortError, TrackMetaFields};
+pub use harmony_ports::FileMetadata;
+
+use crate::error::Result;
 use crate::models::{EmbeddedArtwork, MetadataField, TrackMetadataPatch};
 
 // =============================================================================
@@ -35,10 +39,10 @@ use crate::models::{EmbeddedArtwork, MetadataField, TrackMetadataPatch};
 /// Designed as a reusable module — many APIs stay unused until future
 /// tag-editing features hook into them.
 #[allow(dead_code)]
-#[derive(Clone)]
-pub struct FileTagsService;
+pub(crate) struct RealAudioTagFilePort;
 
-impl FileTagsService {
+impl RealAudioTagFilePort {
+    #[allow(dead_code)]
     pub fn new() -> Self {
         Self
     }
@@ -97,37 +101,28 @@ impl FileTagsService {
 
     /// Persist selected metadata fields back into the audio file.
     ///
-    /// Each parameter controls whether that field is written (`Some`) or left unchanged (`None`).
-    /// If all parameters are `None` the function is a no-op.
-    #[allow(clippy::too_many_arguments)]
+    /// Each field controls whether it is written (`Some`) or left unchanged (`None`).
+    /// An empty request is a no-op.
     pub fn write_track_meta(
         &self,
         path: &Path,
-        title: Option<&str>,
-        artist: Option<&str>,
-        album: Option<&str>,
-        year: Option<i32>,
-        genre: Option<&str>,
-        bpm: Option<f64>,
-        key: Option<&str>,
-        url: Option<&str>,
-    ) -> Result<()> {
-        // Quick no-op check (nothing to write).
-        if title.is_none()
-            && artist.is_none()
-            && album.is_none()
-            && year.is_none()
-            && genre.is_none()
-            && bpm.is_none()
-            && key.is_none()
-            && url.is_none()
-        {
+        fields: &TrackMetaFields,
+    ) -> harmony_ports::Result<()> {
+        if fields.is_empty() {
             return Ok(());
         }
+        let title = fields.title.as_deref();
+        let artist = fields.artist.as_deref();
+        let album = fields.album.as_deref();
+        let year = fields.year;
+        let genre = fields.genre.as_deref();
+        let bpm = fields.bpm;
+        let key = fields.key.as_deref();
+        let url = fields.url.as_deref();
 
         // Open the file with read+write access using standard lofty read_from_path
         let mut tagged_file = lofty::read_from_path(path).map_err(|e| {
-            HarmonyError::FileTags(format!(
+            PortError::FileTags(format!(
                 "Failed to open audio file for metadata update: {}: {e}",
                 path.display()
             ))
@@ -176,7 +171,7 @@ impl FileTagsService {
         tagged_file
             .save_to_path(path, WriteOptions::default())
             .map_err(|e| {
-                HarmonyError::FileTags(format!(
+                PortError::FileTags(format!(
                     "Failed to save metadata to {}: {e}",
                     path.display()
                 ))
@@ -189,9 +184,9 @@ impl FileTagsService {
     ///
     /// This method is intended for a staged copy. The caller replaces the original only after
     /// every requested embedded field has been written successfully.
-    pub fn write_metadata_patch(&self, path: &Path, patch: &TrackMetadataPatch) -> Result<()> {
+    pub fn write_metadata_patch(&self, path: &Path, patch: &TrackMetadataPatch) -> harmony_ports::Result<()> {
         let mut tagged_file = lofty::read_from_path(path).map_err(|e| {
-            HarmonyError::FileTags(format!(
+            PortError::FileTags(format!(
                 "Failed to read audio file for metadata update: {}: {e}",
                 path.display()
             ))
@@ -202,7 +197,7 @@ impl FileTagsService {
             tagged_file.insert_tag(Tag::new(tag_type));
         }
         let tag = tagged_file.tag_mut(tag_type).ok_or_else(|| {
-            HarmonyError::FileTags(format!(
+            PortError::FileTags(format!(
                 "Audio format has no writable primary tag: {}",
                 path.display()
             ))
@@ -220,7 +215,7 @@ impl FileTagsService {
             MetadataField::Unchanged => {}
             MetadataField::Set(value) => {
                 if !tag.insert_text(ItemKey::IntegerBpm, format!("{value:.1}")) {
-                    return Err(HarmonyError::FileTags(
+                    return Err(PortError::FileTags(
                         "Audio tag format does not support BPM metadata".to_string(),
                     ));
                 }
@@ -233,7 +228,7 @@ impl FileTagsService {
         tagged_file
             .save_to_path(path, WriteOptions::default())
             .map_err(|e| {
-                HarmonyError::FileTags(format!(
+                PortError::FileTags(format!(
                     "Audio format does not support the requested metadata write at {}: {e}",
                     path.display()
                 ))
@@ -242,12 +237,12 @@ impl FileTagsService {
         Self::verify_metadata_patch(path, patch)
     }
 
-    fn apply_text_field(tag: &mut Tag, key: ItemKey, field: &MetadataField<String>) -> Result<()> {
+    fn apply_text_field(tag: &mut Tag, key: ItemKey, field: &MetadataField<String>) -> harmony_ports::Result<()> {
         match field {
             MetadataField::Unchanged => {}
             MetadataField::Set(value) => {
                 if !tag.insert_text(key.clone(), value.clone()) {
-                    return Err(HarmonyError::FileTags(format!(
+                    return Err(PortError::FileTags(format!(
                         "Audio tag format does not support metadata key {key:?}"
                     )));
                 }
@@ -264,13 +259,13 @@ impl FileTagsService {
     /// lofty classifies WOAR as a URL frame and rejects `ItemValue::Text` at save time
     /// (`Attempted to write an invalid frame`), so the value must be inserted as
     /// `ItemValue::Locator`. Text-only `Tag::insert_text` is deliberately not used here.
-    fn apply_url_field(tag: &mut Tag, field: &MetadataField<String>) -> Result<()> {
+    fn apply_url_field(tag: &mut Tag, field: &MetadataField<String>) -> harmony_ports::Result<()> {
         let key = ItemKey::TrackArtistUrl;
         match field {
             MetadataField::Unchanged => {}
             MetadataField::Set(value) => {
                 if !tag.insert(TagItem::new(key.clone(), ItemValue::Locator(value.clone()))) {
-                    return Err(HarmonyError::FileTags(format!(
+                    return Err(PortError::FileTags(format!(
                         "Audio tag format does not support metadata key {key:?}"
                     )));
                 }
@@ -282,12 +277,12 @@ impl FileTagsService {
         Ok(())
     }
 
-    fn apply_year_field(tag: &mut Tag, field: &MetadataField<i32>) -> Result<()> {
+    fn apply_year_field(tag: &mut Tag, field: &MetadataField<i32>) -> harmony_ports::Result<()> {
         match field {
             MetadataField::Unchanged => {}
             MetadataField::Set(value) => {
                 let year = u32::try_from(*value).map_err(|_| {
-                    HarmonyError::FileTags(format!("Year must be a non-negative integer: {value}"))
+                    PortError::FileTags(format!("Year must be a non-negative integer: {value}"))
                 })?;
                 tag.set_year(year);
             }
@@ -296,9 +291,9 @@ impl FileTagsService {
         Ok(())
     }
 
-    fn verify_metadata_patch(path: &Path, patch: &TrackMetadataPatch) -> Result<()> {
+    fn verify_metadata_patch(path: &Path, patch: &TrackMetadataPatch) -> harmony_ports::Result<()> {
         let tagged_file = lofty::read_from_path(path).map_err(|error| {
-            HarmonyError::FileTags(format!(
+            PortError::FileTags(format!(
                 "Could not verify staged audio metadata at {}: {error}",
                 path.display()
             ))
@@ -323,7 +318,7 @@ impl FileTagsService {
         tag: Option<&Tag>,
         key: ItemKey,
         field: &MetadataField<String>,
-    ) -> Result<()> {
+    ) -> harmony_ports::Result<()> {
         let expected = match field {
             MetadataField::Unchanged => return Ok(()),
             MetadataField::Set(value) => Some(value.as_str()),
@@ -331,7 +326,7 @@ impl FileTagsService {
         };
         let actual = tag.and_then(|tag| tag.get_string(&key));
         if actual != expected {
-            return Err(HarmonyError::FileTags(format!(
+            return Err(PortError::FileTags(format!(
                 "Audio tag write for {key:?} was not retained by the file format"
             )));
         }
@@ -341,7 +336,7 @@ impl FileTagsService {
     /// Verify the WOAR write through `url_item_value`, which also recognises
     /// `ItemValue::Locator` items — `Tag::get_string` used by `verify_text_field` matches
     /// only `Text` and would reject a correctly-written URL frame.
-    fn verify_url_field(tag: Option<&Tag>, field: &MetadataField<String>) -> Result<()> {
+    fn verify_url_field(tag: Option<&Tag>, field: &MetadataField<String>) -> harmony_ports::Result<()> {
         let expected = match field {
             MetadataField::Unchanged => return Ok(()),
             MetadataField::Set(value) => Some(value.as_str()),
@@ -349,7 +344,7 @@ impl FileTagsService {
         };
         let actual = Self::url_item_value(tag);
         if actual != expected {
-            return Err(HarmonyError::FileTags(format!(
+            return Err(PortError::FileTags(format!(
                 "Audio tag write for {:?} was not retained by the file format",
                 ItemKey::TrackArtistUrl
             )));
@@ -357,7 +352,7 @@ impl FileTagsService {
         Ok(())
     }
 
-    fn verify_year_field(tag: Option<&Tag>, field: &MetadataField<i32>) -> Result<()> {
+    fn verify_year_field(tag: Option<&Tag>, field: &MetadataField<i32>) -> harmony_ports::Result<()> {
         let expected = match field {
             MetadataField::Unchanged => return Ok(()),
             MetadataField::Set(value) => Some(*value),
@@ -365,14 +360,14 @@ impl FileTagsService {
         };
         let actual = tag.and_then(Tag::year).map(|year| year as i32);
         if actual != expected {
-            return Err(HarmonyError::FileTags(
+            return Err(PortError::FileTags(
                 "Audio tag write for year was not retained by the file format".to_string(),
             ));
         }
         Ok(())
     }
 
-    fn verify_bpm_field(tag: Option<&Tag>, field: &MetadataField<f64>) -> Result<()> {
+    fn verify_bpm_field(tag: Option<&Tag>, field: &MetadataField<f64>) -> harmony_ports::Result<()> {
         match field {
             MetadataField::Unchanged => Ok(()),
             MetadataField::Clear if Self::extract_bpm(tag).is_none() => Ok(()),
@@ -382,7 +377,7 @@ impl FileTagsService {
             {
                 Ok(())
             }
-            _ => Err(HarmonyError::FileTags(
+            _ => Err(PortError::FileTags(
                 "Audio tag write for BPM was not retained by the file format".to_string(),
             )),
         }
@@ -391,7 +386,7 @@ impl FileTagsService {
     fn verify_artwork_field(
         tag: Option<&Tag>,
         field: &MetadataField<EmbeddedArtwork>,
-    ) -> Result<()> {
+    ) -> harmony_ports::Result<()> {
         match field {
             MetadataField::Unchanged => Ok(()),
             MetadataField::Clear if tag.is_none_or(|tag| tag.pictures().is_empty()) => Ok(()),
@@ -405,13 +400,13 @@ impl FileTagsService {
             {
                 Ok(())
             }
-            _ => Err(HarmonyError::FileTags(
+            _ => Err(PortError::FileTags(
                 "Audio artwork write was not retained by the file format".to_string(),
             )),
         }
     }
 
-    fn apply_artwork_field(tag: &mut Tag, field: &MetadataField<EmbeddedArtwork>) -> Result<()> {
+    fn apply_artwork_field(tag: &mut Tag, field: &MetadataField<EmbeddedArtwork>) -> harmony_ports::Result<()> {
         match field {
             MetadataField::Unchanged => Ok(()),
             MetadataField::Clear => {
@@ -423,23 +418,23 @@ impl FileTagsService {
             MetadataField::Set(artwork) => {
                 let mime_type = lofty::picture::MimeType::from_str(&artwork.mime_type);
                 if matches!(mime_type, lofty::picture::MimeType::Unknown(_)) {
-                    return Err(HarmonyError::FileTags(format!(
+                    return Err(PortError::FileTags(format!(
                         "Unsupported embedded artwork MIME type: {}",
                         artwork.mime_type
                     )));
                 }
                 let decoded_format = image::guess_format(&artwork.data).map_err(|e| {
-                    HarmonyError::FileTags(format!("Invalid embedded artwork image: {e}"))
+                    PortError::FileTags(format!("Invalid embedded artwork image: {e}"))
                 })?;
                 if image::ImageFormat::from_mime_type(&artwork.mime_type) != Some(decoded_format) {
-                    return Err(HarmonyError::FileTags(format!(
+                    return Err(PortError::FileTags(format!(
                         "Embedded artwork MIME type {} does not match decoded image format {}",
                         artwork.mime_type,
                         decoded_format.extensions_str().join("/")
                     )));
                 }
                 image::load_from_memory(&artwork.data).map_err(|e| {
-                    HarmonyError::FileTags(format!("Invalid embedded artwork image: {e}"))
+                    PortError::FileTags(format!("Invalid embedded artwork image: {e}"))
                 })?;
                 while !tag.pictures().is_empty() {
                     tag.remove_picture(tag.pictures().len() - 1);
@@ -453,11 +448,6 @@ impl FileTagsService {
                 Ok(())
             }
         }
-    }
-
-    /// Convenience shortcut used by the analysis pipeline to persist just BPM + key.
-    pub fn write_bpm_and_key(&self, path: &Path, bpm: f64, key: Option<&str>) -> Result<()> {
-        self.write_track_meta(path, None, None, None, None, None, Some(bpm), key, None)
     }
 
     // ---------------------------------------------------------------------------
@@ -497,22 +487,84 @@ impl FileTagsService {
     }
 }
 
-// =============================================================================
-// Data transfer object — mirrors what the frontend / library store expects
-// =============================================================================
+impl AudioTagFilePort for RealAudioTagFilePort {
+    fn read_all(&self, path: &Path) -> Option<FileMetadata> {
+        RealAudioTagFilePort::read_all(self, path)
+    }
 
-/// Complete set of editable file-level metadata fields.
-#[derive(Debug, Clone, Default)]
-#[allow(dead_code)]
-pub struct FileMetadata {
-    pub duration_ms: i64,
-    pub title: Option<String>,
-    pub artist: Option<String>,
-    pub album: Option<String>,
-    pub year: Option<i32>,
-    pub genre: Option<String>,
-    pub bpm: Option<f64>,
-    pub key: Option<String>,
+    fn write_track_meta(&self, path: &Path, fields: &TrackMetaFields) -> harmony_ports::Result<()> {
+        RealAudioTagFilePort::write_track_meta(self, path, fields)
+    }
+
+    fn write_patch(&self, path: &Path, patch: &TrackMetadataPatch) -> harmony_ports::Result<()> {
+        RealAudioTagFilePort::write_metadata_patch(self, path, patch)
+    }
+}
+
+/// Thin service: it only stores the port and keeps the public API callers already use.
+#[derive(Clone)]
+pub struct FileTagsService {
+    port: Arc<dyn AudioTagFilePort>,
+}
+
+impl FileTagsService {
+    /// Composition-root constructor: the service only stores the port.
+    pub fn with_port(port: Arc<dyn AudioTagFilePort>) -> Self {
+        Self { port }
+    }
+
+    /// Bridge for callers that do not pass a port.
+    #[allow(dead_code)]
+    pub fn new() -> Self {
+        Self::with_port(Arc::new(RealAudioTagFilePort))
+    }
+
+    /// Lenient probe shared with import/analysis. Kept as a bridge: callers that already
+    /// hold a lofty `TaggedFile` are outside the port boundary.
+    #[allow(dead_code)]
+    pub(crate) fn probe_file(path: &Path) -> Option<TaggedFile> {
+        RealAudioTagFilePort::probe_file(path)
+    }
+
+    #[allow(dead_code)]
+    pub fn read_all(&self, path: &Path) -> Option<FileMetadata> {
+        self.port.read_all(path)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn write_track_meta(
+        &self,
+        path: &Path,
+        title: Option<&str>,
+        artist: Option<&str>,
+        album: Option<&str>,
+        year: Option<i32>,
+        genre: Option<&str>,
+        bpm: Option<f64>,
+        key: Option<&str>,
+        url: Option<&str>,
+    ) -> Result<()> {
+        let fields = TrackMetaFields {
+            title: title.map(str::to_string),
+            artist: artist.map(str::to_string),
+            album: album.map(str::to_string),
+            year,
+            genre: genre.map(str::to_string),
+            bpm,
+            key: key.map(str::to_string),
+            url: url.map(str::to_string),
+        };
+        Ok(self.port.write_track_meta(path, &fields)?)
+    }
+
+    pub fn write_metadata_patch(&self, path: &Path, patch: &TrackMetadataPatch) -> Result<()> {
+        Ok(self.port.write_patch(path, patch)?)
+    }
+
+    /// Convenience shortcut used by the analysis pipeline to persist just BPM + key.
+    pub fn write_bpm_and_key(&self, path: &Path, bpm: f64, key: Option<&str>) -> Result<()> {
+        self.write_track_meta(path, None, None, None, None, None, Some(bpm), key, None)
+    }
 }
 
 #[cfg(test)]
@@ -526,7 +578,7 @@ mod tests {
         let mut tag = Tag::new(TagType::Id3v2);
         tag.insert_text(ItemKey::IntegerBpm, "120".to_string());
 
-        assert_eq!(FileTagsService::extract_bpm(Some(&tag)), Some(120.0));
+        assert_eq!(RealAudioTagFilePort::extract_bpm(Some(&tag)), Some(120.0));
     }
 
     /// Key extraction trims whitespace.
@@ -536,7 +588,7 @@ mod tests {
         tag.insert_text(ItemKey::InitialKey, "Am ".to_string());
 
         assert_eq!(
-            FileTagsService::extract_key(Some(&tag)),
+            RealAudioTagFilePort::extract_key(Some(&tag)),
             Some("Am".to_string())
         );
     }
@@ -546,8 +598,8 @@ mod tests {
     fn empty_tag_yields_no_values() {
         let tag = Tag::new(TagType::Id3v2);
 
-        assert_eq!(FileTagsService::extract_bpm(Some(&tag)), None);
-        assert_eq!(FileTagsService::extract_key(Some(&tag)), None);
+        assert_eq!(RealAudioTagFilePort::extract_bpm(Some(&tag)), None);
+        assert_eq!(RealAudioTagFilePort::extract_key(Some(&tag)), None);
     }
 
     /// A `Set(url)` patch writes the store page URL into the ID3v2 WOAR frame as an
@@ -561,9 +613,9 @@ mod tests {
             ..Default::default()
         };
 
-        FileTagsService::apply_url_field(&mut tag, &patch.url).unwrap();
+        RealAudioTagFilePort::apply_url_field(&mut tag, &patch.url).unwrap();
         assert_eq!(
-            FileTagsService::url_item_value(Some(&tag)),
+            RealAudioTagFilePort::url_item_value(Some(&tag)),
             Some("https://www.beatport.com/track/x/1")
         );
         // The written item is the Locator variant lofty requires for URL frames.
@@ -572,8 +624,8 @@ mod tests {
             Some(ItemValue::Locator(_))
         ));
 
-        FileTagsService::apply_url_field(&mut tag, &MetadataField::Clear).unwrap();
-        assert_eq!(FileTagsService::url_item_value(Some(&tag)), None);
+        RealAudioTagFilePort::apply_url_field(&mut tag, &MetadataField::Clear).unwrap();
+        assert_eq!(RealAudioTagFilePort::url_item_value(Some(&tag)), None);
     }
 
     /// An `Unchanged` patch state must not create or remove a WOAR frame.
@@ -585,9 +637,9 @@ mod tests {
             ItemValue::Locator("https://existing.example".to_string()),
         ));
 
-        FileTagsService::apply_url_field(&mut tag, &MetadataField::Unchanged).unwrap();
+        RealAudioTagFilePort::apply_url_field(&mut tag, &MetadataField::Unchanged).unwrap();
         assert_eq!(
-            FileTagsService::url_item_value(Some(&tag)),
+            RealAudioTagFilePort::url_item_value(Some(&tag)),
             Some("https://existing.example")
         );
     }
@@ -627,7 +679,7 @@ mod tests {
             .primary_tag()
             .or_else(|| tagged.first_tag())
             .expect("written tag");
-        assert_eq!(FileTagsService::url_item_value(Some(tag)), Some(url));
+        assert_eq!(RealAudioTagFilePort::url_item_value(Some(tag)), Some(url));
 
         let clear_patch = TrackMetadataPatch {
             url: MetadataField::Clear,
@@ -641,8 +693,88 @@ mod tests {
             .primary_tag()
             .or_else(|| tagged.first_tag())
             .expect("remaining tag");
-        assert_eq!(FileTagsService::url_item_value(Some(tag)), None);
+        assert_eq!(RealAudioTagFilePort::url_item_value(Some(tag)), None);
 
         std::fs::remove_file(&path).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod fake_tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct FakeTagFile {
+        read: Mutex<Option<FileMetadata>>,
+        writes: Mutex<Vec<TrackMetaFields>>,
+        patches: Mutex<Vec<String>>,
+        fail: Mutex<bool>,
+    }
+
+    impl AudioTagFilePort for FakeTagFile {
+        fn read_all(&self, _path: &Path) -> Option<FileMetadata> {
+            self.read.lock().unwrap().clone()
+        }
+
+        fn write_track_meta(&self, _path: &Path, fields: &TrackMetaFields) -> harmony_ports::Result<()> {
+            if *self.fail.lock().unwrap() {
+                return Err(PortError::FileTags("disc full".to_string()));
+            }
+            self.writes.lock().unwrap().push(fields.clone());
+            Ok(())
+        }
+
+        fn write_patch(&self, _path: &Path, patch: &TrackMetadataPatch) -> harmony_ports::Result<()> {
+            self.patches.lock().unwrap().push(format!("{:?}", patch.bpm));
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn fake_backed_service_reads_and_writes_metadata_without_a_file() {
+        let fake = Arc::new(FakeTagFile::default());
+        *fake.read.lock().unwrap() = Some(FileMetadata {
+            duration_ms: 4200,
+            title: Some("Fake title".to_string()),
+            bpm: Some(128.0),
+            ..Default::default()
+        });
+        let service = FileTagsService::with_port(fake.clone());
+
+        let read = service.read_all(Path::new("never-read.mp3")).unwrap();
+        assert_eq!(read.duration_ms, 4200);
+        assert_eq!(read.title.as_deref(), Some("Fake title"));
+
+        service
+            .write_bpm_and_key(Path::new("never-written.mp3"), 126.5, Some("Am"))
+            .unwrap();
+        let writes = fake.writes.lock().unwrap();
+        assert_eq!(writes.len(), 1);
+        assert_eq!(writes[0].bpm, Some(126.5));
+        assert_eq!(writes[0].key.as_deref(), Some("Am"));
+        assert!(writes[0].title.is_none());
+    }
+
+    #[test]
+    fn fake_backed_service_forwards_patches_and_keeps_file_tag_error_text() {
+        let fake = Arc::new(FakeTagFile::default());
+        let service = FileTagsService::with_port(fake.clone());
+
+        let patch = TrackMetadataPatch {
+            bpm: MetadataField::Set(140.0),
+            ..Default::default()
+        };
+        service
+            .write_metadata_patch(Path::new("staged.mp3"), &patch)
+            .unwrap();
+        assert_eq!(*fake.patches.lock().unwrap(), ["Set(140.0)".to_string()]);
+
+        *fake.fail.lock().unwrap() = true;
+        let error = service
+            .write_track_meta(Path::new("staged.mp3"), Some("title"), None, None, None, None, None, None, None)
+            .unwrap_err();
+        assert_eq!(error.to_string(), "File-tags error: disc full");
+        assert!(fake.writes.lock().unwrap().is_empty(), "rejected write left no state change");
     }
 }

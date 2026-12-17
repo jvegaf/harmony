@@ -64,7 +64,11 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // Initialize services (file import/analysis, audio playback, USB export/sync,
     // device detection, diagnostics).
-    let file_tags_service = FileTagsService::new();
+    // Composition root for file tags: the service holds only the port; the real adapter
+    // owns all lofty/filesystem access.
+    let file_tags_port: Arc<dyn harmony_ports::AudioTagFilePort> =
+        Arc::new(crate::services::file_tags::RealAudioTagFilePort);
+    let file_tags_service = FileTagsService::with_port(file_tags_port);
     // Composition root: build the library's SQLite and IO adapters once and hand the
     // service only ports. The `IntoLibraryPorts` bridge lives on the connection and
     // keeps out-of-scope callers (and existing tests) source-compatible.
@@ -104,7 +108,11 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let sync_service = SyncService::new(conn.clone(), export_service.clone());
     let audio_service =
         AudioService::new().map_err(|e| format!("Failed to initialize audio service: {e}"))?;
-    let device_service = DeviceService::new();
+    // Composition root for devices: the service only sees the port; the real adapter owns
+    // disk enumeration and the platform eject/format commands.
+    let device_port: Arc<dyn harmony_ports::DevicePort> =
+        Arc::new(crate::services::device::RealDevicePort);
+    let device_service = DeviceService::with_port(device_port);
     // Composition root for diagnostics: the real directory/DB sizing adapter.
     let diagnostics_service = DiagnosticsService::new(DiagnosticsPorts {
         files: Arc::new(crate::db::diagnostics_repo::RealDiagnosticsFileSystem),
@@ -271,8 +279,11 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // Initialize the media session (Now Playing / hardware media keys via souvlaki).
     {
-        let media_controls_service = MediaControlsService::new(app.handle());
-        app.manage(media_controls_service);
+        let session: Box<dyn harmony_ports::MediaSession> =
+            Box::new(crate::services::media_controls::souvlaki::SouvlakiMediaSession::new(
+                app.handle(),
+            ));
+        app.manage(MediaControlsService::with_session(session));
     }
 
     // Sweep orphaned partial downloads (`*.part`) from a previous crash/kill. Runs once

@@ -41,6 +41,10 @@ pub enum PortError {
     #[error("Metadata error: {0}")]
     Metadata(String),
 
+    /// Message-only audio-tag error, matching `HarmonyError::FileTags` word for word.
+    #[error("File-tags error: {0}")]
+    FileTags(String),
+
     /// Mirrors the app's `InvalidOperation` wording so an adapter can reject stored
     /// data (for example an unknown cue type) without changing the rendered error.
     #[error("Invalid operation: {0}")]

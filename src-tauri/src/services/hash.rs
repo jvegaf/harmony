@@ -1,53 +1,91 @@
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::Arc;
+
+use harmony_ports::{AudioHashInput, AudioHashReader, PortError};
 
 use crate::error::{HarmonyError, Result};
 
 /// Size of the chunk to hash (64KB)
 const HASH_CHUNK_SIZE: usize = 64 * 1024;
 
-/// Computes a BLAKE3 hash of the first 64KB of audio content in a file.
-///
-/// This provides a fast, unique fingerprint for audio files that:
-/// - Is resilient to metadata changes (ID3 tags, etc.)
-/// - Is fast enough for real-time validation
-/// - Is unique enough to identify individual audio files
-pub fn compute_audio_hash(path: &Path) -> Result<String> {
-    let file = File::open(path).map_err(|e| {
-        HarmonyError::Io(std::io::Error::new(
-            e.kind(),
-            format!("Failed to open file for hashing: {}", path.display()),
-        ))
-    })?;
+/// Real adapter: owns the file IO and the header-skipping offsets. The service below
+/// only composes the fingerprint from the values it returns.
+pub(crate) struct RealAudioHashReader;
 
-    let file_size = file.metadata().map(|m| m.len()).unwrap_or(0);
-    let mut reader = BufReader::new(file);
+impl AudioHashReader for RealAudioHashReader {
+    fn read_audio_input(&self, path: &Path) -> harmony_ports::Result<AudioHashInput> {
+        let file = File::open(path).map_err(|_e| {
+            PortError::Io(format!(
+                "Failed to open file for hashing: {}",
+                path.display()
+            ))
+        })?;
 
-    // Try to skip past common metadata headers to get to audio data
-    let audio_start = find_audio_data_start(&mut reader, path)?;
-    reader.seek(SeekFrom::Start(audio_start)).map_err(|e| {
-        HarmonyError::Io(std::io::Error::new(
-            e.kind(),
-            format!("Failed to seek to audio data: {}", path.display()),
-        ))
-    })?;
+        let file_size = file.metadata().map(|m| m.len()).unwrap_or(0);
+        let mut reader = BufReader::new(file);
 
-    // Read up to HASH_CHUNK_SIZE bytes of audio content
-    let mut buffer = vec![0u8; HASH_CHUNK_SIZE];
-    let bytes_read = reader.read(&mut buffer).map_err(|e| {
-        HarmonyError::Io(std::io::Error::new(
-            e.kind(),
-            format!("Failed to read audio data for hashing: {}", path.display()),
-        ))
-    })?;
+        // Try to skip past common metadata headers to get to audio data
+        let audio_start =
+            find_audio_data_start(&mut reader, path).map_err(PortError::from)?;
+        reader.seek(SeekFrom::Start(audio_start)).map_err(|_e| {
+            PortError::Io(format!(
+                "Failed to seek to audio data: {}",
+                path.display()
+            ))
+        })?;
 
-    // Include file size in the hash for additional uniqueness
+        // Read up to HASH_CHUNK_SIZE bytes of audio content
+        let mut buffer = vec![0u8; HASH_CHUNK_SIZE];
+        let bytes_read = reader.read(&mut buffer).map_err(|_e| {
+            PortError::Io(format!(
+                "Failed to read audio data for hashing: {}",
+                path.display()
+            ))
+        })?;
+
+        Ok(AudioHashInput {
+            bytes: buffer[..bytes_read].to_vec(),
+            file_size,
+        })
+    }
+}
+
+/// Computes a BLAKE3 fingerprint from an [`AudioHashReader`]'s values.
+pub struct HashService {
+    reader: Arc<dyn AudioHashReader>,
+}
+
+impl HashService {
+    /// Composition-root constructor: the service only stores the port.
+    pub fn with_reader(reader: Arc<dyn AudioHashReader>) -> Self {
+        Self { reader }
+    }
+
+    /// Bridge for callers that do not pass a port.
+    #[allow(dead_code)]
+    pub fn new() -> Self {
+        Self::with_reader(Arc::new(RealAudioHashReader))
+    }
+
+    /// A fast, metadata-resilient fingerprint: the audio content plus the file size.
+    pub fn compute_audio_hash(&self, path: &Path) -> Result<String> {
+        let input = self.reader.read_audio_input(path)?;
+        Ok(fingerprint(&input))
+    }
+}
+
+fn fingerprint(input: &AudioHashInput) -> String {
     let mut hasher = blake3::Hasher::new();
-    hasher.update(&buffer[..bytes_read]);
-    hasher.update(&file_size.to_le_bytes());
+    hasher.update(&input.bytes);
+    hasher.update(&input.file_size.to_le_bytes());
+    hasher.finalize().to_hex().to_string()
+}
 
-    Ok(hasher.finalize().to_hex().to_string())
+/// Backwards-compatible free function used by import, analysis and traktor call sites.
+pub fn compute_audio_hash(path: &Path) -> Result<String> {
+    HashService::new().compute_audio_hash(path)
 }
 
 /// Attempts to find where the actual audio data starts in a file,
@@ -224,5 +262,51 @@ mod tests {
         // Test syncsafe integer conversion
         assert_eq!(syncsafe_to_int(&[0x00, 0x00, 0x02, 0x01]), 257);
         assert_eq!(syncsafe_to_int(&[0x00, 0x00, 0x00, 0x7f]), 127);
+    }
+
+    struct FakeHashReader {
+        input: Option<AudioHashInput>,
+        error: Option<String>,
+    }
+
+    impl AudioHashReader for FakeHashReader {
+        fn read_audio_input(&self, _path: &Path) -> harmony_ports::Result<AudioHashInput> {
+            match &self.error {
+                Some(message) => Err(PortError::Io(message.clone())),
+                None => Ok(self.input.clone().unwrap()),
+            }
+        }
+    }
+
+    #[test]
+    fn fake_backed_service_hashes_reader_values_without_a_file() {
+        let input = AudioHashInput {
+            bytes: b"audio".to_vec(),
+            file_size: 4096,
+        };
+        let mut expected = blake3::Hasher::new();
+        expected.update(&input.bytes);
+        expected.update(&input.file_size.to_le_bytes());
+
+        let reader = FakeHashReader {
+            input: Some(input),
+            error: None,
+        };
+        let service = HashService::with_reader(Arc::new(reader));
+        assert_eq!(
+            service.compute_audio_hash(Path::new("never-opened.mp3")).unwrap(),
+            expected.finalize().to_hex().to_string()
+        );
+    }
+
+    #[test]
+    fn fake_backed_service_keeps_reader_error_text() {
+        let reader = FakeHashReader {
+            input: None,
+            error: Some("disk offline".to_string()),
+        };
+        let service = HashService::with_reader(Arc::new(reader));
+        let error = service.compute_audio_hash(Path::new("missing.mp3")).unwrap_err();
+        assert_eq!(error.to_string(), "IO error: disk offline");
     }
 }
