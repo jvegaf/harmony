@@ -38,20 +38,11 @@ pub struct MenuTranslations {
     pub view: String,
     pub window: String,
     pub help: String,
-    // App menu items (about and quit use {appName} placeholder, formatted by frontend)
+    // About (Help menu); Settings and Quit (File menu).
+    // About and Quit contain the {appName} placeholder, formatted by the frontend.
     pub about: String,
     pub settings: String,
     pub quit: String,
-    // App menu items (macOS only: Hide, Hide Others, Show All)
-    #[cfg(target_os = "macos")]
-    #[serde(default)]
-    pub hide: String,
-    #[cfg(target_os = "macos")]
-    #[serde(default)]
-    pub hide_others: String,
-    #[cfg(target_os = "macos")]
-    #[serde(default)]
-    pub show_all: String,
     // File menu items
     pub import_tracks: String,
     pub add_release: String,
@@ -83,8 +74,6 @@ pub struct MenuTranslations {
     pub toggle_view: String,
     pub toggle_editor: String,
     pub toggle_queue: String,
-    pub expand_all_releases: String,
-    pub collapse_all_releases: String,
     pub zoom_in: String,
     pub zoom_out: String,
     pub actual_size: String,
@@ -111,18 +100,12 @@ pub struct MenuTranslations {
 /// Menu item identifiers for event handling
 pub mod ids {
     // Submenu IDs (for in-place translation updates)
-    pub const APP_MENU: &str = "app_menu";
     pub const FILE_MENU: &str = "file_menu";
     pub const EDIT_MENU: &str = "edit_menu";
     pub const PLAYBACK_MENU: &str = "playback_menu";
     pub const VIEW_MENU: &str = "view_menu";
     pub const WINDOW_MENU: &str = "window_menu";
     pub const HELP_MENU: &str = "help_menu";
-
-    // App menu items
-    pub const ABOUT: &str = "about";
-    pub const SETTINGS: &str = "settings";
-    pub const QUIT: &str = "quit";
 
     // File menu items
     pub const IMPORT_TRACKS: &str = "import_tracks";
@@ -131,6 +114,8 @@ pub mod ids {
     pub const NEW_PLAYLIST: &str = "new_playlist";
     pub const NEW_FOLDER: &str = "new_folder";
     pub const QUICK_EXPORT: &str = "quick_export";
+    pub const SETTINGS: &str = "settings";
+    pub const QUIT: &str = "quit";
 
     // Playback menu items
     pub const PLAY_PAUSE: &str = "play_pause";
@@ -150,8 +135,6 @@ pub mod ids {
     pub const TOGGLE_VIEW: &str = "toggle_view";
     pub const TOGGLE_EDITOR: &str = "toggle_editor";
     pub const TOGGLE_QUEUE: &str = "toggle_queue";
-    pub const EXPAND_ALL_RELEASES: &str = "expand_all_releases";
-    pub const COLLAPSE_ALL_RELEASES: &str = "collapse_all_releases";
     // Page zoom (distinct from `ZOOM`, the Window-menu maximize toggle)
     pub const ZOOM_IN: &str = "zoom_in";
     pub const ZOOM_OUT: &str = "zoom_out";
@@ -174,13 +157,13 @@ pub mod ids {
     // Help menu items
     pub const FEATURE_TOUR: &str = "feature_tour";
     pub const REPORT_ISSUE: &str = "report_issue";
+    pub const ABOUT: &str = "about";
 }
 
 /// Build the application menu
 pub fn build_menu(app: &AppHandle<Wry>) -> Result<Menu<Wry>, tauri::Error> {
     let is_dev = cfg!(debug_assertions);
 
-    let app_menu = build_app_menu(app)?;
     let file_menu = build_file_menu(app)?;
     let edit_menu = build_edit_menu(app)?;
     let playback_menu = build_playback_menu(app)?;
@@ -190,7 +173,6 @@ pub fn build_menu(app: &AppHandle<Wry>) -> Result<Menu<Wry>, tauri::Error> {
 
     MenuBuilder::new(app)
         .items(&[
-            &app_menu,
             &file_menu,
             &edit_menu,
             &playback_menu,
@@ -198,50 +180,6 @@ pub fn build_menu(app: &AppHandle<Wry>) -> Result<Menu<Wry>, tauri::Error> {
             &window_menu,
             &help_menu,
         ])
-        .build()
-}
-
-fn build_app_menu(app: &AppHandle<Wry>) -> Result<Submenu<Wry>, tauri::Error> {
-    let app_name = "Harmony".to_string();
-    #[allow(unused_mut)]
-    let mut builder = SubmenuBuilder::with_id(app, ids::APP_MENU, &app_name)
-        .item(&MenuItem::with_id(
-            app,
-            ids::ABOUT,
-            format!("About {app_name}"),
-            true,
-            None::<&str>,
-        )?)
-        .separator()
-        .item(&MenuItem::with_id(
-            app,
-            ids::SETTINGS,
-            "Settings...",
-            true,
-            Some("CmdOrCtrl+,"),
-        )?)
-        .separator();
-
-    #[cfg(target_os = "macos")]
-    {
-        builder = builder
-            .item(&PredefinedMenuItem::hide(
-                app,
-                Some(&format!("Hide {app_name}")),
-            )?)
-            .item(&PredefinedMenuItem::hide_others(app, Some("Hide Others"))?)
-            .item(&PredefinedMenuItem::show_all(app, Some("Show All"))?)
-            .separator();
-    }
-
-    builder
-        .item(&MenuItem::with_id(
-            app,
-            ids::QUIT,
-            format!("Quit {app_name}"),
-            true,
-            Some("CmdOrCtrl+Q"),
-        )?)
         .build()
 }
 
@@ -290,6 +228,22 @@ fn build_file_menu(app: &AppHandle<Wry>) -> Result<Submenu<Wry>, tauri::Error> {
             "Quick Export...",
             true,
             Some("CmdOrCtrl+E"),
+        )?)
+        .separator()
+        .item(&MenuItem::with_id(
+            app,
+            ids::SETTINGS,
+            "Settings...",
+            true,
+            Some("CmdOrCtrl+,"),
+        )?)
+        .separator()
+        .item(&MenuItem::with_id(
+            app,
+            ids::QUIT,
+            "Quit Harmony",
+            true,
+            Some("CmdOrCtrl+Q"),
         )?)
         .build()
 }
@@ -464,21 +418,6 @@ fn build_view_menu(app: &AppHandle<Wry>, is_dev: bool) -> Result<Submenu<Wry>, t
             Some("CmdOrCtrl+U"),
         )?)
         .separator()
-        .item(&MenuItem::with_id(
-            app,
-            ids::EXPAND_ALL_RELEASES,
-            "Expand All Releases",
-            true,
-            Some("CmdOrCtrl+Shift+E"),
-        )?)
-        .item(&MenuItem::with_id(
-            app,
-            ids::COLLAPSE_ALL_RELEASES,
-            "Collapse All Releases",
-            true,
-            Some("CmdOrCtrl+Shift+W"),
-        )?)
-        .separator()
         // muda's accelerator parser knows `=`, `-` and `0` but not `Plus`/`+`; a bad string
         // is swallowed and the item silently loses its shortcut.
         .item(&MenuItem::with_id(
@@ -556,6 +495,14 @@ fn build_help_menu(app: &AppHandle<Wry>) -> Result<Submenu<Wry>, tauri::Error> {
             app,
             ids::REPORT_ISSUE,
             "Report an Issue...",
+            true,
+            None::<&str>,
+        )?)
+        .separator()
+        .item(&MenuItem::with_id(
+            app,
+            ids::ABOUT,
+            "About Harmony",
             true,
             None::<&str>,
         )?)
@@ -653,8 +600,6 @@ pub fn set_dialog_conflicting_items_enabled(
 /// Menu items that should be disabled during the onboarding wizard.
 /// These items are unsafe or meaningless before the app is fully initialized.
 const ONBOARDING_DISABLED_ITEMS: &[&str] = &[
-    // App menu
-    ids::SETTINGS,
     // File menu
     ids::IMPORT_TRACKS,
     ids::ADD_RELEASE,
@@ -662,6 +607,7 @@ const ONBOARDING_DISABLED_ITEMS: &[&str] = &[
     ids::NEW_PLAYLIST,
     ids::NEW_FOLDER,
     ids::QUICK_EXPORT,
+    ids::SETTINGS,
     // Playback menu
     ids::PLAY_PAUSE,
     ids::STOP,
@@ -679,8 +625,6 @@ const ONBOARDING_DISABLED_ITEMS: &[&str] = &[
     ids::TOGGLE_VIEW,
     ids::TOGGLE_EDITOR,
     ids::TOGGLE_QUEUE,
-    ids::EXPAND_ALL_RELEASES,
-    ids::COLLAPSE_ALL_RELEASES,
     // Help menu
     ids::FEATURE_TOUR,
     ids::REPORT_ISSUE,
@@ -756,44 +700,13 @@ pub fn update_menu_translations(
 
     let is_dev = cfg!(debug_assertions);
 
-    // Update submenu titles (note: App menu title is not translatable - it's the app name)
+    // Update submenu titles
     update_submenu_text(&menu, ids::FILE_MENU, &translations.file)?;
     update_submenu_text(&menu, ids::EDIT_MENU, &translations.edit)?;
     update_submenu_text(&menu, ids::PLAYBACK_MENU, &translations.playback)?;
     update_submenu_text(&menu, ids::VIEW_MENU, &translations.view)?;
     update_submenu_text(&menu, ids::WINDOW_MENU, &translations.window)?;
     update_submenu_text(&menu, ids::HELP_MENU, &translations.help)?;
-
-    // Update App menu items
-    update_item_text(&menu, ids::ABOUT, &translations.about)?;
-    update_item_text(&menu, ids::SETTINGS, &translations.settings)?;
-    update_item_text(&menu, ids::QUIT, &translations.quit)?;
-
-    // Update App menu PredefinedMenuItems (Hide, Hide Others, Show All) — macOS only
-    #[cfg(target_os = "macos")]
-    if let Some(MenuItemKind::Submenu(app_submenu)) = menu.get(ids::APP_MENU) {
-        let app_texts: [&str; 3] = [
-            &translations.hide,
-            &translations.hide_others,
-            &translations.show_all,
-        ];
-        let predefined: Vec<_> = app_submenu
-            .items()?
-            .into_iter()
-            .filter_map(|item| match item {
-                MenuItemKind::Predefined(p) => {
-                    if p.text().unwrap_or_default().is_empty() {
-                        return None;
-                    }
-                    Some(p)
-                }
-                _ => None,
-            })
-            .collect();
-        for (item, text) in predefined.iter().zip(app_texts.iter()) {
-            item.set_text(*text)?;
-        }
-    }
 
     // Update File menu items
     update_item_text(&menu, ids::IMPORT_TRACKS, &translations.import_tracks)?;
@@ -802,6 +715,8 @@ pub fn update_menu_translations(
     update_item_text(&menu, ids::NEW_PLAYLIST, &translations.new_playlist)?;
     update_item_text(&menu, ids::NEW_FOLDER, &translations.new_folder)?;
     update_item_text(&menu, ids::QUICK_EXPORT, &translations.quick_export)?;
+    update_item_text(&menu, ids::SETTINGS, &translations.settings)?;
+    update_item_text(&menu, ids::QUIT, &translations.quit)?;
 
     // Update Edit menu items (PredefinedMenuItems by position)
     if let Some(MenuItemKind::Submenu(edit_submenu)) = menu.get(ids::EDIT_MENU) {
@@ -858,16 +773,6 @@ pub fn update_menu_translations(
     update_item_text(&menu, ids::TOGGLE_VIEW, &translations.toggle_view)?;
     update_item_text(&menu, ids::TOGGLE_EDITOR, &translations.toggle_editor)?;
     update_item_text(&menu, ids::TOGGLE_QUEUE, &translations.toggle_queue)?;
-    update_item_text(
-        &menu,
-        ids::EXPAND_ALL_RELEASES,
-        &translations.expand_all_releases,
-    )?;
-    update_item_text(
-        &menu,
-        ids::COLLAPSE_ALL_RELEASES,
-        &translations.collapse_all_releases,
-    )?;
     update_item_text(&menu, ids::ZOOM_IN, &translations.zoom_in)?;
     update_item_text(&menu, ids::ZOOM_OUT, &translations.zoom_out)?;
     update_item_text(&menu, ids::ACTUAL_SIZE, &translations.actual_size)?;
@@ -919,6 +824,7 @@ pub fn update_menu_translations(
     // Update Help menu items
     update_item_text(&menu, ids::FEATURE_TOUR, &translations.feature_tour)?;
     update_item_text(&menu, ids::REPORT_ISSUE, &translations.report_issue)?;
+    update_item_text(&menu, ids::ABOUT, &translations.about)?;
 
     Ok(())
 }

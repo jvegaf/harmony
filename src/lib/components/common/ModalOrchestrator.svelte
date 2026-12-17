@@ -114,6 +114,7 @@
 	import { parseSmartRules } from '$shared/utils/smartRules'
 	import { translate } from '$shared/i18n'
 	import { get } from 'svelte/store'
+	import { SvelteSet } from 'svelte/reactivity'
 
 	// =========================================================================
 	// Props - Callback handlers passed from parent
@@ -232,7 +233,7 @@
 	// applying them after the modal unmounts, and reporting the first one must not
 	// close the modal (that would unmount the only consumer and drop the rest).
 	// The feed is cumulative, so each id is patched and relocated exactly once.
-	let reportedAppliedIds = new Set<string>()
+	let reportedAppliedIds = new SvelteSet<string>()
 	// Persist past the modal's lifetime: auto rows can still arrive after the user
 	// applies manually or closes the dialog.
 	let tagBatchRelocateAfterApply = false
