@@ -150,22 +150,19 @@
 				}}
 			>
 				{#each category.tags.toSorted((a, b) => a.name.localeCompare(b.name)) as tag (tag.id)}
-					<span
+					<TagChip
+						{tag}
+						color={category.color}
+						state={isToggleMode ? tagStates?.get(tag.id) : undefined}
+						selectionCount={isToggleMode ? tagCounts?.get(tag.id) : undefined}
+						selectionTotal={isToggleMode ? selectedTrackCount : undefined}
+						onclick={() => handleTagClick(tag)}
+						oncontextmenu={(e) => handleTagContextMenu(e, tag, category)}
 						onpointerdown={(e) => handleTagPointerDown(e, tag, category.id)}
 						onpointermove={handleTagPointerMove}
 						onpointerup={handleTagPointerUp}
 						onpointercancel={handleTagPointerUp}
-					>
-						<TagChip
-							{tag}
-							color={category.color}
-							state={isToggleMode ? tagStates?.get(tag.id) : undefined}
-							selectionCount={isToggleMode ? tagCounts?.get(tag.id) : undefined}
-							selectionTotal={isToggleMode ? selectedTrackCount : undefined}
-							onclick={() => handleTagClick(tag)}
-							oncontextmenu={(e) => handleTagContextMenu(e, tag, category)}
-						/>
-					</span>
+					/>
 				{/each}
 				{#if category.tags.length === 0}
 					<Text variant="caption" italic>{$translate('tags.noTags')}</Text>
