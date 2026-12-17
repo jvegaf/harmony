@@ -4,25 +4,21 @@
 //! Row shapes, ordering, transaction boundaries and error wording are kept verbatim
 //! from the pre-port service modules.
 
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use harmony_domain::{
-    DiscoveryFilter, DiscoveryRelease, DiscoveryReleaseCreate, DiscoveryReleaseUpdate,
-    DiscoveryTrack, DiscoveryTrackCreate, Tag,
+    deterministic_track_id, normalize_url, normalized_track_name, DiscoveryFilter,
+    DiscoveryRelease, DiscoveryReleaseCreate, DiscoveryReleaseUpdate, DiscoveryTrack,
+    DiscoveryTrackCreate, Tag,
 };
 use harmony_ports::{
     CachedStream, DiscoveryFetchedTrack, DiscoveryRepository, PortError, Result, StreamCacheEntry,
 };
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::db::settings_repo::SqliteSettingsRepository;
-use crate::db::Db;
-use crate::services::discovery::adapters::{RealDiscoveryFileSystem, RealHttpClient};
-use crate::services::discovery::{
-    attach_track_tags, repoint_track_junctions, DiscoveryLegacy, DiscoveryPorts,
-    IntoDiscoveryPorts,
-};
+use crate::discovery_sql::{attach_track_tags, repoint_track_junctions};
+use crate::expansion::expand_release_memberships_for;
+use crate::Db;
 
 /// Adapts the app's shared SQLite connection to the discovery ports.
 pub struct SqliteDiscoveryRepository {
@@ -36,41 +32,6 @@ impl SqliteDiscoveryRepository {
         Self {
             conn: db.writer(),
             db,
-        }
-    }
-}
-
-/// Bridge for the legacy writer Arc: builds the three real adapters plus a settings
-/// port from the connection, keeping out-of-scope callers source-compatible.
-impl IntoDiscoveryPorts for Arc<Mutex<Connection>> {
-    fn into_discovery_ports(self, _app_data_dir: &Path) -> DiscoveryPorts {
-        DiscoveryPorts {
-            repo: Arc::new(SqliteDiscoveryRepository::with_db(Db::from_writer(self.clone()))),
-            http: Arc::new(RealHttpClient::new().unwrap_or_default()),
-            files: Arc::new(RealDiscoveryFileSystem),
-            settings: Arc::new(SqliteSettingsRepository::new(self.clone())),
-            legacy: Some(DiscoveryLegacy {
-                db: Db::from_writer(self.clone()),
-                conn: self,
-            }),
-        }
-    }
-}
-
-/// Bridge for the read/write-split handle, used by the composition root and the
-/// background re-import path.
-impl IntoDiscoveryPorts for Db {
-    fn into_discovery_ports(self, _app_data_dir: &Path) -> DiscoveryPorts {
-        let conn = self.writer();
-        DiscoveryPorts {
-            repo: Arc::new(SqliteDiscoveryRepository::with_db(self)),
-            http: Arc::new(RealHttpClient::new().unwrap_or_default()),
-            files: Arc::new(RealDiscoveryFileSystem),
-            settings: Arc::new(SqliteSettingsRepository::new(conn.clone())),
-            legacy: Some(DiscoveryLegacy {
-                db: Db::from_writer(conn.clone()),
-                conn,
-            }),
         }
     }
 }
@@ -180,10 +141,10 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         let mut seen_names = std::collections::HashSet::new();
         if let Some(track_creates) = &create.tracks {
             for tc in track_creates {
-                if !seen_names.insert(crate::models::normalized_track_name(&tc.name)) {
+                if !seen_names.insert(normalized_track_name(&tc.name)) {
                     continue;
                 }
-                let track_id = crate::models::deterministic_track_id(id, &tc.name);
+                let track_id = deterministic_track_id(id, &tc.name);
                 db(conn.execute(
                     "INSERT INTO discovery_tracks (id, release_id, name, position, duration_ms, video_id, url) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                     rusqlite::params![track_id, id, tc.name, tc.position, tc.duration_ms, tc.video_id, tc.url],
@@ -464,7 +425,7 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
 
     fn set_source_page_url_if_absent(&self, release_url: &str, page_url: &str) -> Result<usize> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
-        let normalized = crate::services::discovery::normalize_url(release_url);
+        let normalized = normalize_url(release_url);
         db(conn.execute(
             "UPDATE discovery_releases SET source_page_url = ?1 \
              WHERE url = ?2 AND (source_page_url IS NULL OR source_page_url = '')",
@@ -539,12 +500,12 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
         let mut matched_ids: Vec<String> = Vec::new();
         if let Some(u) = url {
-            let normalized = crate::services::discovery::normalize_url(u);
+            let normalized = normalize_url(u);
             let mut stmt = db(conn.prepare("SELECT id FROM discovery_releases WHERE url = ?1"))?;
             matched_ids.extend(collect(stmt.query_map([&normalized], |row| row.get(0)))?);
         }
         if let Some(p_url) = parent_url {
-            let normalized = crate::services::discovery::normalize_url(p_url);
+            let normalized = normalize_url(p_url);
             let mut stmt = db(conn.prepare("SELECT id FROM discovery_releases WHERE url = ?1"))?;
             matched_ids.extend(collect(stmt.query_map([&normalized], |row| row.get(0)))?);
             let mut stmt =
@@ -580,16 +541,16 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
 
         let mut existing_names: std::collections::HashSet<String> = existing
             .iter()
-            .map(|(name, _)| crate::models::normalized_track_name(name))
+            .map(|(name, _)| normalized_track_name(name))
             .collect();
         let max_position = existing.iter().map(|(_, pos)| *pos).max().unwrap_or(0);
         let mut next_position = max_position + 1;
 
         for track in tracks {
-            if !existing_names.insert(crate::models::normalized_track_name(&track.name)) {
+            if !existing_names.insert(normalized_track_name(&track.name)) {
                 continue;
             }
-            let track_id = crate::models::deterministic_track_id(release_id, &track.name);
+            let track_id = deterministic_track_id(release_id, &track.name);
             db(conn.execute(
                 "INSERT INTO discovery_tracks (id, release_id, name, position, duration_ms, video_id, url) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 rusqlite::params![track_id, release_id, track.name, next_position, track.duration_ms, track.video_id, track.url],
@@ -602,7 +563,7 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
             rusqlite::params![now, release_id],
         ))?;
 
-        if let Err(e) = crate::services::playlist::expand_release_memberships_for(&conn, release_id) {
+        if let Err(e) = expand_release_memberships_for(&conn, release_id) {
             log::warn!("discovery: playlist expansion after adding tracks failed: {e}");
         }
         Ok(())
@@ -621,7 +582,7 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
 
         let mut existing_names: Vec<String> = existing
             .iter()
-            .map(|(n, _)| crate::models::normalized_track_name(n))
+            .map(|(n, _)| normalized_track_name(n))
             .collect();
         let mut next_position = existing.iter().map(|(_, p)| *p).max().unwrap_or(0) + 1;
 
@@ -634,7 +595,7 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         .map_err(dbe)?;
         let mut target_track_ids: std::collections::HashMap<String, String> = rows
             .into_iter()
-            .map(|(id, name)| (crate::models::normalized_track_name(&name), id))
+            .map(|(id, name)| (normalized_track_name(&name), id))
             .collect();
 
         let target_notes: Option<String> = db(conn.query_row(
@@ -668,9 +629,9 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
                 .map_err(dbe)?;
 
             for (source_track_id, name, _, duration_ms, video_id, url) in &source_tracks {
-                let normalized = crate::models::normalized_track_name(name);
+                let normalized = normalized_track_name(name);
                 if !existing_names.contains(&normalized) {
-                    let track_id = crate::models::deterministic_track_id(target_id, name);
+                    let track_id = deterministic_track_id(target_id, name);
                     db(conn.execute(
                         "INSERT INTO discovery_tracks (id, release_id, name, position, duration_ms, video_id, url) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                         rusqlite::params![track_id, target_id, name, next_position, duration_ms, video_id, url],
@@ -1236,14 +1197,15 @@ mod tests {
     use rusqlite::Connection;
 
     use super::SqliteDiscoveryRepository;
+    use crate::Db;
 
     fn repository() -> SqliteDiscoveryRepository {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
-        for migration in crate::db::schema::get_migrations() {
+        for migration in crate::schema::get_migrations() {
             conn.execute_batch(migration.sql).unwrap();
         }
-        SqliteDiscoveryRepository::with_db(crate::db::Db::from_writer(Arc::new(Mutex::new(conn))))
+        SqliteDiscoveryRepository::with_db(Db::from_writer(Arc::new(Mutex::new(conn))))
     }
 
     #[test]

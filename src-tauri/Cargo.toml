@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = [".", "crates/harmony-domain", "crates/harmony-codec", "crates/harmony-ports"]
+members = [".", "crates/harmony-domain", "crates/harmony-codec", "crates/harmony-ports", "crates/harmony-error", "crates/harmony-db"]
 
 [package]
 description = "Music manager for old-school DJs"
@@ -92,6 +92,10 @@ harmony-domain = { path = "crates/harmony-domain" }
 harmony-codec = { path = "crates/harmony-codec" }
 # Ports are IO-free contracts; the app crate supplies the SQLite adapters.
 harmony-ports = { path = "crates/harmony-ports" }
+# Shared error type, including the port/database conversions.
+harmony-error = { path = "crates/harmony-error" }
+# SQLite persistence adapters; the app crate is the only composition root.
+harmony-db = { path = "crates/harmony-db" }
 
 # Utilities
 uuid = { version = "1.19.0", features = ["v4", "v5", "serde"] }

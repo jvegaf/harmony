@@ -16,7 +16,6 @@ pub mod library;
 pub mod media_controls;
 pub mod playlist;
 pub mod settings;
-pub mod smart_rules;
 pub mod tag;
 pub mod tagger;
 // Pure Rust NML import (S3): no platform-specific dependency.

@@ -6,7 +6,6 @@ use harmony_domain::{Cue, CueType};
 use harmony_ports::{CueRepository, PortError, Result};
 use rusqlite::Connection;
 
-use crate::services::cue::IntoCueRepository;
 
 /// Adapts the app's shared SQLite connection to the cue port.
 pub struct SqliteCueRepository {
@@ -117,11 +116,5 @@ impl CueRepository for SqliteCueRepository {
             .map_err(|e| PortError::Database(e.to_string()))?;
         tx.commit().map_err(|e| PortError::Database(e.to_string()))?;
         Ok(())
-    }
-}
-
-impl IntoCueRepository for Arc<Mutex<Connection>> {
-    fn into_cue_repository(self) -> Arc<dyn CueRepository> {
-        Arc::new(SqliteCueRepository::new(self))
     }
 }

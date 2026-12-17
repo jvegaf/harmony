@@ -9,7 +9,6 @@ use harmony_domain::{Tag, TagCategory};
 use harmony_ports::{PortError, Result, TagRepository};
 use rusqlite::Connection;
 
-use crate::services::tag::IntoTagsRepository;
 
 /// Adapts the app's shared SQLite connection to the tag port.
 pub struct SqliteTagRepository {
@@ -48,12 +47,6 @@ fn map_tag(row: &rusqlite::Row<'_>) -> rusqlite::Result<Tag> {
         color: row.get(3)?,
         sort_order: row.get(4)?,
     })
-}
-
-impl IntoTagsRepository for Arc<Mutex<Connection>> {
-    fn into_tags_repository(self) -> Arc<dyn TagRepository> {
-        Arc::new(SqliteTagRepository::new(self))
-    }
 }
 
 impl TagRepository for SqliteTagRepository {

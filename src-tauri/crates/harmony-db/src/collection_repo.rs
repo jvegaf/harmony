@@ -5,7 +5,6 @@
 //! service code.
 
 use std::collections::HashSet;
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use harmony_domain::{
@@ -18,8 +17,7 @@ use harmony_ports::{
 };
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::services::collection::{CollectionPorts, IntoCollectionPorts};
-use crate::services::discovery::normalize_url;
+use harmony_domain::normalize_url;
 
 /// Adapts the app's shared SQLite connection to the collection port.
 pub struct SqliteCollectionRepository {
@@ -108,15 +106,6 @@ fn map_track_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<TrackMatchRow> {
 
 fn not_found(id: &str) -> PortError {
     PortError::Discovery(format!("Collection account not found: {id}"))
-}
-
-impl IntoCollectionPorts for Arc<Mutex<Connection>> {
-    fn into_collection_ports(self, _app_data_dir: &Path) -> CollectionPorts {
-        CollectionPorts {
-            repo: Arc::new(SqliteCollectionRepository::new(self.clone())),
-            legacy: Some(self),
-        }
-    }
 }
 
 impl CollectionRepository for SqliteCollectionRepository {

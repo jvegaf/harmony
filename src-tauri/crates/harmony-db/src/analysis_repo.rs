@@ -9,7 +9,6 @@ use harmony_domain::{Tag, Track};
 use harmony_ports::{AnalysisRepository, PortError, Result};
 use rusqlite::{params, Connection};
 
-use crate::services::analysis::{AnalysisPorts, IntoAnalysisPorts};
 
 /// Adapts the app's shared SQLite connection to the analysis port.
 pub struct SqliteAnalysisRepository {
@@ -222,15 +221,5 @@ impl AnalysisRepository for SqliteAnalysisRepository {
             params![key, track_id],
         ))?;
         Ok(())
-    }
-}
-
-impl IntoAnalysisPorts for Arc<Mutex<Connection>> {
-    fn into_analysis_ports(self) -> AnalysisPorts {
-        let repo: Arc<dyn AnalysisRepository> = Arc::new(SqliteAnalysisRepository::new(self.clone()));
-        AnalysisPorts {
-            repo,
-            legacy: Some(self),
-        }
     }
 }

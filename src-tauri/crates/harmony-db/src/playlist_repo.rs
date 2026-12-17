@@ -8,8 +8,8 @@ use harmony_domain::{
 use harmony_ports::{PlaylistMember, PortError, Result};
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::services::discovery::attach_track_tags;
-use crate::services::smart_rules;
+use crate::discovery_sql::attach_track_tags;
+use crate::smart_rules;
 
 /// Adapts the app's shared SQLite connection to the playlist port.
 pub struct SqlitePlaylistRepository {
@@ -1114,10 +1114,4 @@ fn touch_playlist(conn: &Connection, playlist_id: &str, now: &str) -> Result<()>
         rusqlite::params![now, playlist_id],
     ))?;
     Ok(())
-}
-
-impl crate::services::playlist::IntoPlaylistRepository for Arc<Mutex<Connection>> {
-    fn into_playlist_repository(self) -> Arc<dyn harmony_ports::PlaylistRepository> {
-        Arc::new(SqlitePlaylistRepository::new(self))
-    }
 }

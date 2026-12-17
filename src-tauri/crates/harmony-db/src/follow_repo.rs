@@ -13,8 +13,7 @@ use harmony_ports::{
 };
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::services::discovery::{detect_source_type, normalize_url};
-use crate::services::follow::{FollowPorts, IntoFollowPorts};
+use harmony_domain::{detect_source_type, normalize_url};
 
 /// Adapts the app's shared SQLite connection to the follow port.
 pub struct SqliteFollowRepository {
@@ -89,15 +88,6 @@ fn map_source_to_check(row: &rusqlite::Row<'_>) -> rusqlite::Result<SourceToChec
 /// renders the same text.
 fn not_found(id: &str) -> PortError {
     PortError::Discovery(format!("Followed source not found: {id}"))
-}
-
-impl IntoFollowPorts for Arc<Mutex<Connection>> {
-    fn into_follow_ports(self, _app_data_dir: &std::path::Path) -> FollowPorts {
-        FollowPorts {
-            repo: Arc::new(SqliteFollowRepository::new(self.clone())),
-            legacy: Some(self),
-        }
-    }
 }
 
 impl FollowRepository for SqliteFollowRepository {

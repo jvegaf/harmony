@@ -18,8 +18,8 @@
 
 use rusqlite::Connection;
 
-use super::normalize_url;
-use crate::error::Result;
+use harmony_domain::normalize_url;
+use harmony_error::Result;
 
 /// The discovery-release fields the sweep reads and folds. Single consumer:
 /// `renormalize_release_urls`.
@@ -231,7 +231,7 @@ mod tests {
     fn mem_db() -> Connection {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
-        for migration in crate::db::schema::get_migrations() {
+        for migration in crate::schema::get_migrations() {
             conn.execute_batch(migration.sql).unwrap();
         }
         conn

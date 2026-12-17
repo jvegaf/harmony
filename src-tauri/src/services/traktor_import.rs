@@ -86,14 +86,91 @@ pub(crate) trait IntoTraktorImportRepository {
     ) -> Arc<dyn TraktorImportRepository>;
 }
 
+/// Composition of the SQLite write adapter with the library/cue/playlist services.
+/// The persistence crate owns the two direct SQL writes; this app-level adapter keeps
+/// the service-only delegation behavior unchanged.
+pub(crate) struct SqliteTraktorRepository {
+    writer: crate::db::traktor_repo::SqliteTraktorWriter,
+    library: LibraryService,
+    cues: super::CueService,
+    playlists: super::PlaylistService,
+}
+
+impl SqliteTraktorRepository {
+    pub(crate) fn new(conn: Arc<Mutex<Connection>>, library: LibraryService) -> Self {
+        Self {
+            writer: crate::db::traktor_repo::SqliteTraktorWriter::new(conn.clone()),
+            cues: super::CueService::new(conn.clone()),
+            playlists: super::PlaylistService::new(conn),
+            library,
+        }
+    }
+}
+
+impl TraktorImportRepository for SqliteTraktorRepository {
+    fn insert_track(&self, track: &harmony_domain::Track) -> harmony_ports::Result<()> {
+        self.writer.insert_track(track)
+    }
+
+    fn apply_track_fields(
+        &self,
+        id: &str,
+        fields: &TraktorTrackFields,
+    ) -> harmony_ports::Result<()> {
+        self.writer.apply_track_fields(id, fields)
+    }
+
+    fn find_track_by_file_path(&self, path: &str) -> harmony_ports::Result<Option<harmony_domain::Track>> {
+        Ok(self.library.find_track_by_file_path(path)?)
+    }
+
+    fn find_track_by_hash(&self, hash: &str) -> harmony_ports::Result<Option<harmony_domain::Track>> {
+        Ok(self.library.find_track_by_hash(hash)?)
+    }
+
+    fn build_track_from_file(
+        &self,
+        path: &Path,
+        hash: String,
+    ) -> harmony_ports::Result<harmony_domain::Track> {
+        Ok(self.library.build_track_from_file(path, hash)?)
+    }
+
+    fn replace_cues_for_track(
+        &self,
+        track_id: &str,
+        cues: Vec<harmony_domain::Cue>,
+    ) -> harmony_ports::Result<Vec<harmony_domain::Cue>> {
+        Ok(self.cues.replace_cues_for_track(track_id, cues)?)
+    }
+
+    fn ensure_playlist(
+        &self,
+        name: &str,
+        parent_id: Option<&str>,
+        is_folder: bool,
+        context: &str,
+    ) -> harmony_ports::Result<harmony_domain::Playlist> {
+        Ok(self
+            .playlists
+            .ensure_playlist(name, parent_id, is_folder, context)?)
+    }
+
+    fn replace_tracks(
+        &self,
+        playlist_id: &str,
+        track_ids: Vec<String>,
+    ) -> harmony_ports::Result<usize> {
+        Ok(self.playlists.replace_tracks(playlist_id, track_ids)?)
+    }
+}
+
 impl IntoTraktorImportRepository for Arc<Mutex<Connection>> {
     fn into_traktor_import_repository(
         self,
         library: LibraryService,
     ) -> Arc<dyn TraktorImportRepository> {
-        Arc::new(crate::db::traktor_repo::SqliteTraktorRepository::new(
-            self, library,
-        ))
+        Arc::new(SqliteTraktorRepository::new(self, library))
     }
 }
 

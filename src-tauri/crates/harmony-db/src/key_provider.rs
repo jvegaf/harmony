@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use crate::error::{HarmonyError, Result};
+use harmony_error::{HarmonyError, Result};
 
 /// Resolves the SQLCipher passphrase, retrieving the persisted key or generating and
 /// storing a new one on first launch.

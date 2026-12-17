@@ -17,7 +17,7 @@
 use rusqlite::Connection;
 use std::sync::{Arc, Condvar, Mutex};
 
-use crate::error::{HarmonyError, Result};
+use harmony_error::{HarmonyError, Result};
 
 #[derive(Clone)]
 pub struct Db {

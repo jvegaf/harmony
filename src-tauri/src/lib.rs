@@ -1,7 +1,11 @@
 mod bootstrap;
 mod commands;
-mod db;
-mod error;
+// The persistence layer now lives in the harmony-db workspace crate; keep every
+// existing `crate::db::…` path resolving through this re-export.
+pub use harmony_db as db;
+// The error type now lives in the harmony-error workspace crate; keep every
+// existing `crate::error::…` path resolving through this re-export.
+pub use harmony_error as error;
 // The native application menu.
 mod menu;
 // The models module now lives in the harmony-domain workspace crate; keep every

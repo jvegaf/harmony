@@ -1,33 +1,20 @@
-//! SQLite adapter for [`TraktorImportRepository`]. The two direct writes own their SQL;
-//! the remaining calls delegate to the already-ported library/cue/playlist services.
+//! The two direct SQL writes used by Traktor NML import. The remaining port methods
+//! are assembled in the app crate from the library/cue/playlist services, so this
+//! persistence crate never depends on a service.
 
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use harmony_domain::{Cue, Playlist, Track};
-use harmony_ports::{
-    PortError, Result, TraktorGrid, TraktorImportRepository, TraktorTrackFields,
-};
+use harmony_domain::Track;
+use harmony_ports::{PortError, Result, TraktorGrid, TraktorTrackFields};
 use rusqlite::Connection;
 
-use crate::services::library::LibraryService;
-use crate::services::{CueService, PlaylistService};
-
-pub struct SqliteTraktorRepository {
+pub struct SqliteTraktorWriter {
     conn: Arc<Mutex<Connection>>,
-    library: LibraryService,
-    cues: CueService,
-    playlists: PlaylistService,
 }
 
-impl SqliteTraktorRepository {
-    pub fn new(conn: Arc<Mutex<Connection>>, library: LibraryService) -> Self {
-        Self {
-            cues: CueService::new(conn.clone()),
-            playlists: PlaylistService::new(conn.clone()),
-            conn,
-            library,
-        }
+impl SqliteTraktorWriter {
+    pub fn new(conn: Arc<Mutex<Connection>>) -> Self {
+        Self { conn }
     }
 }
 
@@ -35,16 +22,16 @@ fn dbe(error: rusqlite::Error) -> PortError {
     PortError::Database(error.to_string())
 }
 
-impl TraktorImportRepository for SqliteTraktorRepository {
-    fn insert_track(&self, track: &Track) -> Result<()> {
+impl SqliteTraktorWriter {
+    pub fn insert_track(&self, track: &Track) -> Result<()> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
         let tx = conn.unchecked_transaction().map_err(dbe)?;
-        LibraryService::insert_track_in(&tx, track)?;
+        crate::library_repo::insert_track_row(&tx, track)?;
         tx.commit().map_err(dbe)?;
         Ok(())
     }
 
-    fn apply_track_fields(&self, id: &str, fields: &TraktorTrackFields) -> Result<()> {
+    pub fn apply_track_fields(&self, id: &str, fields: &TraktorTrackFields) -> Result<()> {
         if fields.is_empty() {
             return Ok(());
         }
@@ -109,37 +96,5 @@ impl TraktorImportRepository for SqliteTraktorRepository {
         tx.execute(&sql, refs.as_slice()).map_err(dbe)?;
         tx.commit().map_err(dbe)?;
         Ok(())
-    }
-
-    fn find_track_by_file_path(&self, path: &str) -> Result<Option<Track>> {
-        Ok(self.library.find_track_by_file_path(path)?)
-    }
-
-    fn find_track_by_hash(&self, hash: &str) -> Result<Option<Track>> {
-        Ok(self.library.find_track_by_hash(hash)?)
-    }
-
-    fn build_track_from_file(&self, path: &Path, hash: String) -> Result<Track> {
-        Ok(self.library.build_track_from_file(path, hash)?)
-    }
-
-    fn replace_cues_for_track(&self, track_id: &str, cues: Vec<Cue>) -> Result<Vec<Cue>> {
-        Ok(self.cues.replace_cues_for_track(track_id, cues)?)
-    }
-
-    fn ensure_playlist(
-        &self,
-        name: &str,
-        parent_id: Option<&str>,
-        is_folder: bool,
-        context: &str,
-    ) -> Result<Playlist> {
-        Ok(self
-            .playlists
-            .ensure_playlist(name, parent_id, is_folder, context)?)
-    }
-
-    fn replace_tracks(&self, playlist_id: &str, track_ids: Vec<String>) -> Result<usize> {
-        Ok(self.playlists.replace_tracks(playlist_id, track_ids)?)
     }
 }
