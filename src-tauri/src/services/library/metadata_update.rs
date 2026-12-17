@@ -260,22 +260,6 @@ fn apply_nullable<T: Clone>(value: &mut Option<T>, patch: &MetadataField<T>) {
     }
 }
 
-impl TrackMetadataPatch {
-    fn has_embedded_edits(&self) -> bool {
-        !matches!(&self.title, MetadataField::Unchanged)
-            || !matches!(&self.artist, MetadataField::Unchanged)
-            || !matches!(&self.album, MetadataField::Unchanged)
-            || !matches!(&self.year, MetadataField::Unchanged)
-            || !matches!(&self.genre, MetadataField::Unchanged)
-            || !matches!(&self.label, MetadataField::Unchanged)
-            || !matches!(&self.catalog_number, MetadataField::Unchanged)
-            || !matches!(&self.url, MetadataField::Unchanged)
-            || !matches!(&self.bpm, MetadataField::Unchanged)
-            || !matches!(&self.key, MetadataField::Unchanged)
-            || !matches!(&self.embedded_artwork, MetadataField::Unchanged)
-    }
-}
-
 #[cfg(test)]
 #[path = "../../test_utils.rs"]
 mod test_utils;

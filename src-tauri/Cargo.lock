@@ -1962,6 +1962,7 @@ dependencies = [
  "chrono",
  "env_logger",
  "flate2",
+ "harmony-domain",
  "image",
  "lofty",
  "log",
@@ -1996,6 +1997,16 @@ dependencies = [
  "uuid",
  "walkdir",
  "zune-core",
+]
+
+[[package]]
+name = "harmony-domain"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]

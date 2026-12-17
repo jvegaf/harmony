@@ -4,7 +4,9 @@ mod db;
 mod error;
 // The native application menu.
 mod menu;
-mod models;
+// The models module now lives in the harmony-domain workspace crate; keep every
+// existing `crate::models::…` path resolving through this re-export.
+pub use harmony_domain as models;
 mod proxy;
 mod services;
 mod updater;

@@ -1,3 +1,7 @@
+[workspace]
+resolver = "2"
+members = [".", "crates/harmony-domain"]
+
 [package]
 description = "Music manager for old-school DJs"
 version = "1.7.0"
@@ -81,6 +85,9 @@ axum = "0.7"
 
 # Regex
 regex = "1"
+
+# Domain types (models) live in their own workspace crate.
+harmony-domain = { path = "crates/harmony-domain" }
 
 # Utilities
 uuid = { version = "1.19.0", features = ["v4", "v5", "serde"] }
