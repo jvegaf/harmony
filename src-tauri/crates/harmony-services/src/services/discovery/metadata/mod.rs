@@ -59,7 +59,7 @@ pub(super) fn is_compilation(artist: &Option<String>) -> bool {
     )
 }
 
-pub(crate) fn build_client() -> Result<Arc<dyn HttpClient>> {
+pub fn build_client() -> Result<Arc<dyn HttpClient>> {
     Ok(Arc::new(RealHttpClient::new()?))
 }
 
@@ -235,6 +235,7 @@ pub async fn scan_page_with(
 // Re-exports for streams.rs, n_transform.rs, and commands/discovery.rs
 pub(crate) use youtube::{
     extract_playlist_videos, extract_query_param, fetch_yt_player_response_with_config,
-    jittered_delay, parse_youtube_url, parse_yt_initial_data, reset_yt_session_with,
-    yt_session_with, YtClientConfig, YT_CLIENTS,
+    parse_youtube_url, parse_yt_initial_data, reset_yt_session_with, yt_session_with,
+    YtClientConfig, YT_CLIENTS,
 };
+pub use youtube::jittered_delay;

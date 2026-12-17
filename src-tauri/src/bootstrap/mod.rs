@@ -86,28 +86,6 @@ impl crate::services::analysis::IntoAnalysisPorts for Arc<Mutex<rusqlite::Connec
     }
 }
 
-impl crate::services::collection::IntoCollectionPorts for Arc<Mutex<rusqlite::Connection>> {
-    fn into_collection_ports(self, _app_data_dir: &std::path::Path) -> CollectionPorts {
-        CollectionPorts {
-            repo: Arc::new(crate::db::collection_repo::SqliteCollectionRepository::new(
-                self.clone(),
-            )),
-            legacy: Some(self),
-        }
-    }
-}
-
-impl crate::services::follow::IntoFollowPorts for Arc<Mutex<rusqlite::Connection>> {
-    fn into_follow_ports(self, _app_data_dir: &std::path::Path) -> FollowPorts {
-        FollowPorts {
-            repo: Arc::new(crate::db::follow_repo::SqliteFollowRepository::new(
-                self.clone(),
-            )),
-            legacy: Some(self),
-        }
-    }
-}
-
 impl crate::services::export::IntoExportRepository for Arc<Mutex<rusqlite::Connection>> {
     fn into_export_repository(self) -> Arc<dyn ExportRepository> {
         Arc::new(crate::db::export_repo::SqliteExportRepository::new(self))
@@ -123,43 +101,6 @@ impl crate::services::export::IntoExportPorts for Arc<Mutex<rusqlite::Connection
             repo,
             files: Arc::new(RealExportFileSystem),
             device: Arc::new(RealExportDevice),
-        }
-    }
-}
-
-impl crate::services::discovery::IntoDiscoveryPorts for Arc<Mutex<rusqlite::Connection>> {
-    fn into_discovery_ports(self, _app_data_dir: &std::path::Path) -> DiscoveryPorts {
-        DiscoveryPorts {
-            repo: Arc::new(crate::db::discovery_repo::SqliteDiscoveryRepository::with_db(
-                crate::db::Db::from_writer(self.clone()),
-            )),
-            http: Arc::new(RealHttpClient::new().unwrap_or_default()),
-            files: Arc::new(RealDiscoveryFileSystem),
-            settings: Arc::new(crate::db::settings_repo::SqliteSettingsRepository::new(
-                self.clone(),
-            )),
-            legacy: Some(DiscoveryLegacy {
-                db: crate::db::Db::from_writer(self.clone()),
-                conn: self,
-            }),
-        }
-    }
-}
-
-impl crate::services::discovery::IntoDiscoveryPorts for crate::db::Db {
-    fn into_discovery_ports(self, _app_data_dir: &std::path::Path) -> DiscoveryPorts {
-        let conn = self.writer();
-        DiscoveryPorts {
-            repo: Arc::new(crate::db::discovery_repo::SqliteDiscoveryRepository::with_db(self)),
-            http: Arc::new(RealHttpClient::new().unwrap_or_default()),
-            files: Arc::new(RealDiscoveryFileSystem),
-            settings: Arc::new(crate::db::settings_repo::SqliteSettingsRepository::new(
-                conn.clone(),
-            )),
-            legacy: Some(DiscoveryLegacy {
-                db: crate::db::Db::from_writer(conn.clone()),
-                conn,
-            }),
         }
     }
 }

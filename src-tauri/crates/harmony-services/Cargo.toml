@@ -8,6 +8,7 @@ harmony-domain = { path = "../harmony-domain" }
 harmony-ports = { path = "../harmony-ports" }
 harmony-error = { path = "../harmony-error" }
 harmony-db = { path = "../harmony-db" }
+base64 = "0.22"
 blake3 = "1.8.2"
 chrono = { version = "0.4.42", features = ["serde"] }
 image = { version = "0.25.9", default-features = false, features = [
@@ -17,15 +18,21 @@ image = { version = "0.25.9", default-features = false, features = [
 ] }
 lofty = { version = "0.22.4" }
 log = "0.4.29"
+regex = "1"
+reqwest = { version = "0.12", features = ["json", "stream", "cookies"] }
+rand = "0.9"
 raw-window-handle = { version = "0.6" }
 # Legacy construction bridges accept the app's shared SQLite connection.
 rusqlite = { version = "0.38.0", features = [
   "bundled-sqlcipher-vendored-openssl",
 ] }
+serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.145"
 souvlaki = { version = "0.8" }
 sysinfo = { version = "0.37.2" }
 tauri = "2.11"
+tauri-plugin-notification = "2"
+tokio = { version = "1.48.0", features = ["full"] }
 uuid = { version = "1.19.0", features = ["v4", "v5", "serde"] }
 
 [dev-dependencies]

@@ -261,7 +261,7 @@ pub(crate) fn parse_visitor_data(html: &str) -> Option<String> {
 
 /// Generate a randomized delay with jitter around a base duration.
 /// Returns a `Duration` of `base_ms ± (0..base_ms/2)`, clamped to a minimum of 500ms.
-pub(crate) fn jittered_delay(base_ms: u64) -> Duration {
+pub fn jittered_delay(base_ms: u64) -> Duration {
     use rand::Rng;
     let jitter = rand::rng().random_range(0..=(base_ms / 2));
     let delay = if rand::rng().random_bool(0.5) {

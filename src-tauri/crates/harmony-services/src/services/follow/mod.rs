@@ -11,6 +11,7 @@
 
 mod crud;
 pub mod diff;
+mod legacy_ports;
 #[cfg(test)]
 mod fake_tests;
 pub mod watch;

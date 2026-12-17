@@ -1,6 +1,9 @@
 //! Service modules that can live above the lower workspace crates only.
 
 mod legacy_ports;
+pub mod collection;
+pub mod discovery;
+pub mod follow;
 pub mod watch_gate;
 pub mod hash;
 pub mod tag;
@@ -9,6 +12,7 @@ pub mod settings;
 pub mod ui_zoom;
 
 pub use settings::SettingsService;
+pub use artwork::ArtworkService;
 pub mod file_tags;
 pub mod artwork;
 pub mod diagnostics;

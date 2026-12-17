@@ -1,6 +1,7 @@
 pub mod adapters;
 mod artwork_cache;
 mod audio_cache;
+mod legacy_ports;
 #[cfg(test)]
 mod fake_tests;
 mod release_crud;
@@ -185,7 +186,7 @@ impl DiscoveryService {
 /// origin; SoundCloud → the profile (first path segment); everything else → the
 /// normalized URL. Stored on imported releases as `source_page_url` so a label follow
 /// matches every release scanned from the page, even those on other artist subdomains.
-pub(crate) fn followable_page_url(page_url: &str, source_type: &str) -> Option<String> {
+pub fn followable_page_url(page_url: &str, source_type: &str) -> Option<String> {
     harmony_domain::followable_page_url(page_url, source_type)
 }
 
@@ -196,11 +197,11 @@ pub(crate) fn followable_page_url(page_url: &str, source_type: &str) -> Option<S
 /// - Drops the query string entirely on Bandcamp-shaped `/album/`+`/track/` paths
 ///   (never identity-bearing there — label pages link with `?label=…&tab=music`)
 /// - Removes common tracking query parameters everywhere else
-pub(crate) fn normalize_url(url: &str) -> String {
+pub fn normalize_url(url: &str) -> String {
     harmony_domain::normalize_url(url)
 }
 
-pub(crate) fn detect_source_type(url: &str) -> String {
+pub fn detect_source_type(url: &str) -> String {
     harmony_domain::detect_source_type(url)
 }
 

@@ -42,6 +42,12 @@ impl NsigSolverState {
     }
 }
 
+impl Default for NsigSolverState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Transform the `n` query parameter in a YouTube CDN stream URL.
 /// Non-fatal: returns original URL on any failure.
 ///
