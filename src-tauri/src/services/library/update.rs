@@ -1,11 +1,10 @@
 use super::*;
-use crate::services::library::roots;
 use std::path::PathBuf;
 
 impl LibraryService {
-    /// Helper: write BPM/key changes back to the audio file after DB update.
+    /// Write BPM/key changes back to the audio file after the DB update.
     fn write_file_meta_to_path(
-        file_tags: &FileTagsService,
+        &self,
         file_path: &str,
         bpm: Option<f64>,
         key: Option<&str>,
@@ -15,100 +14,22 @@ impl LibraryService {
         }
 
         let path = PathBuf::from(file_path);
-        if !path.exists() {
+        if !self.files.exists(&path) {
             log::debug!("Skipping file tag write – file not found: {path:?}");
             return Ok(());
         }
 
-        file_tags.write_bpm_and_key(&path, bpm.unwrap_or(0.0), key)
+        Ok(self
+            .audio_writer
+            .write_bpm_and_key(&path, bpm.unwrap_or(0.0), key)?)
     }
 
     pub fn update_track(&self, id: &str, update: TrackUpdate) -> Result<Track> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
+        self.writes.update_track(id, &update)?;
 
-        let now = chrono::Utc::now().to_rfc3339();
-
-        // Build update query dynamically based on provided fields
-        let mut updates: Vec<String> = vec!["date_modified = ?1".to_string()];
-        let mut params: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(now)];
-        let mut param_idx = 2;
-
-        if let Some(ref title) = update.title {
-            updates.push(format!("title = ?{param_idx}"));
-            params.push(Box::new(title.clone()));
-            param_idx += 1;
-        }
-        if let Some(ref artist) = update.artist {
-            updates.push(format!("artist = ?{param_idx}"));
-            params.push(Box::new(artist.clone()));
-            param_idx += 1;
-        }
-        if let Some(ref album) = update.album {
-            updates.push(format!("album = ?{param_idx}"));
-            params.push(Box::new(album.clone()));
-            param_idx += 1;
-        }
-        if let Some(year) = update.year {
-            updates.push(format!("year = ?{param_idx}"));
-            params.push(Box::new(year));
-            param_idx += 1;
-        }
-        if let Some(ref genre) = update.genre {
-            updates.push(format!("genre = ?{param_idx}"));
-            params.push(Box::new(genre.clone()));
-            param_idx += 1;
-        }
-        if let Some(ref label) = update.label {
-            updates.push(format!("label = ?{param_idx}"));
-            params.push(Box::new(label.clone()));
-            param_idx += 1;
-        }
-        if let Some(ref url) = update.url {
-            updates.push(format!("url = ?{param_idx}"));
-            params.push(Box::new(url.clone()));
-            param_idx += 1;
-        }
-        if let Some(bpm) = update.bpm {
-            updates.push(format!("bpm = ?{param_idx}"));
-            params.push(Box::new(bpm));
-            param_idx += 1;
-        }
-        if let Some(ref key) = update.key {
-            updates.push(format!("key = ?{param_idx}"));
-            params.push(Box::new(key.clone()));
-            param_idx += 1;
-        }
-        if let Some(rating) = update.rating {
-            updates.push(format!("rating = ?{param_idx}"));
-            params.push(Box::new(rating));
-            param_idx += 1;
-        }
-
-        params.push(Box::new(id.to_string()));
-
-        let sql = format!(
-            "UPDATE tracks SET {} WHERE id = ?{}",
-            updates.join(", "),
-            param_idx
-        );
-
-        let params_refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
-
-        conn.execute(&sql, params_refs.as_slice())?;
-
-        drop(conn);
-
-        // Get the track to access its file path for writing metadata to the audio file
+        // Get the track to access its file path for writing metadata to the audio file.
         let track = self.get_track(id)?;
-
-        // Persist BPM/key to the audio file if either was provided.
-        let _ = Self::write_file_meta_to_path(
-            &self.file_tags,
-            &track.file_path,
-            update.bpm,
-            update.key.as_deref(),
-        );
-
+        let _ = self.write_file_meta_to_path(&track.file_path, update.bpm, update.key.as_deref());
         Ok(track)
     }
 
@@ -117,95 +38,13 @@ impl LibraryService {
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        let now = chrono::Utc::now().to_rfc3339();
-
-        // Build update query dynamically based on provided fields
-        let mut updates: Vec<String> = vec!["date_modified = ?1".to_string()];
-        let mut params: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(now)];
-        let mut param_idx = 2;
-
-        if let Some(ref title) = update.title {
-            updates.push(format!("title = ?{param_idx}"));
-            params.push(Box::new(title.clone()));
-            param_idx += 1;
-        }
-        if let Some(ref artist) = update.artist {
-            updates.push(format!("artist = ?{param_idx}"));
-            params.push(Box::new(artist.clone()));
-            param_idx += 1;
-        }
-        if let Some(ref album) = update.album {
-            updates.push(format!("album = ?{param_idx}"));
-            params.push(Box::new(album.clone()));
-            param_idx += 1;
-        }
-        if let Some(year) = update.year {
-            updates.push(format!("year = ?{param_idx}"));
-            params.push(Box::new(year));
-            param_idx += 1;
-        }
-        if let Some(ref genre) = update.genre {
-            updates.push(format!("genre = ?{param_idx}"));
-            params.push(Box::new(genre.clone()));
-            param_idx += 1;
-        }
-        if let Some(ref label) = update.label {
-            updates.push(format!("label = ?{param_idx}"));
-            params.push(Box::new(label.clone()));
-            param_idx += 1;
-        }
-        if let Some(ref url) = update.url {
-            updates.push(format!("url = ?{param_idx}"));
-            params.push(Box::new(url.clone()));
-            param_idx += 1;
-        }
-        if let Some(bpm) = update.bpm {
-            updates.push(format!("bpm = ?{param_idx}"));
-            params.push(Box::new(bpm));
-            param_idx += 1;
-        }
-        if let Some(ref key) = update.key {
-            updates.push(format!("key = ?{param_idx}"));
-            params.push(Box::new(key.clone()));
-            param_idx += 1;
-        }
-        if let Some(rating) = update.rating {
-            updates.push(format!("rating = ?{param_idx}"));
-            params.push(Box::new(rating));
-            param_idx += 1;
-        }
-
-        // Build placeholders for track IDs
-        let placeholders: Vec<String> = ids
-            .iter()
-            .enumerate()
-            .map(|(i, _)| format!("?{}", param_idx + i))
-            .collect();
-
-        for id in &ids {
-            params.push(Box::new(id.clone()));
-        }
-
-        let sql = format!(
-            "UPDATE tracks SET {} WHERE id IN ({})",
-            updates.join(", "),
-            placeholders.join(", ")
-        );
-
-        let params_refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
-        conn.execute(&sql, params_refs.as_slice())?;
-
-        drop(conn);
+        self.writes.update_tracks(&ids, &update)?;
 
         // Return all updated tracks, writing BPM/key to audio files along the way.
         let mut updated_tracks = Vec::new();
         for id in &ids {
             if let Ok(track) = self.get_track(id) {
-                let _ = Self::write_file_meta_to_path(
-                    &self.file_tags,
+                let _ = self.write_file_meta_to_path(
                     &track.file_path,
                     update.bpm,
                     update.key.as_deref(),
@@ -213,7 +52,6 @@ impl LibraryService {
                 updated_tracks.push(track);
             }
         }
-
         Ok(updated_tracks)
     }
 
@@ -222,86 +60,33 @@ impl LibraryService {
         if track_ids.is_empty() {
             return Ok(());
         }
-
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
         let now = chrono::Utc::now().to_rfc3339();
-
-        let placeholders: Vec<String> = track_ids
-            .iter()
-            .enumerate()
-            .map(|(i, _)| format!("?{}", i + 3))
-            .collect();
-
-        let sql = format!(
-            "UPDATE tracks SET color = ?1, date_modified = ?2 WHERE id IN ({})",
-            placeholders.join(", ")
-        );
-
-        let mut params: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(color), Box::new(now)];
-
-        for id in &track_ids {
-            params.push(Box::new(id.clone()));
-        }
-
-        let params_refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
-        conn.execute(&sql, params_refs.as_slice())?;
-
-        Ok(())
+        Ok(self.writes.set_colors(&track_ids, color.as_deref(), &now)?)
     }
 
     /// Remove tracks from the library. When `delete_files` is true, the resolved audio
     /// files are also removed from disk on a best-effort basis AFTER the DB rows are gone.
     pub fn delete_tracks(&self, ids: Vec<String>, delete_files: bool) -> Result<()> {
-        // Delete artwork files for each track
         for id in &ids {
-            self.artwork_service.delete(id);
+            self.artwork.delete(id);
         }
 
-        // The guard must be released before any fs call, so the resolved paths are
-        // computed inside the DB block and the removal happens after it closes.
+        // Resolve paths while the rows still exist, then delete the rows, then touch the
+        // filesystem — the same order as before the port split.
         let paths_to_delete = {
-            let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-            let placeholders: Vec<String> = ids
-                .iter()
-                .enumerate()
-                .map(|(i, _)| format!("?{}", i + 1))
-                .collect();
-
-            let params_refs: Vec<&dyn rusqlite::ToSql> =
-                ids.iter().map(|s| s as &dyn rusqlite::ToSql).collect();
-
-            // Resolve file paths while the rows still exist, mirroring
-            // `check_track_file_exists`: synced tracks join their `relative_path`
-            // against the root's local mapping (an unmapped root resolves to nothing
-            // on this device), device-local tracks use the stored absolute path.
-            // Deduped so a file imported twice is only removed once.
+            let locations = self.tracks.file_locations(&ids)?;
             let mut paths: Vec<PathBuf> = Vec::new();
             if delete_files {
-                let select = format!(
-                    "SELECT file_path, library_root_id, relative_path FROM tracks WHERE id IN ({})",
-                    placeholders.join(", ")
-                );
-                let mut stmt = conn.prepare(&select)?;
-                let rows = stmt
-                    .query_map(params_refs.as_slice(), |row| {
-                        Ok((
-                            row.get::<_, String>(0)?,
-                            row.get::<_, Option<String>>(1)?,
-                            row.get::<_, Option<String>>(2)?,
-                        ))
-                    })?
-                    .collect::<std::result::Result<Vec<_>, _>>()?;
-                drop(stmt);
-
-                for (file_path, library_root_id, relative_path) in rows {
-                    let resolved = match (library_root_id.as_deref(), relative_path.as_deref()) {
-                        (Some(root_id), Some(relative)) => {
-                            roots::root_mapping(&conn, root_id)?
-                                .map(|local_root| PathBuf::from(local_root).join(relative))
-                        }
-                        _ => Some(PathBuf::from(file_path)),
+                for location in locations {
+                    let resolved = match (
+                        location.library_root_id.as_deref(),
+                        location.relative_path.as_deref(),
+                    ) {
+                        (Some(root_id), Some(relative)) => self
+                            .roots
+                            .mapping(root_id)?
+                            .map(|local_root| PathBuf::from(local_root).join(relative)),
+                        _ => Some(PathBuf::from(location.file_path)),
                     };
                     if let Some(path) = resolved {
                         if !paths.contains(&path) {
@@ -310,27 +95,19 @@ impl LibraryService {
                     }
                 }
             }
-
-            let sql = format!(
-                "DELETE FROM tracks WHERE id IN ({})",
-                placeholders.join(", ")
-            );
-
-            conn.execute(&sql, params_refs.as_slice())?;
-
+            self.writes.delete_tracks(&ids)?;
             paths
         };
 
-        // Best-effort disk removal: the DB delete already succeeded, so a stuck file
-        // must not fail the command. Missing files are skipped silently.
         for path in &paths_to_delete {
-            match std::fs::remove_file(path) {
-                Ok(()) => {}
-                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-                Err(err) => log::warn!("Failed to delete audio file {path:?}: {err}"),
+            // Missing files are skipped silently; a real failure only logs.
+            if !self.files.exists(path) {
+                continue;
+            }
+            if let Err(err) = self.files.remove_file(path) {
+                log::warn!("Failed to delete audio file {path:?}: {err}");
             }
         }
-
         Ok(())
     }
 }
@@ -568,7 +345,11 @@ mod tests {
             )
             .unwrap();
         }
-        let library = LibraryService::new(conn.clone(), dir.path().to_path_buf(), FileTagsService::new());
+        let library = LibraryService::new(
+            conn.clone(),
+            dir.path().to_path_buf(),
+            FileTagsService::new(),
+        );
 
         library
             .delete_tracks(vec!["delete-cascade".to_string()], true)
@@ -590,6 +371,9 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(memberships, 0, "cascade must clear every playlist membership");
+        assert_eq!(
+            memberships, 0,
+            "cascade must clear every playlist membership"
+        );
     }
 }

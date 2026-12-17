@@ -83,19 +83,9 @@ where
 {
     // Snapshot the queue under one short lock, then release it: all file and image work
     // below runs without the database lock.
-    let pending: Vec<(String, String)> = {
-        let conn = service
-            .conn
-            .lock()
-            .map_err(|_| HarmonyError::LockPoisoned)?;
-        let mut stmt = conn
-            .prepare("SELECT id, file_path FROM tracks WHERE artwork_source = 'pending'")?;
-        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        let collected = rows.collect::<std::result::Result<Vec<_>, _>>()?;
-        collected
-    };
+    let pending: Vec<(String, String)> = service.artwork_db.pending_rows()?;
 
-    let artwork_service = service.artwork_service.clone();
+    let artwork_service = service.artwork.clone();
     let total = pending.len();
     let mut stats = ArtworkWorkerStats {
         total,
@@ -127,7 +117,7 @@ where
                     };
                     process_one(
                         service,
-                        &artwork_service,
+                        artwork_service.as_ref(),
                         track_id,
                         file_path,
                         &on_ready,
@@ -155,7 +145,7 @@ where
 /// guarded update lock it.
 fn process_one<F>(
     service: &LibraryService,
-    artwork_service: &ArtworkService,
+    artwork_service: &dyn ArtworkStore,
     track_id: &str,
     file_path: &str,
     on_ready: &F,
@@ -175,15 +165,21 @@ fn process_one<F>(
     }
 
     let path = PathBuf::from(file_path);
-    let Some(tagged_file) = service.read_metadata_lenient(&path) else {
+    let Some(AudioMetadata { .. }) = service.audio_reader.read_metadata(&path) else {
         // Missing or unreadable file: keep the row pending so a later pass can retry.
         log::warn!("artwork worker: could not read metadata for {file_path}");
         stats.failed += 1;
         return;
     };
 
-    let (artwork_path, timings) = artwork_service.extract_and_save_timed(&tagged_file, track_id);
-    stats.add_timings(timings);
+    let (artwork_path, timings) = artwork_service.extract_timed(&path, track_id);
+    stats.add_timings(ArtworkTimings {
+        decode: timings.decode,
+        resize: timings.resize,
+        encode: timings.encode,
+        write: timings.write,
+        cleanup: timings.cleanup,
+    });
 
     match artwork_path {
         Some(artwork_path) => match mark_extracted(service, track_id, &artwork_path) {
@@ -211,47 +207,17 @@ fn process_one<F>(
 
 /// Whether the row still exists and is still awaiting artwork.
 fn is_still_pending(service: &LibraryService, track_id: &str) -> Result<bool> {
-    use rusqlite::OptionalExtension;
-
-    let conn = service
-        .conn
-        .lock()
-        .map_err(|_| HarmonyError::LockPoisoned)?;
-    Ok(conn
-        .query_row(
-            "SELECT 1 FROM tracks WHERE id = ?1 AND artwork_source = 'pending'",
-            [track_id],
-            |_| Ok(()),
-        )
-        .optional()?
-        .is_some())
+    Ok(service.artwork_db.is_pending(track_id)?)
 }
 
 /// Persist an extracted cover, but only while the row is still pending.
 fn mark_extracted(service: &LibraryService, track_id: &str, artwork_path: &str) -> Result<bool> {
-    let conn = service
-        .conn
-        .lock()
-        .map_err(|_| HarmonyError::LockPoisoned)?;
-    let updated = conn.execute(
-        "UPDATE tracks SET artwork_path = ?1, artwork_source = 'extracted' \
-         WHERE id = ?2 AND artwork_source = 'pending'",
-        rusqlite::params![artwork_path, track_id],
-    )?;
-    Ok(updated > 0)
+    Ok(service.artwork_db.mark_extracted(track_id, artwork_path)?)
 }
 
 /// Clear the pending marker when the file has no picture.
 fn clear_pending(service: &LibraryService, track_id: &str) -> Result<bool> {
-    let conn = service
-        .conn
-        .lock()
-        .map_err(|_| HarmonyError::LockPoisoned)?;
-    let updated = conn.execute(
-        "UPDATE tracks SET artwork_source = NULL WHERE id = ?1 AND artwork_source = 'pending'",
-        [track_id],
-    )?;
-    Ok(updated > 0)
+    Ok(service.artwork_db.clear_pending(track_id)?)
 }
 
 #[cfg(test)]
@@ -268,7 +234,8 @@ mod tests {
     use crate::services::FileTagsService;
 
     fn temp_dir() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("harmony-worker-test-{}", uuid::Uuid::new_v4()));
+        let dir =
+            std::env::temp_dir().join(format!("harmony-worker-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -290,24 +257,19 @@ mod tests {
         artwork_path: Option<&str>,
         artwork_source: Option<&str>,
     ) {
-        let conn = service.conn.lock().unwrap();
+        let conn = service.legacy_conn.as_ref().unwrap().lock().unwrap();
         conn.execute(
             "INSERT INTO tracks (
                 id, file_path, duration_ms, format, date_added, date_modified,
                 artwork_path, artwork_source
              ) VALUES (?1, ?2, 0, 'wav', '2024-01-01T00:00:00Z', '2024-01-01T00:00:00Z', ?3, ?4)",
-            rusqlite::params![
-                id,
-                path.to_string_lossy(),
-                artwork_path,
-                artwork_source
-            ],
+            rusqlite::params![id, path.to_string_lossy(), artwork_path, artwork_source],
         )
         .unwrap();
     }
 
     fn artwork_row(service: &LibraryService, id: &str) -> (Option<String>, Option<String>) {
-        let conn = service.conn.lock().unwrap();
+        let conn = service.legacy_conn.as_ref().unwrap().lock().unwrap();
         conn.query_row(
             "SELECT artwork_path, artwork_source FROM tracks WHERE id = ?1",
             [id],
@@ -317,7 +279,7 @@ mod tests {
     }
 
     fn row_exists(service: &LibraryService, id: &str) -> bool {
-        let conn = service.conn.lock().unwrap();
+        let conn = service.legacy_conn.as_ref().unwrap().lock().unwrap();
         conn.query_row("SELECT 1 FROM tracks WHERE id = ?1", [id], |_| Ok(()))
             .is_ok()
     }
@@ -549,7 +511,7 @@ mod tests {
         let path = tmp.join("deleted-before-pass.wav");
         insert_track(&service, "track-gone", &path, None, Some("pending"));
         {
-            let conn = service.conn.lock().unwrap();
+            let conn = service.legacy_conn.as_ref().unwrap().lock().unwrap();
             conn.execute("DELETE FROM tracks WHERE id = 'track-gone'", [])
                 .unwrap();
         }
@@ -582,7 +544,7 @@ mod tests {
             Some("pending"),
         );
         {
-            let conn = service.conn.lock().unwrap();
+            let conn = service.legacy_conn.as_ref().unwrap().lock().unwrap();
             conn.execute(
                 "UPDATE tracks SET artwork_path = NULL, artwork_source = NULL WHERE id = 'track-raced'",
                 [],
@@ -704,14 +666,26 @@ mod tests {
             let path = tmp.join(format!("covered-{i}.wav"));
             write_wav(&path, i as u8 + 1, 512);
             embed_id3_apic(&path, &jpeg_cover(i));
-            insert_track(&service, &format!("track-{i}"), &path, None, Some("pending"));
+            insert_track(
+                &service,
+                &format!("track-{i}"),
+                &path,
+                None,
+                Some("pending"),
+            );
         }
         for i in 0..2u8 {
             let path = tmp.join(format!("bare-{i}.wav"));
             write_wav(&path, i + 10, 512);
             insert_track(&service, &format!("bare-{i}"), &path, None, Some("pending"));
         }
-        insert_track(&service, "missing", &tmp.join("gone.wav"), None, Some("pending"));
+        insert_track(
+            &service,
+            "missing",
+            &tmp.join("gone.wav"),
+            None,
+            Some("pending"),
+        );
 
         let ticks = Mutex::new(Vec::new());
         let stats = process_pending_artwork(

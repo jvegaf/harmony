@@ -6,17 +6,12 @@
 //! move them between folders. Files are moved (never copied) into a `YYMM` or genre folder
 //! and their row is repointed in one transaction.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Local};
-use lofty::prelude::*;
-use rusqlite::OptionalExtension;
 
 use super::*;
 use crate::models::LibraryOrganization;
-use crate::services::library::roots;
-use crate::services::SettingsService;
 
 pub(crate) const SETTING_KEY: &str = "library_organization";
 
@@ -52,9 +47,7 @@ fn sanitize_genre(raw: &str) -> String {
     let cleaned: String = raw
         .chars()
         .map(|c| {
-            if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
-                || c.is_control()
-            {
+            if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() {
                 ' '
             } else {
                 c
@@ -82,16 +75,22 @@ fn candidate_path(directory: &Path, file_name: &str, index: usize) -> PathBuf {
 /// Choose a free destination and move the source there in one retry loop. A name claimed by
 /// another organizer between the check and the move is detected and the next suffix is tried,
 /// instead of checking once and then overwriting a file that appeared in the meantime.
-pub(crate) fn move_to_free_path(source: &Path, directory: &Path, file_name: &str) -> Result<PathBuf> {
+pub(crate) fn move_to_free_path(
+    files: &dyn FileSystem,
+    source: &Path,
+    directory: &Path,
+    file_name: &str,
+) -> Result<PathBuf> {
+    let exists = |path: &Path| files.exists(path);
     for index in 1..=MAX_DESTINATION_ATTEMPTS {
         let candidate = candidate_path(directory, file_name, index);
-        if candidate.exists() {
+        if exists(&candidate) {
             continue;
         }
-        match move_file(source, &candidate) {
+        match move_file(files, source, &candidate) {
             Ok(()) => return Ok(candidate),
             Err(error) => {
-                if candidate.exists() {
+                if exists(&candidate) {
                     log::warn!(
                         "library: destination {} was claimed concurrently; trying the next suffix",
                         candidate.display()
@@ -113,9 +112,17 @@ fn is_date_folder(name: &str) -> bool {
     name.len() == 4 && name.bytes().all(|byte| byte.is_ascii_digit())
 }
 
+fn canonicalize(path: &Path) -> Option<PathBuf> {
+    super::adapters::RealFileSystem.canonicalize(path)
+}
+
+fn canonicalize_with(files: &dyn FileSystem, path: &Path) -> Option<PathBuf> {
+    files.canonicalize(path)
+}
+
 /// Whether `file` is already stored under the collection root (compared canonically).
 fn is_inside_root(file: &Path, root: &Path) -> bool {
-    let (Ok(file), Ok(root)) = (fs::canonicalize(file), fs::canonicalize(root)) else {
+    let (Some(file), Some(root)) = (canonicalize(file), canonicalize(root)) else {
         return false;
     };
     file.strip_prefix(&root)
@@ -125,13 +132,13 @@ fn is_inside_root(file: &Path, root: &Path) -> bool {
 
 /// Move (not copy) a file, falling back to copy + remove across devices. The source is
 /// only removed once the destination exists.
-fn move_file(source: &Path, destination: &Path) -> Result<()> {
-    match fs::rename(source, destination) {
+fn move_file(files: &dyn FileSystem, source: &Path, destination: &Path) -> Result<()> {
+    match files.rename(source, destination) {
         Ok(()) => Ok(()),
         Err(rename_error) => {
             // Never fall back to `fs::copy` onto a name somebody else claimed: it truncates
             // an existing file. Report the collision so the caller can pick the next suffix.
-            if destination.exists() {
+            if files.exists(destination) {
                 return Err(HarmonyError::InvalidOperation(format!(
                     "Destination already exists: {}",
                     destination.display()
@@ -142,21 +149,21 @@ fn move_file(source: &Path, destination: &Path) -> Result<()> {
                 source.display(),
                 destination.display()
             );
-            if let Err(copy_error) = fs::copy(source, destination) {
+            if let Err(copy_error) = files.copy(source, destination) {
                 // The destination did not exist when we started; do not strand a partial copy.
-                let _ = fs::remove_file(destination);
+                let _ = files.remove_file(destination);
                 return Err(copy_error.into());
             }
-            fs::remove_file(source)?;
+            files.remove_file(source)?;
             Ok(())
         }
     }
 }
 
 /// Whether two paths name the same directory, resolving symlinks when both exist.
-fn same_directory(a: &Path, b: &Path) -> bool {
-    match (fs::canonicalize(a), fs::canonicalize(b)) {
-        (Ok(a), Ok(b)) => a == b,
+fn same_directory(files: &dyn FileSystem, a: &Path, b: &Path) -> bool {
+    match (canonicalize_with(files, a), canonicalize_with(files, b)) {
+        (Some(a), Some(b)) => a == b,
         _ => a == b,
     }
 }
@@ -205,7 +212,7 @@ impl LibraryService {
     /// Bounded read of direct child folders and a few genre tags from each, using the
     /// same lenient metadata reader as imports.
     fn sampled_entries(&self, root: &Path) -> Vec<(String, Vec<Option<String>>)> {
-        let entries = match fs::read_dir(root) {
+        let entries = match self.files.read_dir(root) {
             Ok(entries) => entries,
             Err(e) => {
                 log::warn!(
@@ -216,16 +223,9 @@ impl LibraryService {
             }
         };
         let mut folders: Vec<PathBuf> = entries
-            .filter_map(|entry| match entry {
-                Ok(entry) => match entry.file_type() {
-                    Ok(kind) if kind.is_dir() => Some(entry.path()),
-                    _ => None,
-                },
-                Err(e) => {
-                    log::warn!("library: cannot read a collection folder: {e}");
-                    None
-                }
-            })
+            .into_iter()
+            .filter(|entry| entry.is_dir)
+            .map(|entry| entry.path)
             .collect();
         folders.sort();
 
@@ -255,42 +255,35 @@ impl LibraryService {
     /// Read up to [`MAX_SAMPLE_FILES_PER_FOLDER`] genre tags from one folder, using the
     /// same lenient metadata reader as imports.
     fn read_sampled_genres(&self, folder: &Path, genres: &mut Vec<Option<String>>) {
-        let Ok(entries) = fs::read_dir(folder) else {
+        let Ok(entries) = self.files.read_dir(folder) else {
             return;
         };
         let mut files: Vec<PathBuf> = entries
-            .filter_map(|entry| {
-                let path = entry.ok()?.path();
-                let supported = path
-                    .extension()
+            .into_iter()
+            .filter(|entry| entry.is_file)
+            .map(|entry| entry.path)
+            .filter(|path| {
+                path.extension()
                     .and_then(|ext| ext.to_str())
                     .map(|ext| SUPPORTED_AUDIO_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
-                    .unwrap_or(false);
-                (supported && path.is_file()).then_some(path)
+                    .unwrap_or(false)
             })
             .collect();
         files.sort();
         files.truncate(MAX_SAMPLE_FILES_PER_FOLDER);
         for path in files {
-            genres.push(self.read_metadata_lenient(&path).and_then(|tagged| {
-                let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
-                tag.genre().map(|genre| genre.to_string())
-            }));
+            genres.push(
+                self.audio_reader
+                    .read_metadata(&path)
+                    .and_then(|meta| meta.genre),
+            );
         }
     }
 
     /// Effective strategy: a stored user choice always wins over detection. When the key
     /// is absent, detect once from the collection root and persist the result.
     pub(crate) fn detect_and_store_organization(&self) -> Result<LibraryOrganization> {
-        let stored = {
-            let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-            conn.query_row(
-                "SELECT value FROM settings WHERE key = ?1",
-                [SETTING_KEY],
-                |row| row.get::<_, String>(0),
-            )
-            .optional()?
-        };
+        let stored = self.settings.read_setting(SETTING_KEY)?;
         if let Some(value) = stored.as_deref() {
             if let Ok(strategy) = value.parse::<LibraryOrganization>() {
                 return Ok(strategy);
@@ -303,8 +296,8 @@ impl LibraryService {
         let detected =
             Self::detect_organization_from_entries(&self.sampled_entries(Path::new(&root)));
         if stored.is_none() {
-            SettingsService::new(self.conn.clone())
-                .set_setting(SETTING_KEY, &detected.to_string())?;
+            self.settings
+                .write_setting(SETTING_KEY, &detected.to_string())?;
         }
         Ok(detected)
     }
@@ -312,19 +305,12 @@ impl LibraryService {
     /// Strategy currently in effect for organizing a single import. Detection is a
     /// scan-time concern; imports without a scan fall back to the default (date).
     fn organization(&self) -> LibraryOrganization {
-        let Ok(conn) = self.conn.lock() else {
-            return LibraryOrganization::default();
-        };
-        conn.query_row(
-            "SELECT value FROM settings WHERE key = ?1",
-            [SETTING_KEY],
-            |row| row.get::<_, String>(0),
-        )
-        .optional()
-        .ok()
-        .flatten()
-        .and_then(|value| value.parse().ok())
-        .unwrap_or_default()
+        self.settings
+            .read_setting(SETTING_KEY)
+            .ok()
+            .flatten()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or_default()
     }
 
     /// Move a newly imported track's file into the collection and repoint its row.
@@ -333,22 +319,35 @@ impl LibraryService {
     /// already stored under the collection root, or the source no longer exists.
     pub fn organize_track(&self, track: &Track) -> Result<Option<Track>> {
         let Some(root) = self.music_library_folder()? else {
-            log::debug!("library: no music folder configured; leaving {} where it is", track.id);
+            log::debug!(
+                "library: no music folder configured; leaving {} where it is",
+                track.id
+            );
             return Ok(None);
         };
 
         let source = PathBuf::from(&track.file_path);
-        if !source.exists() {
-            log::debug!("library: {} is missing; skipping organization", source.display());
+        if !self.files.exists(&source) {
+            log::debug!(
+                "library: {} is missing; skipping organization",
+                source.display()
+            );
             return Ok(None);
         }
         if is_inside_root(&source, Path::new(&root)) {
-            log::debug!("library: {} is already inside the collection; skipping", source.display());
+            log::debug!(
+                "library: {} is already inside the collection; skipping",
+                source.display()
+            );
             return Ok(None);
         }
 
         let folder = organization_folder(self.organization(), track.genre.as_deref(), Local::now());
-        Ok(Some(self.file_into_collection(track, &source, &Path::new(&root).join(folder))?))
+        Ok(Some(self.file_into_collection(
+            track,
+            &source,
+            &Path::new(&root).join(folder),
+        )?))
     }
 
     /// Move one file into `destination_dir` and repoint its row. Shared by imports and
@@ -359,11 +358,16 @@ impl LibraryService {
         source: &Path,
         destination_dir: &Path,
     ) -> Result<Track> {
-        fs::create_dir_all(destination_dir)?;
+        self.files.create_dir_all(destination_dir)?;
         let file_name = source.file_name().ok_or_else(|| {
             HarmonyError::InvalidOperation(format!("No file name in {}", source.display()))
         })?;
-        let destination = move_to_free_path(source, destination_dir, &file_name.to_string_lossy())?;
+        let destination = move_to_free_path(
+            &*self.files,
+            source,
+            destination_dir,
+            &file_name.to_string_lossy(),
+        )?;
         log::info!(
             "library: filed track {} from {} to {}",
             track.id,
@@ -373,30 +377,32 @@ impl LibraryService {
 
         let new_path = destination.to_string_lossy().into_owned();
         let date_modified = chrono::Utc::now().to_rfc3339();
-        // One fallible path for every DB step: a poisoned lock, a failed transaction
-        // start or a failed root assignment must roll the file back just like a failed
-        // UPDATE, otherwise a moved file is left pointing at its old row.
-        let update = (|| {
-            let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-            let tx = conn.unchecked_transaction()?;
-            let (root_id, relative) = roots::assign_root_for_import(&tx, &new_path)?;
-            tx.execute(
-                "UPDATE tracks SET file_path = ?1, library_root_id = ?2, relative_path = ?3, \
-                 date_modified = ?4 WHERE id = ?5",
-                rusqlite::params![new_path, root_id, relative, date_modified, track.id],
-            )
-            .map_err(HarmonyError::Database)?;
-            tx.commit().map_err(HarmonyError::Database)
-        })();
+        // Resolve the root through the port, then commit the path update through the
+        // write port. The file is rolled back on any failure, as before.
+        let (root_id, relative) =
+            roots::assign_root_for_import(&*self.roots, &*self.files, &new_path)?;
+        let update = self.writes.set_location(
+            &track.id,
+            &TrackLocation {
+                file_path: new_path.clone(),
+                file_hash: None,
+                library_root_id: root_id,
+                relative_path: relative,
+                date_modified,
+            },
+        );
 
         if let Err(e) = update {
             // The file has moved but the row still points at the old path: put the file
             // back so the library stays consistent, then report the original failure.
             log::error!("library: DB update failed after moving {}: {e}", track.id);
-            if let Err(rollback) = move_file(&destination, source) {
-                log::error!("library: could not roll back {}: {rollback}", destination.display());
+            if let Err(rollback) = move_file(self.files.as_ref(), &destination, source) {
+                log::error!(
+                    "library: could not roll back {}: {rollback}",
+                    destination.display()
+                );
             }
-            return Err(e);
+            return Err(e.into());
         }
 
         self.get_track(&track.id)
@@ -407,13 +413,19 @@ impl LibraryService {
     /// genre tag was corrected. A track already in its destination folder is unchanged.
     pub(crate) fn relocate_track_to_organization(&self, track: &Track) -> Result<Option<Track>> {
         let Some(root) = self.music_library_folder()? else {
-            log::debug!("library: no music folder configured; leaving {} where it is", track.id);
+            log::debug!(
+                "library: no music folder configured; leaving {} where it is",
+                track.id
+            );
             return Ok(None);
         };
 
         let source = PathBuf::from(&track.file_path);
-        if !source.exists() {
-            log::debug!("library: {} is missing; skipping relocation", source.display());
+        if !self.files.exists(&source) {
+            log::debug!(
+                "library: {} is missing; skipping relocation",
+                source.display()
+            );
             return Ok(None);
         }
 
@@ -421,14 +433,22 @@ impl LibraryService {
         let destination_dir = Path::new(&root).join(&folder);
         if source
             .parent()
-            .map(|parent| same_directory(parent, &destination_dir))
+            .map(|parent| same_directory(&*self.files, parent, &destination_dir))
             .unwrap_or(false)
         {
-            log::debug!("library: {} is already in {}; leaving it there", track.id, folder);
+            log::debug!(
+                "library: {} is already in {}; leaving it there",
+                track.id,
+                folder
+            );
             return Ok(None);
         }
 
-        Ok(Some(self.file_into_collection(track, &source, &destination_dir)?))
+        Ok(Some(self.file_into_collection(
+            track,
+            &source,
+            &destination_dir,
+        )?))
     }
 
     /// Re-organize the given tracks (used after tags are fixed). Tracks already in their
@@ -437,7 +457,10 @@ impl LibraryService {
         let mut updated = Vec::with_capacity(ids.len());
         for id in ids {
             let track = self.get_track(&id)?;
-            updated.push(self.relocate_track_to_organization(&track)?.unwrap_or(track));
+            updated.push(
+                self.relocate_track_to_organization(&track)?
+                    .unwrap_or(track),
+            );
         }
         Ok(updated)
     }
@@ -449,10 +472,12 @@ mod test_utils;
 
 #[cfg(test)]
 mod tests {
+    use super::adapters::RealFileSystem;
     use super::*;
     use crate::services::library::scan::LOCAL_MUSIC_ROOT_ID;
-    use crate::services::{FileTagsService, SettingsService};
+    use crate::services::FileTagsService;
     use chrono::TimeZone;
+    use std::fs;
     use std::sync::{Arc, Mutex};
 
     fn service() -> LibraryService {
@@ -485,35 +510,31 @@ mod tests {
     }
 
     fn set_organization(service: &LibraryService, value: &str) {
-        SettingsService::new(service.conn.clone())
-            .set_setting(SETTING_KEY, value)
-            .unwrap();
+        service.settings.write_setting(SETTING_KEY, value).unwrap();
     }
 
     fn stored_organization(service: &LibraryService) -> Option<String> {
-        let conn = service.conn.lock().unwrap();
-        conn.query_row(
-            "SELECT value FROM settings WHERE key = 'library_organization'",
-            [],
-            |row| row.get(0),
-        )
-        .optional()
-        .unwrap()
+        service.settings.read_setting(SETTING_KEY).unwrap()
     }
 
     fn seed_track(service: &LibraryService, id: &str, file: &Path, genre: Option<&str>) -> Track {
         let mut track = test_utils::fixture_track(id, "Song", &format!("hash-{id}"));
         track.file_path = file.to_string_lossy().into_owned();
         track.genre = genre.map(str::to_string);
-        let conn = service.conn.lock().unwrap();
-        LibraryService::insert_track_in(&conn, &track).unwrap();
+        service.insert_track_row(&track).unwrap();
         track
     }
 
     #[test]
     fn date_folder_uses_two_digit_year_and_month_of_import_date() {
-        let december = Local.with_ymd_and_hms(2026, 12, 15, 10, 30, 0).single().unwrap();
-        let february = Local.with_ymd_and_hms(2027, 2, 3, 0, 0, 0).single().unwrap();
+        let december = Local
+            .with_ymd_and_hms(2026, 12, 15, 10, 30, 0)
+            .single()
+            .unwrap();
+        let february = Local
+            .with_ymd_and_hms(2027, 2, 3, 0, 0, 0)
+            .single()
+            .unwrap();
 
         assert_eq!(
             organization_folder(LibraryOrganization::Date, None, december),
@@ -527,7 +548,10 @@ mod tests {
 
     #[test]
     fn genre_folder_sanitizes_illegal_characters_and_falls_back_to_undetermined() {
-        let when = Local.with_ymd_and_hms(2026, 12, 1, 0, 0, 0).single().unwrap();
+        let when = Local
+            .with_ymd_and_hms(2026, 12, 1, 0, 0, 0)
+            .single()
+            .unwrap();
 
         assert_eq!(
             organization_folder(
@@ -563,14 +587,14 @@ mod tests {
 
         let source = tmp.join("incoming.mp3");
         fs::write(&source, b"third").unwrap();
-        let destination = move_to_free_path(&source, &tmp, "song.mp3").unwrap();
+        let destination = move_to_free_path(&RealFileSystem, &source, &tmp, "song.mp3").unwrap();
         assert_eq!(destination, tmp.join("song (3).mp3"));
         assert!(!source.exists());
 
         let other = tmp.join("other.flac");
         fs::write(&other, b"fourth").unwrap();
         assert_eq!(
-            move_to_free_path(&other, &tmp, "new.flac").unwrap(),
+            move_to_free_path(&RealFileSystem, &other, &tmp, "new.flac").unwrap(),
             tmp.join("new.flac")
         );
         assert_eq!(fs::read(tmp.join("song.mp3")).unwrap(), b"first");
@@ -736,7 +760,10 @@ mod tests {
 
         assert!(inside.exists());
         assert_eq!(fs::read(&inside).unwrap(), b"audio");
-        assert_eq!(service.get_track("org-inside").unwrap().file_path, inside.to_string_lossy());
+        assert_eq!(
+            service.get_track("org-inside").unwrap().file_path,
+            inside.to_string_lossy()
+        );
         assert!(!root.join(Local::now().format("%y%m").to_string()).exists());
 
         fs::remove_dir_all(&tmp).ok();
@@ -752,7 +779,10 @@ mod tests {
 
         assert!(service.organize_track(&track).unwrap().is_none());
         assert!(source.exists());
-        assert_eq!(service.get_track("org-unset").unwrap().file_path, track.file_path);
+        assert_eq!(
+            service.get_track("org-unset").unwrap().file_path,
+            track.file_path
+        );
 
         let (service, tmp_with_root, _root) = service_with_root();
         let missing = tmp_with_root.join("gone.mp3");
@@ -788,8 +818,14 @@ mod tests {
             .unwrap();
 
         assert_eq!(tracks.len(), 2);
-        assert_eq!(tracks[0].file_path, root.join("Techno").join("a.mp3").to_string_lossy());
-        assert_eq!(tracks[1].file_path, root.join("Ambient").join("b.mp3").to_string_lossy());
+        assert_eq!(
+            tracks[0].file_path,
+            root.join("Techno").join("a.mp3").to_string_lossy()
+        );
+        assert_eq!(
+            tracks[1].file_path,
+            root.join("Ambient").join("b.mp3").to_string_lossy()
+        );
         assert!(!first.exists() && !second.exists());
 
         fs::remove_dir_all(&tmp).ok();
@@ -855,7 +891,10 @@ mod tests {
 
         let destination = root.join("House").join("song.mp3");
         assert_eq!(updated.file_path, destination.to_string_lossy());
-        assert!(!source.exists(), "relocation must move the file, not copy it");
+        assert!(
+            !source.exists(),
+            "relocation must move the file, not copy it"
+        );
         assert_eq!(fs::read(&destination).unwrap(), b"audio");
         let stored = service.get_track(&track.id).unwrap();
         assert_eq!(stored.file_path, destination.to_string_lossy());
@@ -886,10 +925,16 @@ mod tests {
             .remove(0);
 
         assert_eq!(updated.file_path, source.to_string_lossy());
-        assert!(source.exists(), "a matching folder must not be moved or copied");
+        assert!(
+            source.exists(),
+            "a matching folder must not be moved or copied"
+        );
         assert!(!folder.join("song (2).mp3").exists());
         assert_eq!(fs::read(&source).unwrap(), b"audio");
-        assert_eq!(service.get_track(&track.id).unwrap().file_path, source.to_string_lossy());
+        assert_eq!(
+            service.get_track(&track.id).unwrap().file_path,
+            source.to_string_lossy()
+        );
 
         fs::remove_dir_all(&tmp).ok();
     }
@@ -910,7 +955,10 @@ mod tests {
 
         let updated = service.organize_track(&track).unwrap().unwrap();
 
-        assert_eq!(updated.file_path, house.join("song (3).mp3").to_string_lossy());
+        assert_eq!(
+            updated.file_path,
+            house.join("song (3).mp3").to_string_lossy()
+        );
         assert_eq!(fs::read(house.join("song.mp3")).unwrap(), b"taken");
         assert_eq!(fs::read(house.join("song (2).mp3")).unwrap(), b"taken too");
         assert_eq!(fs::read(house.join("song (3).mp3")).unwrap(), b"audio");
@@ -932,22 +980,33 @@ mod tests {
         assert_eq!(imported.failed_count, 0, "errors: {:?}", imported.errors);
         assert_eq!(imported.tracks.len(), 1);
         let id = imported.tracks[0].id.clone();
-        assert!(source.exists(), "import must leave a file already inside the root in place");
+        assert!(
+            source.exists(),
+            "import must leave a file already inside the root in place"
+        );
         assert_eq!(imported.tracks[0].file_path, source.to_string_lossy());
-        assert_eq!(service.get_track(&id).unwrap().file_path, source.to_string_lossy());
+        assert_eq!(
+            service.get_track(&id).unwrap().file_path,
+            source.to_string_lossy()
+        );
 
         {
-            let conn = service.conn.lock().unwrap();
+            let conn = service.legacy_conn.as_ref().unwrap().lock().unwrap();
             conn.execute("UPDATE tracks SET genre = 'House' WHERE id = ?1", [&id])
                 .unwrap();
         }
-        let relocated = service.relocate_tracks_to_organization(vec![id.clone()]).unwrap();
+        let relocated = service
+            .relocate_tracks_to_organization(vec![id.clone()])
+            .unwrap();
 
         let destination = root.join("House").join("song.wav");
         assert_eq!(relocated[0].file_path, destination.to_string_lossy());
         assert!(!source.exists());
         assert!(destination.exists());
-        assert_eq!(service.get_track(&id).unwrap().file_path, destination.to_string_lossy());
+        assert_eq!(
+            service.get_track(&id).unwrap().file_path,
+            destination.to_string_lossy()
+        );
 
         fs::remove_dir_all(&tmp).ok();
     }
@@ -960,14 +1019,17 @@ mod tests {
         fs::write(&source, b"audio").unwrap();
         let track = seed_track(&service, "rollback", &source, Some("Techno"));
         {
-            let conn = service.conn.lock().unwrap();
+            let conn = service.legacy_conn.as_ref().unwrap().lock().unwrap();
             conn.execute_batch("DROP TABLE tracks").unwrap();
         }
 
         let error = service.organize_track(&track).unwrap_err();
 
         assert!(!error.to_string().is_empty());
-        assert!(source.exists(), "the failed DB update must move the file back");
+        assert!(
+            source.exists(),
+            "the failed DB update must move the file back"
+        );
         assert_eq!(fs::read(&source).unwrap(), b"audio");
         assert!(!root.join("Techno").join("outside.mp3").exists());
 
