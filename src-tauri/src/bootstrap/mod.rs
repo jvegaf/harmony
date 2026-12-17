@@ -1,0 +1,227 @@
+pub mod heal;
+pub mod state;
+
+use std::sync::Arc;
+
+use tauri::Manager;
+
+use crate::db;
+use crate::db::Database;
+use crate::menu;
+use crate::proxy;
+use crate::services;
+use crate::services::{
+    discovery::n_transform::NsigSolverState, export::CheckpointService, AnalysisService,
+    AudioService, BackupService, CueService, DeviceService, DiagnosticsService, DiscoveryService,
+    ExportService, FileTagsService, FollowService, LibraryService, PlaylistService,
+    SettingsService, SyncService, TagService, TaggerService,
+};
+// Media session (Now Playing / hardware media keys) via souvlaki.
+use crate::services::MediaControlsService;
+use crate::{
+    AvatarCache, BulkImportCancelFlag, EnrichmentSkipIds, ProxyRestartSignal, ProxyServerPort,
+    ScanEnrichmentCache, ScanPageCancelFlag, StreamFetchPermits,
+};
+
+pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    // Get Tauri's app data directory
+    let app_data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to get app data directory: {e}"))?;
+
+    // Ensure directory exists
+    std::fs::create_dir_all(&app_data_dir)?;
+
+    let db_path = app_data_dir.join(db::DB_FILE);
+    log::info!("Database path: {db_path:?}");
+
+    let db = Database::new(db_path).map_err(|e| {
+        log::error!("Database initialization failed: {e}");
+        e
+    })?;
+    let conn = db.connection();
+
+    match conn.lock() {
+        Ok(guard) => heal::run_launch_heals(&guard),
+        Err(_) => log::warn!("discovery: launch heal sweeps skipped (lock poisoned)"),
+    }
+
+    // Initialize services (file import/analysis, audio playback, USB export/sync,
+    // device detection, diagnostics).
+    let file_tags_service = FileTagsService::new();
+    let library_service = LibraryService::new(
+        conn.clone(),
+        app_data_dir.clone(),
+        file_tags_service.clone(),
+    );
+    let traktor_import_service =
+        services::traktor_import::TraktorImportService::new(conn.clone(), library_service.clone());
+    let tag_service = TagService::new(conn.clone());
+    let cue_service = CueService::new(conn.clone());
+    let playlist_service = PlaylistService::new(conn.clone());
+    let settings_service = SettingsService::new(conn.clone());
+    let export_service = Arc::new(ExportService::new(conn.clone()));
+    let checkpoint_service = Arc::new(CheckpointService::new(conn.clone()));
+    let sync_service = SyncService::new(conn.clone(), export_service.clone());
+    let audio_service =
+        AudioService::new().map_err(|e| format!("Failed to initialize audio service: {e}"))?;
+    let device_service = DeviceService::new();
+    let diagnostics_service = DiagnosticsService::new(app_data_dir.clone());
+    let analysis_service = AnalysisService::new(conn.clone(), file_tags_service);
+    let backup_service = BackupService::new(conn.clone());
+    let discovery_service = DiscoveryService::with_db(db.handle(), app_data_dir.clone());
+    let follow_service = FollowService::new(conn.clone(), app_data_dir.clone());
+    let tagger_service = TaggerService::new().map_err(|e| e.to_string())?;
+    let collection_service = services::CollectionService::new(conn.clone(), app_data_dir.clone());
+
+    // Load saved audio device setting
+    if let Ok(settings) = settings_service.get_settings() {
+        // Re-apply page zoom before the frontend loads so the window opens already
+        // scaled instead of snapping after first paint.
+        services::ui_zoom::apply_startup(app.handle(), settings.ui_zoom);
+
+        if let Some(device_name) = settings.audio_device {
+            if !device_name.is_empty() {
+                let _ = audio_service.set_device(Some(device_name));
+            }
+        }
+    }
+
+    // Register services with Tauri
+    app.manage(backup_service);
+
+    // Spawn auto-backup check (runs in background, does not block startup)
+    {
+        let conn = conn.clone();
+        let app_handle = app.handle().clone();
+        let app_version = app.package_info().version.to_string();
+        tauri::async_runtime::spawn(async move {
+            if let Err(e) =
+                crate::services::backup::run_auto_backup_if_due(conn, app_handle, app_version).await
+            {
+                log::warn!("Auto-backup failed: {e}");
+            }
+        });
+    }
+
+    app.manage(library_service);
+    app.manage(traktor_import_service);
+    app.manage(tag_service);
+    app.manage(cue_service);
+    app.manage(playlist_service);
+    app.manage(settings_service);
+    app.manage(export_service);
+    app.manage(checkpoint_service);
+    app.manage(sync_service);
+    app.manage(audio_service);
+    app.manage(device_service);
+    app.manage(diagnostics_service);
+    app.manage(analysis_service);
+    app.manage(discovery_service);
+    app.manage(follow_service);
+    app.manage(tagger_service);
+    app.manage(collection_service);
+    // Background watch loop: poll followed sources on the configured cadence.
+    // No-ops (and makes no network requests) when nothing is followed.
+    crate::services::follow::watch::start_watching(
+        app.handle().clone(),
+        conn.clone(),
+        app_data_dir.clone(),
+    );
+    // Collection refresh loop: re-scrape linked purchase collections on their own
+    // cadence. Offset from the follow loop (90s vs 30s startup delay) so the two
+    // launch sweeps never hit bandcamp.com together. No-ops when nothing is linked.
+    crate::services::collection::watch::start_watching(
+        app.handle().clone(),
+        conn.clone(),
+        app_data_dir.clone(),
+    );
+    app.manage(NsigSolverState::new());
+    app.manage(StreamFetchPermits::new());
+    app.manage(BulkImportCancelFlag(Arc::new(
+        std::sync::atomic::AtomicBool::new(false),
+    )));
+    app.manage(ScanPageCancelFlag(Arc::new(
+        std::sync::atomic::AtomicBool::new(false),
+    )));
+    app.manage(ScanEnrichmentCache::new());
+    app.manage(EnrichmentSkipIds::new());
+    app.manage(AvatarCache::new());
+
+    // Start device monitoring (USB device attach/detach)
+    {
+        let device_service = app.state::<DeviceService>();
+        device_service.start_monitoring(app.handle().clone());
+    }
+
+    // Start audio output monitoring (pause when the output device we're playing on
+    // disappears, e.g. Bluetooth headphones powering off). Runs after the saved device
+    // is applied above, so the watcher's initial snapshot is accurate.
+    {
+        let audio_service = app.state::<AudioService>();
+        audio_service.start_device_monitoring(app.handle().clone());
+    }
+
+    // Build and set the application menu
+    {
+        let menu = menu::build_menu(app.handle())?;
+        app.set_menu(menu)?;
+        menu::setup_menu_handlers(app.handle());
+
+        // Manage fullscreen label translations for dynamic menu text toggling
+        app.manage(std::sync::Mutex::new(menu::FullscreenLabels::default()));
+    }
+
+    // Initialize the media session (Now Playing / hardware media keys via souvlaki).
+    {
+        let media_controls_service = MediaControlsService::new(app.handle());
+        app.manage(media_controls_service);
+    }
+
+    // Sweep orphaned partial downloads (`*.part`) from a previous crash/kill. Runs once
+    // HERE, before the proxy below can start new downloads, so it can never touch a live
+    // `.part` — do NOT move this into DiscoveryService construction: background tasks
+    // build sibling service instances mid-session, which would race in-flight downloads.
+    let streams_dir = app_data_dir.join("discovery").join("streams");
+    heal::sweep_orphaned_partials(&streams_dir);
+
+    // Bind a stream proxy HTTP server on a random OS-assigned port. Real HTTP is required
+    // for WKWebView's AVFoundation media layer to correctly handle Range requests during
+    // seeking; WKWebView's custom URI scheme handler (WKURLSchemeHandler) does not reliably
+    // support the multi-request, cancellation-heavy lifecycle that AVFoundation uses.
+    let std_listener = std::net::TcpListener::bind("127.0.0.1:0")
+        .map_err(|e| format!("Failed to bind stream proxy: {e}"))?;
+    let proxy_port = std_listener
+        .local_addr()
+        .map_err(|e| format!("Failed to get proxy address: {e}"))?
+        .port();
+    log::info!("Stream proxy HTTP server bound to 127.0.0.1:{proxy_port}");
+    app.manage(ProxyServerPort(proxy_port));
+
+    // Force HTTP/1.1 with no idle connection pooling. HTTP/2 multiplexes all requests
+    // over one TCP connection; when AVFoundation drops a body mid-stream (seek), hyper
+    // sends RST_STREAM and transitions the connection back to idle — but if the next
+    // Range request arrives before that cleanup completes, hyper tries to reuse the
+    // half-torn-down connection and fails with "error sending request". HTTP/1.1 +
+    // pool_max_idle_per_host(0) guarantees a fresh TCP+TLS connection per request,
+    // which is safe because each 1 MB chunk holds ~60 s of audio.
+    let proxy_client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .pool_max_idle_per_host(0)
+        .http1_only()
+        .build()
+        .map_err(|e| format!("Failed to build proxy client: {e}"))?;
+
+    let proxy_state = proxy::ProxyServerState::new(app.handle().clone(), proxy_client);
+    // Manage a clone so commands can register sample URLs into the same state the
+    // router serves.
+    app.manage(proxy_state.clone());
+
+    let proxy_restart = Arc::new(tokio::sync::Notify::new());
+    app.manage(ProxyRestartSignal(proxy_restart.clone()));
+
+    proxy::server::spawn(std_listener, proxy_port, proxy_state, proxy_restart);
+
+    Ok(())
+}
