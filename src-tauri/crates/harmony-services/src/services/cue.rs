@@ -18,7 +18,7 @@ pub struct CueService {
 
 /// Construction bridge: legacy callers hold the app's shared connection, while new
 /// callers (and tests) pass the port. The service only ever stores the port.
-pub(crate) trait IntoCueRepository {
+pub trait IntoCueRepository {
     fn into_cue_repository(self) -> Arc<dyn CueRepository>;
 }
 

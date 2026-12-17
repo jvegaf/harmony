@@ -14,7 +14,7 @@ use tauri::AppHandle;
 
 pub use harmony_ports::{MediaSession, NowPlayingMetadata, PlaybackStatus};
 
-pub(crate) mod souvlaki;
+pub mod souvlaki;
 
 /// The single service registered in Tauri state. Delegates to a media-session port;
 /// the app crate supplies the real souvlaki backend at the composition root.

@@ -1,29 +1,29 @@
 pub mod analysis;
-pub mod artwork;
+pub use harmony_services::services::artwork;
 pub mod audio;
 pub mod backup;
 pub mod collection;
-pub mod cue;
+pub use harmony_services::services::cue;
 pub mod device;
 pub mod device_sync;
-pub mod diagnostics;
+pub use harmony_services::services::diagnostics;
 pub mod discovery;
 pub mod export;
-pub mod file_tags;
+pub use harmony_services::services::file_tags;
 pub mod follow;
-pub mod hash;
+pub use harmony_services::services::hash;
 pub mod library;
-pub mod media_controls;
-pub mod playlist;
-pub mod settings;
-pub mod tag;
+pub use harmony_services::services::media_controls;
+pub use harmony_services::services::playlist;
+pub use harmony_services::services::settings;
+pub use harmony_services::services::tag;
 pub mod tagger;
 // Pure Rust NML import (S3): no platform-specific dependency.
 pub mod traktor;
 // DB-aware Traktor NML import (S4, slice A): needs the library + hash services.
 pub mod traktor_import;
-pub mod ui_zoom;
-pub mod watch_gate;
+pub use harmony_services::services::ui_zoom;
+pub use harmony_services::services::watch_gate;
 
 pub use analysis::AnalysisService;
 pub use artwork::ArtworkService;

@@ -32,7 +32,7 @@ pub struct ArtworkService {
 }
 
 /// Per-stage timings of one extraction, kept in the same shape across the port.
-pub(crate) type ArtworkTimings = ArtworkStageTimings;
+pub type ArtworkTimings = ArtworkStageTimings;
 
 thread_local! {
     /// Timings of the most recent `extract_and_save` on this thread, read by the
@@ -41,7 +41,7 @@ thread_local! {
 }
 
 /// Takes the timings recorded by the most recent `extract_and_save` on this thread.
-pub(crate) fn take_last_timings() -> Option<ArtworkTimings> {
+pub fn take_last_timings() -> Option<ArtworkTimings> {
     LAST_TIMINGS.with(|slot| slot.borrow_mut().take())
 }
 
@@ -288,7 +288,7 @@ impl ArtworkService {
     }
 
     /// Like [`Self::extract_and_save`], also returning per-stage timings.
-    pub(crate) fn extract_and_save_timed(
+    pub fn extract_and_save_timed(
         &self,
         tagged_file: &TaggedFile,
         track_id: &str,
