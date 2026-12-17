@@ -4,9 +4,10 @@ pub mod state;
 use std::sync::Arc;
 
 use harmony_ports::{
-    AnalysisRepository, BackupRepository, CollectionRepository, CueRepository,
+    AnalysisRepository, AudioOutputPort, BackupRepository, CollectionRepository, CueRepository,
     DiscoveryRepository, ExportRepository, FollowRepository, HttpClient,
-    PlaylistRepository, SettingsRepository, TagRepository,
+    PlaylistRepository, SettingsRepository, SyncRepository, TagRepository,
+    TraktorImportRepository,
 };
 use tauri::Manager;
 
@@ -80,8 +81,13 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         app_data_dir.clone(),
         file_tags_service.clone(),
     );
+    // Composition root for Traktor import: the service holds only the import port; the
+    // SQLite adapter owns the two direct writes and delegates to the ported services.
+    let traktor_repository: Arc<dyn TraktorImportRepository> = Arc::new(
+        db::traktor_repo::SqliteTraktorRepository::new(conn.clone(), library_service.clone()),
+    );
     let traktor_import_service =
-        services::traktor_import::TraktorImportService::new(conn.clone(), library_service.clone());
+        services::traktor_import::TraktorImportService::with_repo(traktor_repository);
     let tag_repository: Arc<dyn TagRepository> =
         Arc::new(db::tag_repo::SqliteTagRepository::new(conn.clone()));
     let tag_service = TagService::new(tag_repository);
@@ -105,9 +111,16 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     };
     let export_service = Arc::new(ExportService::new(export_ports));
     let checkpoint_service = Arc::new(CheckpointService::new(export_repository));
-    let sync_service = SyncService::new(conn.clone(), export_service.clone());
-    let audio_service =
-        AudioService::new().map_err(|e| format!("Failed to initialize audio service: {e}"))?;
+    // Composition root for sync: the service holds only the SQL port; the real adapter
+    // owns every sync statement. The export service stays an app-level collaborator.
+    let sync_repository: Arc<dyn SyncRepository> =
+        Arc::new(db::sync_repo::SqliteSyncRepository::new(conn.clone()));
+    let sync_service = SyncService::with_repo(sync_repository, export_service.clone());
+    // Composition root for audio: the service holds only the output port; the real
+    // adapter owns the rodio engine, the command thread and the device-event channel.
+    let audio_output: Arc<dyn AudioOutputPort> =
+        Arc::new(crate::services::audio::RealAudioOutput::new());
+    let audio_service = AudioService::with_port(audio_output);
     // Composition root for devices: the service only sees the port; the real adapter owns
     // disk enumeration and the platform eject/format commands.
     let device_port: Arc<dyn harmony_ports::DevicePort> =
@@ -167,7 +180,12 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         },
         app_data_dir.clone(),
     );
-    let tagger_service = TaggerService::new().map_err(|e| e.to_string())?;
+    // Composition root for tagger: the service holds only the HTTP port; the real
+    // adapter owns `reqwest`, its timeouts and the Chrome user agent.
+    let tagger_http: Arc<dyn HttpClient> = Arc::new(
+        crate::services::tagger::http::TaggerHttpClient::new().map_err(|e| e.to_string())?,
+    );
+    let tagger_service = TaggerService::with_client(tagger_http);
     let collection_repository: Arc<dyn CollectionRepository> = Arc::new(
         db::collection_repo::SqliteCollectionRepository::new(conn.clone()),
     );

@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
+use harmony_ports::{HttpClient, HttpRequest};
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::sync::Mutex;
@@ -9,7 +10,7 @@ use tokio::sync::Mutex;
 use crate::error::{HarmonyError, Result};
 use crate::models::{TagCandidate, TagSearchQuery};
 
-use super::TaggerProvider;
+use super::{http::request_error, TaggerProvider};
 
 /// Beatport OAuth token endpoint (client-credentials grant).
 const OAUTH_TOKEN_URL: &str = "https://account.beatport.com/o/token/";
@@ -50,7 +51,7 @@ impl BeatportTokenProvider {
     ///
     /// The mutex is intentionally held across the token request: overlapping
     /// callers then await the first fetch instead of racing duplicate token calls.
-    pub(super) async fn access_token(&self, client: &reqwest::Client) -> Result<String> {
+    pub(super) async fn access_token(&self, client: &dyn HttpClient) -> Result<String> {
         let mut cached = self.token.lock().await;
         if let Some(token) = cached.as_ref() {
             if token.expires_at > Instant::now() {
@@ -58,25 +59,26 @@ impl BeatportTokenProvider {
             }
         }
 
+        // The three form values are build-time constants with no characters reqwest
+        // would percent-encode, so the encoded body is their literal concatenation.
+        let form = format!(
+            "client_id={BEATPORT_CLIENT_ID}&client_secret={BEATPORT_CLIENT_SECRET}&grant_type=client_credentials"
+        );
+        let request = HttpRequest::post(OAUTH_TOKEN_URL, form.into_bytes())
+            .header("Content-Type", "application/x-www-form-urlencoded");
         let response = client
-            .post(OAUTH_TOKEN_URL)
-            .form(&[
-                ("client_id", BEATPORT_CLIENT_ID),
-                ("client_secret", BEATPORT_CLIENT_SECRET),
-                ("grant_type", "client_credentials"),
-            ])
-            .send()
+            .send(request)
             .await
-            .map_err(|e| HarmonyError::Tagger(format!("Beatport token request failed: {e}")))?;
+            .map_err(|e| request_error("Beatport token request failed", e))?;
 
-        if !response.status().is_success() {
-            let status = response.status();
+        if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
-                "Beatport token endpoint returned HTTP {status}"
+                "Beatport token endpoint returned HTTP {}",
+                response.status_text()
             )));
         }
 
-        let payload: TokenResponse = response.json().await.map_err(|e| {
+        let payload: TokenResponse = serde_json::from_str(&response.text()).map_err(|e| {
             HarmonyError::Tagger(format!("Failed to parse Beatport token response: {e}"))
         })?;
 
@@ -128,37 +130,31 @@ impl TaggerProvider for BeatportProvider {
 
     async fn search(
         &self,
-        client: &reqwest::Client,
+        client: &dyn HttpClient,
         query: &TagSearchQuery,
         limit: usize,
     ) -> Result<Vec<TagCandidate>> {
         let token = self.tokens.access_token(client).await?;
 
+        let request = HttpRequest::get(API_SEARCH_URL)
+            .query("q", query.term())
+            .query("type", "tracks")
+            .query("per_page", limit.to_string())
+            .header("Authorization", format!("Bearer {token}"))
+            .header("Accept", "application/json");
         let response = client
-            .get(API_SEARCH_URL)
-            .query(&[
-                ("q", query.term()),
-                ("type", "tracks".to_string()),
-                ("per_page", limit.to_string()),
-            ])
-            .bearer_auth(&token)
-            .header(reqwest::header::ACCEPT, "application/json")
-            .send()
+            .send(request)
             .await
-            .map_err(|e| HarmonyError::Tagger(format!("Beatport request failed: {e}")))?;
+            .map_err(|e| request_error("Beatport request failed", e))?;
 
-        if !response.status().is_success() {
-            let status = response.status();
+        if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
-                "Beatport search returned HTTP {status}"
+                "Beatport search returned HTTP {}",
+                response.status_text()
             )));
         }
 
-        let body = response
-            .text()
-            .await
-            .map_err(|e| HarmonyError::Tagger(format!("Beatport response read failed: {e}")))?;
-
+        let body = response.text();
         let mut candidates = parse_beatport_search(&body);
         candidates.truncate(limit);
         Ok(candidates)
@@ -173,7 +169,7 @@ impl TaggerProvider for BeatportProvider {
     /// guessing.
     async fn extend(
         &self,
-        client: &reqwest::Client,
+        client: &dyn HttpClient,
         candidate: &TagCandidate,
     ) -> Result<TagCandidate> {
         let Some(track_id) = candidate
@@ -187,26 +183,22 @@ impl TaggerProvider for BeatportProvider {
 
         let token = self.tokens.access_token(client).await?;
 
+        let request = HttpRequest::get(format!("{API_TRACK_URL}/{track_id}/"))
+            .header("Authorization", format!("Bearer {token}"))
+            .header("Accept", "application/json");
         let response = client
-            .get(format!("{API_TRACK_URL}/{track_id}/"))
-            .bearer_auth(&token)
-            .header(reqwest::header::ACCEPT, "application/json")
-            .send()
+            .send(request)
             .await
-            .map_err(|e| HarmonyError::Tagger(format!("Beatport detail request failed: {e}")))?;
+            .map_err(|e| request_error("Beatport detail request failed", e))?;
 
-        if !response.status().is_success() {
-            let status = response.status();
+        if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
-                "Beatport detail returned HTTP {status}"
+                "Beatport detail returned HTTP {}",
+                response.status_text()
             )));
         }
 
-        let body = response
-            .text()
-            .await
-            .map_err(|e| HarmonyError::Tagger(format!("Beatport detail read failed: {e}")))?;
-
+        let body = response.text();
         Ok(enrich_beatport_candidate(candidate, &body))
     }
 }

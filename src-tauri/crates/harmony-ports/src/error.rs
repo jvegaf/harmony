@@ -37,6 +37,10 @@ pub enum PortError {
     #[error("Discovery error: {0}")]
     Discovery(String),
 
+    /// Message-only tagger error, matching `HarmonyError::Tagger` word for word.
+    #[error("Tagger error: {0}")]
+    Tagger(String),
+
     /// Message-only metadata error, matching `HarmonyError::Metadata`.
     #[error("Metadata error: {0}")]
     Metadata(String),
@@ -44,6 +48,10 @@ pub enum PortError {
     /// Message-only audio-tag error, matching `HarmonyError::FileTags` word for word.
     #[error("File-tags error: {0}")]
     FileTags(String),
+
+    /// Message-only audio error, matching `HarmonyError::Audio` word for word.
+    #[error("Audio error: {0}")]
+    Audio(String),
 
     /// Mirrors the app's `InvalidOperation` wording so an adapter can reject stored
     /// data (for example an unknown cue type) without changing the rendered error.

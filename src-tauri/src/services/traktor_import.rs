@@ -14,6 +14,8 @@ use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
 
+use harmony_ports::{TraktorGrid, TraktorImportRepository, TraktorTrackFields};
+
 use crate::error::{HarmonyError, Result};
 use crate::models::{Cue, CueType};
 use crate::services::hash::compute_audio_hash;
@@ -23,7 +25,6 @@ use crate::services::traktor::mapper::{
 };
 use crate::services::traktor::model::NmlNodeKind;
 use crate::services::traktor::parser;
-use crate::services::{CueService, PlaylistService};
 
 /// Origin stamped on every beat grid this importer writes.
 const GRID_SOURCE_TRAKTOR: &str = "traktor";
@@ -75,22 +76,51 @@ pub struct TraktorImportOutcome {
     pub skipped_internal_playlists: Vec<String>,
 }
 
+/// Construction bridge: legacy callers hold the app's shared connection, while new
+/// callers (and tests) pass the port. The service only ever stores the port.
+#[allow(dead_code)]
+pub(crate) trait IntoTraktorImportRepository {
+    fn into_traktor_import_repository(
+        self,
+        library: LibraryService,
+    ) -> Arc<dyn TraktorImportRepository>;
+}
+
+impl IntoTraktorImportRepository for Arc<Mutex<Connection>> {
+    fn into_traktor_import_repository(
+        self,
+        library: LibraryService,
+    ) -> Arc<dyn TraktorImportRepository> {
+        Arc::new(crate::db::traktor_repo::SqliteTraktorRepository::new(
+            self, library,
+        ))
+    }
+}
+
+impl IntoTraktorImportRepository for Arc<dyn TraktorImportRepository> {
+    fn into_traktor_import_repository(
+        self,
+        _library: LibraryService,
+    ) -> Arc<dyn TraktorImportRepository> {
+        self
+    }
+}
+
 /// Persists a mapped Traktor plan into the library.
 pub struct TraktorImportService {
-    conn: Arc<Mutex<Connection>>,
-    library: LibraryService,
-    cues: CueService,
-    playlists: PlaylistService,
+    repo: Arc<dyn TraktorImportRepository>,
 }
 
 impl TraktorImportService {
-    pub fn new(conn: Arc<Mutex<Connection>>, library: LibraryService) -> Self {
-        Self {
-            cues: CueService::new(conn.clone()),
-            playlists: PlaylistService::new(conn.clone()),
-            conn,
-            library,
-        }
+    /// Composition-root constructor. Fakes pass their own repository here.
+    pub fn with_repo(repo: Arc<dyn TraktorImportRepository>) -> Self {
+        Self { repo }
+    }
+
+    /// Bridge for connection-taking callers (commands, older tests).
+    #[allow(dead_code)]
+    pub fn new<P: IntoTraktorImportRepository>(port: P, library: LibraryService) -> Self {
+        Self::with_repo(port.into_traktor_import_repository(library))
     }
 
     /// Parse + map only. No DB access, no filesystem writes.
@@ -153,7 +183,7 @@ impl TraktorImportService {
             // Traktor entry with no cues is not an assertion that Harmony's cues are
             // stale, and re-importing would otherwise silently destroy them.
             if !cues.is_empty() {
-                let stored = self.cues.replace_cues_for_track(&id, cues)?;
+                let stored = self.repo.replace_cues_for_track(&id, cues)?;
                 outcome.cues_written += stored.len();
             }
         }
@@ -194,7 +224,7 @@ impl TraktorImportService {
             }
 
             let is_folder = matches!(node.kind, NmlNodeKind::Folder);
-            let playlist = self.playlists.ensure_playlist(
+            let playlist = self.repo.ensure_playlist(
                 &node.name,
                 parent_id,
                 is_folder,
@@ -208,13 +238,13 @@ impl TraktorImportService {
                     // Resolve every entry against Harmony regardless of the plan's
                     // `resolved` flag: that flag only says the path is in the parsed
                     // collection, not that the file was successfully ingested.
-                    match self.library.find_track_by_file_path(&entry.path)? {
+                    match self.repo.find_track_by_file_path(&entry.path)? {
                         Some(track) => ids.push(track.id),
                         None => outcome.unresolved_playlist_entries += 1,
                     }
                 }
                 outcome.playlist_tracks_written +=
-                    self.playlists.replace_tracks(&playlist.id, ids)?;
+                    self.repo.replace_tracks(&playlist.id, ids)?;
             }
 
             self.import_playlists(&node.children, Some(&playlist.id), outcome)?;
@@ -249,7 +279,7 @@ impl TraktorImportService {
         // is the same track even when its stored hash has drifted (the file changed on
         // disk, or an earlier import never refreshed the hash). Match it without hashing
         // or re-inserting.
-        if let Some(existing) = self.library.find_track_by_file_path(&track.file_path)? {
+        if let Some(existing) = self.repo.find_track_by_file_path(&track.file_path)? {
             outcome.matched += 1;
             return Ok(Some(existing.id));
         }
@@ -264,13 +294,13 @@ impl TraktorImportService {
 
         // Same content under a different path. Harmony's scan keeps only one row per content
         // hash, so this is the same track and must be enriched, not duplicated.
-        if let Some(existing) = self.library.find_track_by_hash(&hash)? {
+        if let Some(existing) = self.repo.find_track_by_hash(&hash)? {
             outcome.matched += 1;
             return Ok(Some(existing.id));
         }
 
         // The file is new to Harmony: read it from disk (tags + hash + metadata) and insert.
-        let built = match self.library.build_track_from_file(&path, hash) {
+        let built = match self.repo.build_track_from_file(&path, hash) {
             Ok(built) => built,
             Err(_) => {
                 outcome.unmatched.push(unmatched(track, "metadata-failed"));
@@ -278,17 +308,12 @@ impl TraktorImportService {
             }
         };
 
-        // One lock scope, one transaction for the insert.
-        {
-            let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-            let tx = conn.unchecked_transaction()?;
-            LibraryService::insert_track_in(&tx, &built)?;
-            tx.commit()?;
-        }
+        // The adapter owns the one transaction for the insert.
+        self.repo.insert_track(&built)?;
 
         // The upsert conflicts on `file_path`, which now exists, so the persisted row is
         // found by path. The `None` arm is a last-resort guard only.
-        match self.library.find_track_by_file_path(&track.file_path)? {
+        match self.repo.find_track_by_file_path(&track.file_path)? {
             Some(persisted) => {
                 outcome.ingested += 1;
                 Ok(Some(persisted.id))
@@ -315,60 +340,24 @@ impl TraktorImportService {
             return Ok((false, false, false));
         }
 
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-        let tx = conn.unchecked_transaction()?;
-
-        let mut set: Vec<String> = Vec::new();
-        let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
-
-        // Append `column = ?N` only for the fields the NML actually carried, so a missing
-        // attribute leaves the existing Harmony value alone instead of overwriting it.
-        let mut push = |column: &str, value: Box<dyn rusqlite::ToSql>| {
-            params.push(value);
-            set.push(format!("{column} = ?{}", params.len()));
+        // The adapter owns the SQL and the transaction; the service only describes
+        // which columns the NML carried.
+        let fields = TraktorTrackFields {
+            key: track.key.clone(),
+            grid: grid.map(|(bpm, anchor_ms, source)| TraktorGrid {
+                bpm,
+                anchor_ms,
+                source: source.to_string(),
+            }),
+            rating: track.rating,
+            play_count: track.play_count,
+            bitrate: track.bitrate,
+            date_added: track.date_added.clone(),
+            last_played: track.last_played.clone(),
+            genre: track.genre.clone(),
+            label: track.label.clone(),
         };
-
-        if let Some(key) = &track.key {
-            push("key", Box::new(key.clone()));
-        }
-        if let Some((grid_bpm, grid_anchor_ms, grid_source)) = grid {
-            push("grid_bpm", Box::new(grid_bpm));
-            push("grid_anchor_ms", Box::new(grid_anchor_ms));
-            push("grid_source", Box::new(grid_source));
-        }
-        if let Some(rating) = track.rating {
-            push("rating", Box::new(rating));
-        }
-        if let Some(play_count) = track.play_count {
-            push("play_count", Box::new(play_count));
-        }
-        if let Some(bitrate) = track.bitrate {
-            push("bitrate", Box::new(bitrate));
-        }
-        if let Some(date_added) = &track.date_added {
-            push("date_added", Box::new(date_added.clone()));
-        }
-        if let Some(last_played) = &track.last_played {
-            push("last_played", Box::new(last_played.clone()));
-        }
-        if let Some(genre) = &track.genre {
-            push("genre", Box::new(genre.clone()));
-        }
-        if let Some(label) = &track.label {
-            push("label", Box::new(label.clone()));
-        }
-
-        params.push(Box::new(id.to_string()));
-        let id_index = params.len();
-
-        let sql = format!(
-            "UPDATE tracks SET {} WHERE id = ?{}",
-            set.join(", "),
-            id_index
-        );
-        let refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
-        tx.execute(&sql, refs.as_slice())?;
-        tx.commit()?;
+        self.repo.apply_track_fields(id, &fields)?;
 
         Ok((has_key, grid.is_some(), has_fields))
     }
@@ -482,6 +471,24 @@ mod tests {
         );
         let service = TraktorImportService::new(conn.clone(), library);
         (service, conn, tmp)
+    }
+
+    // Assertions re-open the same ported services over the shared in-memory database;
+    // the importer itself no longer carries them.
+    fn library_for_assertions(conn: &Arc<Mutex<Connection>>, tmp: &tempfile::TempDir) -> LibraryService {
+        LibraryService::new(
+            conn.clone(),
+            tmp.path().join("appdata"),
+            FileTagsService::new(),
+        )
+    }
+
+    fn cues_for_assertions(conn: &Arc<Mutex<Connection>>) -> crate::services::CueService {
+        crate::services::CueService::new(conn.clone())
+    }
+
+    fn playlists_for_assertions(conn: &Arc<Mutex<Connection>>) -> crate::services::PlaylistService {
+        crate::services::PlaylistService::new(conn.clone())
     }
 
     /// Write a minimal valid 16-bit mono PCM WAV (same technique the scan tests use).
@@ -730,7 +737,7 @@ mod tests {
 
     #[test]
     fn ingest_creates_a_row_with_grid_key_and_cues() {
-        let (service, _conn, tmp) = test_service();
+        let (service, conn, tmp) = test_service();
         let wav = tmp.path().join("ingest.wav");
         write_wav(&wav, 1, 512);
         let nml_path = write_nml(&tmp, &nml(&[entry(&wav, "Ingest", full_body())]));
@@ -746,7 +753,7 @@ mod tests {
         assert!(outcome.unmatched.is_empty());
         assert_eq!(outcome.dry_run.totals.tracks, 1);
 
-        let tracks = service.library.get_tracks(None).unwrap();
+        let tracks = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap();
         assert_eq!(tracks.len(), 1);
         let track = &tracks[0];
         assert_eq!(track.key.as_deref(), Some("8B"));
@@ -769,7 +776,7 @@ mod tests {
             "the grid must not be written into tracks.bpm"
         );
 
-        let cues = service.cues.get_cues_for_track(&track.id).unwrap();
+        let cues = cues_for_assertions(&conn).get_cues_for_track(&track.id).unwrap();
         assert_eq!(cues.len(), 3);
         assert!(cues
             .iter()
@@ -800,7 +807,7 @@ mod tests {
         assert_eq!(outcome.cues_written, 3);
         assert_eq!(outcome.unmatched.len(), 0);
 
-        let tracks = service.library.get_tracks(None).unwrap();
+        let tracks = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap();
         assert_eq!(tracks.len(), 1, "matching must not create a duplicate");
         assert_eq!(tracks[0].id, "existing-track");
         // Traktor wins over whatever Harmony read from the file.
@@ -808,8 +815,7 @@ mod tests {
         assert_eq!(tracks[0].grid_source.as_deref(), Some("traktor"));
 
         assert_eq!(
-            service
-                .cues
+            cues_for_assertions(&conn)
                 .get_cues_for_track("existing-track")
                 .unwrap()
                 .len(),
@@ -819,7 +825,7 @@ mod tests {
 
     #[test]
     fn missing_file_is_reported_and_creates_no_row() {
-        let (service, _conn, tmp) = test_service();
+        let (service, conn, tmp) = test_service();
         let missing = tmp.path().join("does-not-exist.wav");
         let nml_path = write_nml(&tmp, &nml(&[entry(&missing, "Missing", full_body())]));
 
@@ -831,19 +837,19 @@ mod tests {
         assert_eq!(outcome.unmatched[0].reason, "file-not-found");
         assert_eq!(outcome.unmatched[0].file_path, missing.to_string_lossy());
         assert_eq!(outcome.unmatched[0].title.as_deref(), Some("Missing"));
-        assert!(service.library.get_tracks(None).unwrap().is_empty());
+        assert!(library_for_assertions(&conn, &tmp).get_tracks(None).unwrap().is_empty());
     }
 
     #[test]
     fn importing_the_same_nml_twice_is_idempotent() {
-        let (service, _conn, tmp) = test_service();
+        let (service, conn, tmp) = test_service();
         let wav = tmp.path().join("twice.wav");
         write_wav(&wav, 3, 512);
         let nml_path = write_nml(&tmp, &nml(&[entry(&wav, "Twice", full_body())]));
 
         let first = service.import(&nml_path).unwrap();
         assert_eq!(first.ingested, 1);
-        let id = service.library.get_tracks(None).unwrap()[0].id.clone();
+        let id = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap()[0].id.clone();
 
         let second = service.import(&nml_path).unwrap();
 
@@ -855,11 +861,11 @@ mod tests {
         assert_eq!(second.fields_written, first.fields_written);
         assert!(second.unmatched.is_empty());
 
-        let tracks = service.library.get_tracks(None).unwrap();
+        let tracks = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap();
         assert_eq!(tracks.len(), 1, "no duplicate track");
         assert_eq!(tracks[0].id, id, "the persisted id is stable");
         assert_eq!(
-            service.cues.get_cues_for_track(&id).unwrap().len(),
+            cues_for_assertions(&conn).get_cues_for_track(&id).unwrap().len(),
             3,
             "no duplicate cues"
         );
@@ -881,8 +887,7 @@ mod tests {
         seeded.grid_anchor_ms = Some(222);
         seeded.grid_source = Some("traktor".to_string());
         seed_track(&conn, &seeded);
-        service
-            .cues
+        cues_for_assertions(&conn)
             .replace_cues_for_track(
                 "persisted-row",
                 vec![Cue::new_hot("persisted-row".to_string(), 500, 1)],
@@ -900,7 +905,7 @@ mod tests {
         assert_eq!(outcome.grids_written, 1);
         assert_eq!(outcome.cues_written, 3);
 
-        let tracks = service.library.get_tracks(None).unwrap();
+        let tracks = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap();
         assert_eq!(
             tracks.len(),
             1,
@@ -912,8 +917,7 @@ mod tests {
         assert_eq!(tracks[0].grid_anchor_ms, Some(1000));
         assert_eq!(tracks[0].grid_source.as_deref(), Some("traktor"));
         assert_eq!(
-            service
-                .cues
+            cues_for_assertions(&conn)
                 .get_cues_for_track("persisted-row")
                 .unwrap()
                 .len(),
@@ -942,7 +946,7 @@ mod tests {
         assert_eq!(outcome.ingested, 0);
         assert!(outcome.unmatched.is_empty());
 
-        let tracks = service.library.get_tracks(None).unwrap();
+        let tracks = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap();
         assert_eq!(
             tracks.len(),
             1,
@@ -953,15 +957,14 @@ mod tests {
         assert_eq!(tracks[0].grid_source.as_deref(), Some("traktor"));
         assert_eq!(tracks[0].grid_anchor_ms, Some(1000));
         assert_eq!(
-            service.cues.get_cues_for_track("hash-match").unwrap().len(),
+            cues_for_assertions(&conn).get_cues_for_track("hash-match").unwrap().len(),
             3
         );
     }
 
     /// The Harmony id a file path resolves to after the import ingested it.
-    fn track_id(service: &TraktorImportService, path: &Path) -> String {
-        service
-            .library
+    fn track_id(conn: &Arc<Mutex<Connection>>, tmp: &tempfile::TempDir, path: &Path) -> String {
+        library_for_assertions(conn, tmp)
             .find_track_by_file_path(&path.to_string_lossy())
             .unwrap()
             .unwrap_or_else(|| panic!("no track row for {}", path.display()))
@@ -970,7 +973,7 @@ mod tests {
 
     #[test]
     fn folder_child_playlist_keeps_its_real_parent() {
-        let (service, _conn, tmp) = test_service();
+        let (service, conn, tmp) = test_service();
         let wav = tmp.path().join("parented.wav");
         write_wav(&wav, 11, 512);
 
@@ -988,7 +991,7 @@ mod tests {
         assert_eq!(outcome.playlist_tracks_written, 1);
         assert!(outcome.skipped_internal_playlists.is_empty());
 
-        let rows = service.playlists.get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
         let folder_row = rows
             .iter()
             .find(|p| p.name == "Crates")
@@ -996,7 +999,7 @@ mod tests {
         assert!(folder_row.is_folder);
         assert_eq!(folder_row.parent_id, None, "the folder stays at the root");
 
-        let children = service.playlists.get_children(&folder_row.id).unwrap();
+        let children = playlists_for_assertions(&conn).get_children(&folder_row.id).unwrap();
         assert_eq!(children.len(), 1, "the playlist must not be flattened");
         let night = &children[0];
         assert_eq!(night.name, "Night");
@@ -1007,8 +1010,7 @@ mod tests {
         );
         assert!(!night.is_smart);
         assert_eq!(
-            service
-                .playlists
+            playlists_for_assertions(&conn)
                 .get_playlist_tracks(&night.id)
                 .unwrap()
                 .len(),
@@ -1050,14 +1052,14 @@ mod tests {
             "skipped nodes and their subtree create no row"
         );
 
-        let rows = service.playlists.get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].name, "Keep");
     }
 
     #[test]
     fn smartlist_is_imported_as_a_static_playlist() {
-        let (service, _conn, tmp) = test_service();
+        let (service, conn, tmp) = test_service();
         let wav = tmp.path().join("smart.wav");
         write_wav(&wav, 21, 512);
 
@@ -1075,7 +1077,7 @@ mod tests {
         assert_eq!(outcome.playlists_imported, 1);
         assert_eq!(outcome.playlist_tracks_written, 1);
 
-        let rows = service.playlists.get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
         let smart = rows
             .iter()
             .find(|p| p.name == "Top rated")
@@ -1087,8 +1089,7 @@ mod tests {
         assert!(smart.smart_rules.is_none());
         assert!(!smart.is_folder);
         assert_eq!(
-            service
-                .playlists
+            playlists_for_assertions(&conn)
                 .get_playlist_tracks(&smart.id)
                 .unwrap()
                 .len(),
@@ -1123,11 +1124,11 @@ mod tests {
         service.import(&nml_path).unwrap();
 
         let (id_a, id_b, id_c) = (
-            track_id(&service, &a),
-            track_id(&service, &b),
-            track_id(&service, &c),
+            track_id(&conn, &tmp, &a),
+            track_id(&conn, &tmp, &b),
+            track_id(&conn, &tmp, &c),
         );
-        let rows = service.playlists.get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
         let ordered = rows.iter().find(|p| p.name == "Ordered").unwrap();
         let members: Vec<(String, i32)> = {
             let guard = conn.lock().unwrap();
@@ -1151,7 +1152,7 @@ mod tests {
 
     #[test]
     fn unresolved_playlist_entries_are_counted_and_omitted() {
-        let (service, _conn, tmp) = test_service();
+        let (service, conn, tmp) = test_service();
         let present = tmp.path().join("present.wav");
         write_wav(&present, 41, 512);
         let missing = tmp.path().join("absent.wav");
@@ -1169,9 +1170,9 @@ mod tests {
         assert_eq!(outcome.unresolved_playlist_entries, 1);
         assert_eq!(outcome.playlist_tracks_written, 1);
 
-        let rows = service.playlists.get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
         let mixed = rows.iter().find(|p| p.name == "Mixed").unwrap();
-        let members = service.playlists.get_playlist_tracks(&mixed.id).unwrap();
+        let members = playlists_for_assertions(&conn).get_playlist_tracks(&mixed.id).unwrap();
         assert_eq!(members.len(), 1, "the unresolved entry is omitted");
         assert_eq!(members[0].file_path, present.to_string_lossy());
     }
@@ -1208,7 +1209,7 @@ mod tests {
         assert_eq!(second.playlists_imported, first.playlists_imported);
         assert_eq!(second.playlist_tracks_written, 1);
 
-        let rows = service.playlists.get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
         assert_eq!(rows.len(), 2, "no duplicate playlists");
         let folder_row = rows.iter().find(|p| p.name == "Crates").unwrap();
         let (by_name, by_name_parent): (i64, i64) = {
@@ -1232,11 +1233,10 @@ mod tests {
         assert_eq!(by_name, 1, "no duplicate playlist by name");
         assert_eq!(by_name_parent, 1, "no duplicate playlist by name+parent");
 
-        let children = service.playlists.get_children(&folder_row.id).unwrap();
+        let children = playlists_for_assertions(&conn).get_children(&folder_row.id).unwrap();
         assert_eq!(children.len(), 1);
         assert_eq!(
-            service
-                .playlists
+            playlists_for_assertions(&conn)
                 .get_playlist_tracks(&children[0].id)
                 .unwrap()
                 .len(),
@@ -1247,7 +1247,7 @@ mod tests {
 
     #[test]
     fn a_playlist_with_zero_entries_does_not_clear_existing_membership() {
-        let (service, _conn, tmp) = test_service();
+        let (service, conn, tmp) = test_service();
         let wav = tmp.path().join("kept.wav");
         write_wav(&wav, 61, 512);
         let entries = [entry(&wav, "Kept", "")];
@@ -1256,10 +1256,10 @@ mod tests {
         let nml_path = write_nml(&tmp, &nml_with_playlists(&entries, &seeded));
         service.import(&nml_path).unwrap();
 
-        let rows = service.playlists.get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
         let night = rows.iter().find(|p| p.name == "Night").unwrap().id.clone();
         assert_eq!(
-            service.playlists.get_playlist_tracks(&night).unwrap().len(),
+            playlists_for_assertions(&conn).get_playlist_tracks(&night).unwrap().len(),
             1
         );
 
@@ -1270,7 +1270,7 @@ mod tests {
 
         assert_eq!(outcome.playlist_tracks_written, 0);
         assert_eq!(
-            service.playlists.get_playlist_tracks(&night).unwrap().len(),
+            playlists_for_assertions(&conn).get_playlist_tracks(&night).unwrap().len(),
             1,
             "an empty NML node is not an assertion that the playlist is empty"
         );
@@ -1320,5 +1320,170 @@ mod tests {
 
         assert_eq!(outcome.unmatched.len(), 1);
         assert_eq!(outcome.unmatched[0].reason, "file-not-found");
+    }
+}
+
+#[cfg(test)]
+mod fake_tests {
+    use super::*;
+    use std::path::Component;
+
+    use harmony_domain::Playlist;
+    use harmony_ports::TraktorImportRepository;
+
+    #[derive(Default)]
+    struct FakeImportRepo {
+        fields: Mutex<Vec<(String, TraktorTrackFields)>>,
+        cues: Mutex<Vec<(String, usize)>>,
+        playlists: Mutex<Vec<String>>,
+        membership: Mutex<Vec<(String, Vec<String>)>>,
+        inserted: Mutex<usize>,
+    }
+
+    impl TraktorImportRepository for FakeImportRepo {
+        fn insert_track(&self, _track: &crate::models::Track) -> harmony_ports::Result<()> {
+            *self.inserted.lock().unwrap() += 1;
+            Ok(())
+        }
+
+        fn apply_track_fields(
+            &self,
+            id: &str,
+            fields: &TraktorTrackFields,
+        ) -> harmony_ports::Result<()> {
+            self.fields
+                .lock()
+                .unwrap()
+                .push((id.to_string(), fields.clone()));
+            Ok(())
+        }
+
+        fn find_track_by_file_path(
+            &self,
+            path: &str,
+        ) -> harmony_ports::Result<Option<crate::models::Track>> {
+            let mut track = crate::models::Track::new(path.to_string(), "mp3".to_string(), 0);
+            track.id = "matched-by-fake".to_string();
+            Ok(Some(track))
+        }
+
+        fn find_track_by_hash(
+            &self,
+            _hash: &str,
+        ) -> harmony_ports::Result<Option<crate::models::Track>> {
+            Ok(None)
+        }
+
+        fn build_track_from_file(
+            &self,
+            path: &Path,
+            _hash: String,
+        ) -> harmony_ports::Result<crate::models::Track> {
+            Ok(crate::models::Track::new(
+                path.to_string_lossy().to_string(),
+                "mp3".to_string(),
+                0,
+            ))
+        }
+
+        fn replace_cues_for_track(
+            &self,
+            track_id: &str,
+            cues: Vec<crate::models::Cue>,
+        ) -> harmony_ports::Result<Vec<crate::models::Cue>> {
+            self.cues
+                .lock()
+                .unwrap()
+                .push((track_id.to_string(), cues.len()));
+            Ok(cues)
+        }
+
+        fn ensure_playlist(
+            &self,
+            name: &str,
+            parent_id: Option<&str>,
+            _is_folder: bool,
+            _context: &str,
+        ) -> harmony_ports::Result<Playlist> {
+            self.playlists.lock().unwrap().push(name.to_string());
+            let mut playlist = Playlist::new(name.to_string(), parent_id.map(str::to_string));
+            playlist.id = format!("playlist-{name}");
+            Ok(playlist)
+        }
+
+        fn replace_tracks(
+            &self,
+            playlist_id: &str,
+            track_ids: Vec<String>,
+        ) -> harmony_ports::Result<usize> {
+            self.membership
+                .lock()
+                .unwrap()
+                .push((playlist_id.to_string(), track_ids.clone()));
+            Ok(track_ids.len())
+        }
+    }
+
+    fn nml_with_one_entry(path: &Path) -> String {
+        let file = path.file_name().unwrap().to_string_lossy();
+        let parent = path.parent().unwrap();
+        let mut dir = String::new();
+        for segment in parent.components().filter_map(|component| match component {
+            Component::Normal(segment) => Some(segment.to_string_lossy().into_owned()),
+            _ => None,
+        }) {
+            dir.push_str("/:");
+            dir.push_str(&segment);
+        }
+        dir.push_str("/:");
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<NML VERSION="20"><COLLECTION ENTRIES="1"><ENTRY TITLE="Fake" ARTIST="Tester"><LOCATION DIR="{dir}" FILE="{file}" VOLUME=""></LOCATION><INFO KEY="8B" BITRATE="320000" PLAYCOUNT="3" RANKING="204" GENRE="House"></INFO><MUSICAL_KEY VALUE="0"></MUSICAL_KEY><TEMPO BPM="128.000000"></TEMPO><CUE_V2 NAME="Grid" TYPE="4" START="1000.000000" LEN="0.000000" REPEATS="-1" HOTCUE="-1"><GRID BPM="128.000000"></GRID></CUE_V2><CUE_V2 NAME="Hot" TYPE="0" START="2000.000000" LEN="0.000000" REPEATS="-1" HOTCUE="0"></CUE_V2></ENTRY></COLLECTION></NML>"#
+        )
+    }
+
+    #[test]
+    fn import_writes_every_kind_of_change_through_the_fake_repository() {
+        let dir = std::env::temp_dir().join(format!("harmony-traktor-fake-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let track_path = dir.join("fake.wav");
+        std::fs::write(&track_path, b"").unwrap();
+        let nml_path = dir.join("collection.nml");
+        std::fs::write(&nml_path, nml_with_one_entry(&track_path)).unwrap();
+
+        let fake = Arc::new(FakeImportRepo::default());
+        let service = TraktorImportService::with_repo(fake.clone());
+        let outcome = service.import(&nml_path).unwrap();
+
+        assert_eq!(outcome.matched, 1);
+        assert_eq!(outcome.ingested, 0);
+        assert_eq!(outcome.keys_written, 1);
+        assert_eq!(outcome.grids_written, 1);
+        assert_eq!(outcome.fields_written, 1);
+        assert_eq!(outcome.cues_written, 1);
+        assert_eq!(*fake.inserted.lock().unwrap(), 0);
+
+        let fields = fake.fields.lock().unwrap();
+        assert_eq!(fields.len(), 1);
+        assert_eq!(fields[0].0, "matched-by-fake");
+        assert_eq!(fields[0].1.key.as_deref(), Some("8B"));
+        let grid = fields[0].1.grid.as_ref().expect("grid was written");
+        assert_eq!(grid.bpm, 128.0);
+        assert_eq!(grid.anchor_ms, 1000);
+        assert_eq!(grid.source, "traktor");
+        assert_eq!(fields[0].1.rating, Some(4));
+        assert_eq!(fields[0].1.play_count, Some(3));
+        assert_eq!(fields[0].1.bitrate, Some(320));
+        assert_eq!(fields[0].1.genre.as_deref(), Some("House"));
+        drop(fields);
+
+        assert_eq!(
+            fake.cues.lock().unwrap().as_slice(),
+            &[("matched-by-fake".to_string(), 1)]
+        );
+        assert!(fake.playlists.lock().unwrap().is_empty());
+        assert!(fake.membership.lock().unwrap().is_empty());
+
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

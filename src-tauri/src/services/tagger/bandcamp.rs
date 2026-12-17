@@ -1,6 +1,7 @@
 use std::sync::LazyLock;
 
 use async_trait::async_trait;
+use harmony_ports::{HttpClient, HttpRequest};
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::Value;
@@ -8,7 +9,7 @@ use serde_json::Value;
 use crate::error::{HarmonyError, Result};
 use crate::models::{TagCandidate, TagSearchQuery};
 
-use super::TaggerProvider;
+use super::{http::request_error, TaggerProvider};
 
 /// Bandcamp search provider.
 ///
@@ -26,7 +27,7 @@ impl TaggerProvider for BandcampProvider {
 
     async fn search(
         &self,
-        client: &reqwest::Client,
+        client: &dyn HttpClient,
         query: &TagSearchQuery,
         limit: usize,
     ) -> Result<Vec<TagCandidate>> {
@@ -36,26 +37,27 @@ impl TaggerProvider for BandcampProvider {
           "search_filter": "t",
           "search_text": query.term(),
         });
+        let request = HttpRequest::post(
+            "https://bandcamp.com/api/bcsearch_public_api/1/autocomplete_elastic",
+            serde_json::to_vec(&body).map_err(|e| {
+                HarmonyError::Tagger(format!("Bandcamp request body failed: {e}"))
+            })?,
+        )
+        .header("Content-Type", "application/json");
 
         let response = client
-            .post("https://bandcamp.com/api/bcsearch_public_api/1/autocomplete_elastic")
-            .json(&body)
-            .send()
+            .send(request)
             .await
-            .map_err(|e| HarmonyError::Tagger(format!("Bandcamp request failed: {e}")))?;
+            .map_err(|e| request_error("Bandcamp request failed", e))?;
 
-        if !response.status().is_success() {
-            let status = response.status();
+        if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
-                "Bandcamp search returned HTTP {status}"
+                "Bandcamp search returned HTTP {}",
+                response.status_text()
             )));
         }
 
-        let text = response
-            .text()
-            .await
-            .map_err(|e| HarmonyError::Tagger(format!("Bandcamp response read failed: {e}")))?;
-
+        let text = response.text();
         let mut candidates = parse_bandcamp_autocomplete(&text)?;
         candidates.truncate(limit);
         Ok(candidates)
@@ -69,7 +71,7 @@ impl TaggerProvider for BandcampProvider {
     /// unchanged.
     async fn extend(
         &self,
-        client: &reqwest::Client,
+        client: &dyn HttpClient,
         candidate: &TagCandidate,
     ) -> Result<TagCandidate> {
         let url = candidate.url.trim();
@@ -78,24 +80,18 @@ impl TaggerProvider for BandcampProvider {
         }
 
         let response = client
-            .get(url)
-            .header(reqwest::header::ACCEPT, "text/html")
-            .send()
+            .send(HttpRequest::get(url).header("Accept", "text/html"))
             .await
-            .map_err(|e| HarmonyError::Tagger(format!("Bandcamp detail request failed: {e}")))?;
+            .map_err(|e| request_error("Bandcamp detail request failed", e))?;
 
-        if !response.status().is_success() {
-            let status = response.status();
+        if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
-                "Bandcamp detail returned HTTP {status}"
+                "Bandcamp detail returned HTTP {}",
+                response.status_text()
             )));
         }
 
-        let html = response
-            .text()
-            .await
-            .map_err(|e| HarmonyError::Tagger(format!("Bandcamp detail read failed: {e}")))?;
-
+        let html = response.text();
         Ok(enrich_bandcamp_candidate(candidate, &html))
     }
 }

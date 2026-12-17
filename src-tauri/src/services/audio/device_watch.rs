@@ -27,6 +27,8 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
+use harmony_ports::{DeviceEvent, DeviceLostInfo};
+
 use super::{AudioService, PlaybackState};
 use crate::models::AudioDevice;
 
@@ -45,16 +47,8 @@ const LOSS_DEBOUNCE: Duration = Duration::from_millis(250);
 /// can't drive a rebuild storm.
 const REBUILD_COOLDOWN: Duration = Duration::from_secs(1);
 
-/// Raised by the cpal stream error callback, which runs on a CoreAudio HAL notification thread
-/// (macOS) or the WASAPI run loop (Windows). Deliberately `Copy` and allocation-free: that
-/// callback must do nothing but send.
-#[derive(Debug, Clone, Copy)]
-pub(super) enum DeviceEvent {
-    /// The device backing stream generation `epoch` is gone.
-    StreamLost { epoch: u64 },
-    /// A non-fatal backend error on generation `epoch`; logged only.
-    StreamError { epoch: u64 },
-}
+// `DeviceEvent` is a value type in `harmony-ports`, produced by the engine's stream
+// callback and consumed here, so no audio IO type crosses the port boundary.
 
 /// Payload for [`DEVICE_LOST_EVENT`].
 #[derive(Debug, Clone, Serialize)]
@@ -69,6 +63,18 @@ pub struct DeviceLostPayload {
     pub was_playing: bool,
     /// Post-rebuild state — always paused. Assign straight into the player store.
     pub playback_state: PlaybackState,
+}
+
+/// The engine reports a value-level description; the app keeps its serde event DTO.
+impl From<DeviceLostInfo> for DeviceLostPayload {
+    fn from(info: DeviceLostInfo) -> Self {
+        Self {
+            lost_device: info.lost_device,
+            new_device: info.new_device,
+            was_playing: info.was_playing,
+            playback_state: info.playback_state.into(),
+        }
+    }
 }
 
 /// Spawn the watcher thread. It exits when every `Sender<DeviceEvent>` is dropped; in practice
