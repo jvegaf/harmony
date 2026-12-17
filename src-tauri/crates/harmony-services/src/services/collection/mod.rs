@@ -11,6 +11,7 @@
 mod crud;
 #[cfg(test)]
 mod fake_tests;
+mod legacy_ports;
 mod matching;
 pub mod scrape;
 pub mod watch;

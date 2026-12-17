@@ -406,7 +406,7 @@ pub fn start_watching(app_handle: AppHandle, conn: Arc<Mutex<Connection>>, app_d
 
 /// `(run_on_launch, periodic_interval)` for a cadence. "Daily" is on-launch + every 24h.
 /// Shared with the collection refresh loop, which reuses `FollowCheckCadence`.
-pub(crate) fn cadence_schedule(cadence: FollowCheckCadence) -> (bool, Option<Duration>) {
+pub fn cadence_schedule(cadence: FollowCheckCadence) -> (bool, Option<Duration>) {
     match cadence {
         FollowCheckCadence::Manual => (false, None),
         FollowCheckCadence::OnLaunch => (true, None),

@@ -2065,6 +2065,7 @@ dependencies = [
 name = "harmony-services"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "blake3",
  "chrono",
  "harmony-db",
@@ -2074,13 +2075,19 @@ dependencies = [
  "image",
  "lofty",
  "log",
+ "rand 0.9.5",
  "raw-window-handle",
+ "regex",
+ "reqwest 0.12.28",
  "rusqlite",
+ "serde",
  "serde_json",
  "souvlaki",
  "sysinfo",
  "tauri",
+ "tauri-plugin-notification",
  "tempfile",
+ "tokio",
  "uuid",
 ]
 
