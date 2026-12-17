@@ -1,6 +1,6 @@
 //! Artist row building for PDB files
 
-use crate::services::export::pdb::strings::DeviceSQLString;
+use crate::pdb::strings::DeviceSQLString;
 
 /// Build an artist row (short variant with u8 offsets)
 ///

@@ -1,7 +1,10 @@
-pub mod anlz;
+// PDB and ANLZ are pure binary-format code in the `harmony-codec` workspace
+// crate; re-export them so existing `services::export::pdb` paths keep working.
+pub use harmony_codec::anlz;
+pub use harmony_codec::pdb;
+
 pub mod checkpoint;
 pub mod device_library_plus;
-pub mod pdb;
 pub mod sync_diff;
 
 mod cleanup;

@@ -4,7 +4,7 @@
 
 use binrw::{BinRead, BinWrite};
 
-use crate::services::export::anlz::utils::to_utf16_be;
+use crate::anlz::utils::to_utf16_be;
 
 /// PPTH tag header size (12 bytes standard + 4 bytes path length)
 const HEADER_SIZE: u32 = 16;

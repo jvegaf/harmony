@@ -8,8 +8,8 @@
 
 use binrw::{BinRead, BinWrite};
 
-use crate::models::{Cue, CueType};
-use crate::services::export::anlz::utils::to_utf16_be;
+use harmony_domain::{Cue, CueType};
+use crate::anlz::utils::to_utf16_be;
 
 /// PCO2 tag header size (0x14 = 20 bytes)
 /// Note: This is smaller than PCOB (24 bytes) as PCO2 doesn't have memory_marker

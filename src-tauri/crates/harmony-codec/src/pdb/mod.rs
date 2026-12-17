@@ -13,7 +13,7 @@
 //! # Usage
 //!
 //! ```ignore
-//! use crate::services::export::pdb::PdbWriter;
+//! use crate::pdb::PdbWriter;
 //!
 //! let mut writer = PdbWriter::new();
 //! let track_id = writer.add_track(&track, "path/to/track.mp3", "/PIONEER/USBANLZ/...");

@@ -1962,6 +1962,7 @@ dependencies = [
  "chrono",
  "env_logger",
  "flate2",
+ "harmony-codec",
  "harmony-domain",
  "image",
  "lofty",
@@ -1997,6 +1998,18 @@ dependencies = [
  "uuid",
  "walkdir",
  "zune-core",
+]
+
+[[package]]
+name = "harmony-codec"
+version = "0.1.0"
+dependencies = [
+ "binrw",
+ "harmony-domain",
+ "log",
+ "quick-xml 0.41.0",
+ "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

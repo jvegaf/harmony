@@ -2,7 +2,7 @@
 //!
 //! These types mirror the XML closely (raw Traktor values, 0-based `HOTCUE`,
 //! float milliseconds). Interpretation — path resolution, cue mapping, key
-//! conversion — lives in [`crate::services::traktor::mapper`].
+//! conversion — lives in the application's `services::traktor::mapper`.
 
 /// A parsed NML document.
 #[derive(Debug, Clone, Default)]

@@ -1,6 +1,6 @@
 //! Menu and column row building for PDB files
 
-use crate::services::export::pdb::strings::DeviceSQLString;
+use crate::pdb::strings::DeviceSQLString;
 
 /// Standard column definitions for CDJ/XDJ menu
 ///

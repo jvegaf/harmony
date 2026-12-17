@@ -7,6 +7,7 @@ use quick_xml::Reader;
 
 use super::model::{NmlCue, NmlDocument, NmlNodeKind, NmlPlaylistNode, NmlTrack};
 use super::Result;
+use crate::error::CodecError;
 
 /// Parse an NML document from an in-memory string.
 pub fn parse_str(xml: &str) -> Result<NmlDocument> {
@@ -16,7 +17,7 @@ pub fn parse_str(xml: &str) -> Result<NmlDocument> {
 /// Read and parse an NML document from disk. The caller owns the path; the
 /// parser never writes and never inspects anything but the file itself.
 pub fn parse_file(path: impl AsRef<Path>) -> Result<NmlDocument> {
-    let xml = std::fs::read_to_string(path)?;
+    let xml = std::fs::read_to_string(path).map_err(CodecError::NmlIo)?;
     parse_str(&xml)
 }
 

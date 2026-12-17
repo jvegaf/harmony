@@ -8,7 +8,7 @@
 
 use binrw::{BinRead, BinWrite};
 
-use crate::models::{Cue, CueType};
+use harmony_domain::{Cue, CueType};
 
 /// PCOB tag header size (12 bytes standard + 12 bytes extra)
 const HEADER_SIZE: u32 = 24;

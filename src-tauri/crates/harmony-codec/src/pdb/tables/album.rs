@@ -1,6 +1,6 @@
 //! Album row building for PDB files
 
-use crate::services::export::pdb::strings::DeviceSQLString;
+use crate::pdb::strings::DeviceSQLString;
 
 /// Build an album row (short variant with u8 offsets)
 ///

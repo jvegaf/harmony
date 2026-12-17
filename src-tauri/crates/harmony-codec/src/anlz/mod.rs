@@ -23,7 +23,7 @@ pub use error::{AnlzError, Result};
 pub use header::AnlzFileHeader;
 pub use utils::{generate_anlz_dir, generate_anlz_path, AnlzVariant};
 
-use crate::models::Cue;
+use harmony_domain::Cue;
 use tags::*;
 
 /// An ANLZ file containing header and tags
@@ -256,7 +256,7 @@ pub fn write_anlz_files(
     // Create directory
     let full_dir = Path::new(mount_point).join(&anlz_dir[1..]); // Remove leading /
     fs::create_dir_all(&full_dir).map_err(|e| {
-        crate::error::HarmonyError::Device(format!("Failed to create ANLZ directory: {e}"))
+        crate::error::CodecError::Device(format!("Failed to create ANLZ directory: {e}"))
     })?;
 
     // Write all three variants

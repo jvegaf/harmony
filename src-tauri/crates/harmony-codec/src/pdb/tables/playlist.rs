@@ -1,6 +1,6 @@
 //! Playlist row building for PDB files
 
-use crate::services::export::pdb::strings::DeviceSQLString;
+use crate::pdb::strings::DeviceSQLString;
 
 /// Internal playlist node for PDB generation
 #[derive(Debug, Clone)]

@@ -1,6 +1,6 @@
 //! Color row building for PDB files
 
-use crate::services::export::pdb::strings::DeviceSQLString;
+use crate::pdb::strings::DeviceSQLString;
 
 /// Standard Rekordbox color definitions
 pub const STANDARD_COLORS: &[(u8, &str)] = &[

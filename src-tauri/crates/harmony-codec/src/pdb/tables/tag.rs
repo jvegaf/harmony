@@ -2,7 +2,7 @@
 
 #![allow(dead_code)]
 
-use crate::services::export::pdb::strings::DeviceSQLString;
+use crate::pdb::strings::DeviceSQLString;
 
 /// Internal tag data for PDB generation
 #[derive(Debug, Clone)]

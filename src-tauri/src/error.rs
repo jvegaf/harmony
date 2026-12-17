@@ -67,6 +67,19 @@ pub enum HarmonyError {
     LockPoisoned,
 }
 
+impl From<harmony_codec::CodecError> for HarmonyError {
+    fn from(e: harmony_codec::CodecError) -> Self {
+        use harmony_codec::CodecError as Codec;
+        match e {
+            Codec::Device(message) => HarmonyError::Device(message),
+            Codec::Xml(source) => HarmonyError::Import(format!("NML XML error: {source}")),
+            Codec::NmlIo(source) => HarmonyError::Import(format!("NML I/O error: {source}")),
+            Codec::Invalid(message) => HarmonyError::Import(format!("Invalid NML: {message}")),
+            other => HarmonyError::Export(other.to_string()),
+        }
+    }
+}
+
 impl serde::Serialize for HarmonyError {
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
     where

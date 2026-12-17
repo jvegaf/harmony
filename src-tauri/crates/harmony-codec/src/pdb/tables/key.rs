@@ -1,6 +1,6 @@
 //! Key row building for PDB files
 
-use crate::services::export::pdb::strings::DeviceSQLString;
+use crate::pdb::strings::DeviceSQLString;
 
 /// Build a key row
 ///

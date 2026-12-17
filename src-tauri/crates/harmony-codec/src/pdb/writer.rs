@@ -8,8 +8,8 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
-use crate::error::{HarmonyError, Result};
-use crate::models::{Playlist, Track};
+use crate::error::{CodecError, Result};
+use harmony_domain::{Playlist, Track};
 
 use super::constants::*;
 use super::header::{write_file_header, TableLayout};
@@ -309,7 +309,7 @@ impl PdbWriter {
     /// Write the PDB file to disk
     pub fn write(&self, path: &Path) -> Result<()> {
         let file = File::create(path)
-            .map_err(|e| HarmonyError::Device(format!("Failed to create PDB file: {e}")))?;
+            .map_err(|e| CodecError::Device(format!("Failed to create PDB file: {e}")))?;
         let mut writer = BufWriter::new(file);
 
         // Build all table data
@@ -346,7 +346,7 @@ impl PdbWriter {
 
         // Write file header (page 0)
         write_file_header(&mut writer, total_pages, &table_layouts)
-            .map_err(|e| HarmonyError::Device(format!("Failed to write header: {e}")))?;
+            .map_err(|e| CodecError::Device(format!("Failed to write header: {e}")))?;
 
         // Write table pages
         let sequence = 1u32;
@@ -358,7 +358,7 @@ impl PdbWriter {
                 let index_page = build_empty_index_page(*table_type, layout.index_page, sequence);
                 writer
                     .write_all(&index_page)
-                    .map_err(|e| HarmonyError::Device(format!("Failed to write page: {e}")))?;
+                    .map_err(|e| CodecError::Device(format!("Failed to write page: {e}")))?;
             } else {
                 // Table with data: write index page + data pages
                 let first_data = layout.first_data_page.unwrap();
@@ -374,7 +374,7 @@ impl PdbWriter {
                 );
                 writer
                     .write_all(&index_page)
-                    .map_err(|e| HarmonyError::Device(format!("Failed to write index page: {e}")))?;
+                    .map_err(|e| CodecError::Device(format!("Failed to write index page: {e}")))?;
 
                 // Write data pages
                 for (j, page_data) in data_pages.iter().enumerate() {
@@ -391,7 +391,7 @@ impl PdbWriter {
                     page[0x0C..0x10].copy_from_slice(&next_page.to_le_bytes());
 
                     writer.write_all(&page).map_err(|e| {
-                        HarmonyError::Device(format!("Failed to write data page: {e}"))
+                        CodecError::Device(format!("Failed to write data page: {e}"))
                     })?;
                 }
             }
@@ -399,7 +399,7 @@ impl PdbWriter {
 
         writer
             .flush()
-            .map_err(|e| HarmonyError::Device(format!("Failed to flush PDB file: {e}")))?;
+            .map_err(|e| CodecError::Device(format!("Failed to flush PDB file: {e}")))?;
 
         Ok(())
     }
