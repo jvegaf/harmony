@@ -1,5 +1,8 @@
+pub mod analysis_repo;
+pub mod backup_repo;
 pub mod collection_repo;
 pub mod cue_repo;
+pub mod diagnostics_repo;
 pub mod discovery_repo;
 pub mod export_repo;
 pub mod follow_repo;
