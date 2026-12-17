@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "harmony",
+        "title": "Harmony",
         "width": 1400,
         "height": 900,
         "minWidth": 1000,
@@ -25,7 +25,9 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPDATA/artwork/**"]
+        "scope": [
+          "$APPDATA/artwork/**"
+        ]
       }
     }
   },

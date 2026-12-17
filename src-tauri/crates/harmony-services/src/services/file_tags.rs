@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use lofty::config::{ParseOptions, ParsingMode, WriteOptions};
 use lofty::file::{AudioFile, TaggedFile, TaggedFileExt};
+use lofty::id3::v2::{Frame, Id3v2Tag, PopularimeterFrame};
 use lofty::prelude::*;
 use lofty::probe::Probe;
 use lofty::tag::{ItemValue, Tag, TagItem};
@@ -30,6 +31,9 @@ pub use harmony_ports::FileMetadata;
 
 use crate::error::Result;
 use crate::models::{EmbeddedArtwork, MetadataField, TrackMetadataPatch};
+use crate::services::library::adapters::{
+    harmony_popm_rating, popm_rating_to_stars, stars_to_popm_rating, HARMONY_POPM_EMAIL,
+};
 
 // =============================================================================
 // Service struct (must be Clone for Tauri State sharing)
@@ -224,6 +228,7 @@ impl RealAudioTagFilePort {
         }
         Self::apply_text_field(tag, ItemKey::InitialKey, &patch.key)?;
         Self::apply_artwork_field(tag, &patch.embedded_artwork)?;
+        Self::apply_rating_field(&mut tagged_file, &patch.rating)?;
 
         tagged_file
             .save_to_path(path, WriteOptions::default())
@@ -235,6 +240,43 @@ impl RealAudioTagFilePort {
             })?;
 
         Self::verify_metadata_patch(path, patch)
+    }
+
+    /// Update Harmony's ID3v2 `POPM` frame through lofty's typed frame. Frames with
+    /// other email identifiers (and their play counters) are left untouched. Formats
+    /// without a popularimeter keep the rating library-owned.
+    fn apply_rating_field(
+        tagged_file: &mut TaggedFile,
+        field: &MetadataField<i32>,
+    ) -> harmony_ports::Result<()> {
+        if matches!(field, MetadataField::Unchanged) {
+            return Ok(());
+        }
+        let tag_type = tagged_file.primary_tag_type();
+        if tag_type != lofty::tag::TagType::Id3v2 {
+            return Ok(());
+        }
+        let Some(existing) = tagged_file.tag(tag_type) else {
+            return Ok(());
+        };
+        let mut id3: Id3v2Tag = existing.clone().into();
+        let counter = (&id3).into_iter().find_map(|frame| match frame {
+            Frame::Popularimeter(popm) if popm.email == HARMONY_POPM_EMAIL => Some(popm.counter),
+            _ => None,
+        });
+        // Remove only our own frame; every other POPM entry stays in the tag.
+        id3.retain(|frame| {
+            !matches!(frame, Frame::Popularimeter(popm) if popm.email == HARMONY_POPM_EMAIL)
+        });
+        if let MetadataField::Set(stars) = field {
+            id3.insert(Frame::Popularimeter(PopularimeterFrame::new(
+                HARMONY_POPM_EMAIL.to_string(),
+                stars_to_popm_rating(*stars),
+                counter.unwrap_or(0),
+            )));
+        }
+        tagged_file.insert_tag(id3.into());
+        Ok(())
     }
 
     fn apply_text_field(tag: &mut Tag, key: ItemKey, field: &MetadataField<String>) -> harmony_ports::Result<()> {
@@ -311,7 +353,28 @@ impl RealAudioTagFilePort {
         Self::verify_year_field(tag, &patch.year)?;
         Self::verify_bpm_field(tag, &patch.bpm)?;
         Self::verify_text_field(tag, ItemKey::InitialKey, &patch.key)?;
-        Self::verify_artwork_field(tag, &patch.embedded_artwork)
+        Self::verify_artwork_field(tag, &patch.embedded_artwork)?;
+        Self::verify_rating_field(tag, &patch.rating)
+    }
+
+    fn verify_rating_field(
+        tag: Option<&Tag>,
+        field: &MetadataField<i32>,
+    ) -> harmony_ports::Result<()> {
+        match field {
+            MetadataField::Unchanged => Ok(()),
+            MetadataField::Clear if tag.and_then(harmony_popm_rating).is_none() => Ok(()),
+            MetadataField::Set(stars)
+                if tag
+                    .and_then(harmony_popm_rating)
+                    .is_some_and(|raw| popm_rating_to_stars(raw) == *stars) =>
+            {
+                Ok(())
+            }
+            _ => Err(PortError::FileTags(
+                "Audio tag write for rating was not retained by the file format".to_string(),
+            )),
+        }
     }
 
     fn verify_text_field(
@@ -570,7 +633,10 @@ impl FileTagsService {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lofty::id3::v2::{Frame, Id3v2Tag, PopularimeterFrame};
     use lofty::tag::TagType;
+    use std::collections::HashMap;
+    use std::path::Path;
 
     /// The BPM extraction reads the canonical integer-BPM item.
     #[test]
@@ -694,6 +760,86 @@ mod tests {
             .or_else(|| tagged.first_tag())
             .expect("remaining tag");
         assert_eq!(RealAudioTagFilePort::url_item_value(Some(tag)), None);
+
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// The POPM email identifiers used by the two-frame fixture. `harmony@harmony.app`
+    /// is Harmony's own frame; the other one belongs to a different application.
+    const OURS: &str = "harmony@harmony.app";
+    const OTHER: &str = "other-player@example.com";
+
+    static POPM_TEST_COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+    fn popm_test_path() -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "harmony-popm-test-{}-{}.mp3",
+            std::process::id(),
+            POPM_TEST_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+        ))
+    }
+
+    /// Save the tiny MP3 fixture with two POPM frames carrying different emails.
+    fn write_mp3_with_two_popms(path: &Path) {
+        std::fs::write(path, WOAR_SAMPLE_MP3).unwrap();
+        let mut tagged_file = lofty::read_from_path(path).unwrap();
+        let tag_type = tagged_file.primary_tag_type();
+        if tagged_file.tag(tag_type).is_none() {
+            tagged_file.insert_tag(Tag::new(tag_type));
+        }
+        let mut id3: Id3v2Tag = tagged_file.tag(tag_type).unwrap().clone().into();
+        id3.insert(Frame::Popularimeter(PopularimeterFrame::new(
+            OTHER.to_string(),
+            224,
+            99,
+        )));
+        id3.insert(Frame::Popularimeter(PopularimeterFrame::new(
+            OURS.to_string(),
+            32,
+            7,
+        )));
+        tagged_file.insert_tag(id3.into());
+        tagged_file
+            .save_to_path(path, WriteOptions::default())
+            .unwrap();
+    }
+
+    fn read_popms(path: &Path) -> HashMap<String, (u8, u64)> {
+        let tagged_file = lofty::read_from_path(path).unwrap();
+        let tag = tagged_file
+            .primary_tag()
+            .or_else(|| tagged_file.first_tag())
+            .unwrap();
+        let id3: Id3v2Tag = tag.clone().into();
+        (&id3)
+            .into_iter()
+            .filter_map(|frame| match frame {
+                Frame::Popularimeter(popm) => {
+                    Some((popm.email.clone(), (popm.rating, popm.counter)))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// A rating patch is a read-modify-write of our POPM frame only: the other
+    /// application's frame (including its play counter) must survive untouched.
+    #[test]
+    fn rating_patch_updates_only_our_popm_frame() {
+        let path = popm_test_path();
+        write_mp3_with_two_popms(&path);
+        assert_eq!(read_popms(&path).len(), 2);
+
+        let patch = TrackMetadataPatch {
+            rating: MetadataField::Set(5),
+            ..Default::default()
+        };
+        FileTagsService::new().write_metadata_patch(&path, &patch).unwrap();
+
+        let popms = read_popms(&path);
+        assert_eq!(popms.len(), 2, "both POPM frames must survive");
+        assert_eq!(popms.get(OURS), Some(&(224, 7)));
+        assert_eq!(popms.get(OTHER), Some(&(224, 99)));
 
         std::fs::remove_file(&path).unwrap();
     }

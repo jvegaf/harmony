@@ -272,24 +272,43 @@ pub(crate) fn extract_url(tag: &Tag) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// Email identifier of Harmony's own ID3v2 `POPM` frame. Other applications keep
+/// their per-email frames; a rating write only ever replaces this one.
+pub(crate) const HARMONY_POPM_EMAIL: &str = "harmony@harmony.app";
+
+/// Raw rating of Harmony's own `POPM` frame, if the tag carries one.
+pub(crate) fn harmony_popm_rating(tag: &Tag) -> Option<u8> {
+    if tag.tag_type() != TagType::Id3v2 {
+        return None;
+    }
+    let id3v2: Id3v2Tag = tag.clone().into();
+    (&id3v2).into_iter().find_map(|frame| match frame {
+        Frame::Popularimeter(popm) if popm.email == HARMONY_POPM_EMAIL => Some(popm.rating),
+        _ => None,
+    })
+}
+
 /// Extract Harmony's 0-5 star rating from ID3v2 `POPM` frames.
 ///
-/// Only ID3v2 carries a popularimeter, so every other format yields 0. The
-/// first POPM frame with a nonzero rating wins, which is how most players
-/// pick a single rating out of the per-email POPM entries. An all-zero or
-/// absent POPM yields 0, Harmony's "unrated" value.
+/// Only ID3v2 carries a popularimeter, so every other format yields 0. Harmony's own
+/// per-email frame wins when present; otherwise the first nonzero POPM frame wins,
+/// which is how most players pick a rating out of the per-email entries. An all-zero
+/// or absent POPM yields 0, Harmony's "unrated" value.
 pub(crate) fn extract_rating(tag: &Tag) -> i32 {
     if tag.tag_type() != TagType::Id3v2 {
         return 0;
     }
     let id3v2: Id3v2Tag = tag.clone().into();
-    id3v2
-        .into_iter()
-        .filter_map(|frame| match frame {
-            Frame::Popularimeter(popm) => Some(popm.rating),
-            _ => None,
+    harmony_popm_rating(tag)
+        .or_else(|| {
+            id3v2
+                .into_iter()
+                .filter_map(|frame| match frame {
+                    Frame::Popularimeter(popm) => Some(popm.rating),
+                    _ => None,
+                })
+                .find(|rating| *rating != 0)
         })
-        .find(|rating| *rating != 0)
         .map(popm_rating_to_stars)
         .unwrap_or(0)
 }
@@ -313,7 +332,7 @@ pub(crate) fn pcm_bitrate_kbps(
 ///
 /// Boundaries follow the de-facto `POPM` star mapping used by players:
 /// <https://en.wikipedia.org/wiki/ID3#ID3v2_star_rating_tag_issue>.
-fn popm_rating_to_stars(raw: u8) -> i32 {
+pub(crate) fn popm_rating_to_stars(raw: u8) -> i32 {
     match raw {
         0 => 0,
         1..=31 => 1,
@@ -321,6 +340,21 @@ fn popm_rating_to_stars(raw: u8) -> i32 {
         96..=159 => 3,
         160..=223 => 4,
         224..=255 => 5,
+    }
+}
+
+/// Map Harmony's 0-5 star rating to the raw ID3v2 `POPM` value written by
+/// [`crate::services::file_tags`]. The chosen value is the lowest raw value of each
+/// star bucket, making this the exact inverse of [`popm_rating_to_stars`].
+/// Out-of-range values clamp to the nearest end of the star scale.
+pub(crate) fn stars_to_popm_rating(stars: i32) -> u8 {
+    match stars {
+        ..=0 => 0,
+        1 => 1,
+        2 => 32,
+        3 => 96,
+        4 => 160,
+        5.. => 224,
     }
 }
 
@@ -526,6 +560,20 @@ mod tests {
         }
     }
 
+    /// Every Harmony star value must round-trip through the raw POPM value that
+    /// `popm_rating_to_stars` reads back: the writer's mapping is its exact inverse.
+    #[test]
+    fn stars_to_popm_rating_is_the_exact_inverse_of_popm_rating_to_stars() {
+        for stars in 0..=5 {
+            let raw = crate::services::library::adapters::stars_to_popm_rating(stars);
+            assert_eq!(
+                popm_rating_to_stars(raw),
+                stars,
+                "stars = {stars}, raw = {raw}"
+            );
+        }
+    }
+
     #[test]
     fn extract_rating_maps_single_popm_rating() {
         for (raw, expected) in [(1u8, 1), (96, 3), (255, 5)] {
@@ -535,6 +583,25 @@ mod tests {
                 "raw = {raw}"
             );
         }
+    }
+
+    /// Harmony's own frame wins over another application's frame on read-back,
+    /// otherwise a rating we wrote could be masked by an existing POPM entry.
+    #[test]
+    fn extract_rating_prefers_harmonys_own_popm_frame() {
+        let mut id3v2 = Id3v2Tag::new();
+        id3v2.insert(Frame::Popularimeter(PopularimeterFrame::new(
+            "other-player@example.com".to_string(),
+            255,
+            0,
+        )));
+        id3v2.insert(Frame::Popularimeter(PopularimeterFrame::new(
+            HARMONY_POPM_EMAIL.to_string(),
+            32,
+            0,
+        )));
+
+        assert_eq!(service().extract_rating(&Tag::from(id3v2)), 2);
     }
 
     #[test]

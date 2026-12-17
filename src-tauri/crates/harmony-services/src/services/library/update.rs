@@ -2,14 +2,17 @@ use super::*;
 use std::path::PathBuf;
 
 impl LibraryService {
-    /// Write BPM/key changes back to the audio file after the DB update.
+    /// Write BPM/key and the 0-5 rating back to the audio file after the DB update.
+    /// The caller commits the database first and reports any file error with the
+    /// track id and path; the database remains the source of truth.
     fn write_file_meta_to_path(
         &self,
         file_path: &str,
         bpm: Option<f64>,
         key: Option<&str>,
+        rating: Option<i32>,
     ) -> Result<()> {
-        if bpm.is_none() && key.is_none() {
+        if bpm.is_none() && key.is_none() && rating.is_none() {
             return Ok(());
         }
 
@@ -19,9 +22,34 @@ impl LibraryService {
             return Ok(());
         }
 
-        Ok(self
-            .audio_writer
-            .write_bpm_and_key(&path, bpm.unwrap_or(0.0), key)?)
+        if bpm.is_some() || key.is_some() {
+            self.audio_writer
+                .write_bpm_and_key(&path, bpm.unwrap_or(0.0), key)?;
+        }
+        if let Some(stars) = rating {
+            let patch = TrackMetadataPatch {
+                rating: MetadataField::Set(stars),
+                ..Default::default()
+            };
+            self.audio_writer.write_patch(&path, &patch)?;
+        }
+        Ok(())
+    }
+
+    /// File writes are best-effort after the database commit: log failures with the
+    /// track id and path instead of discarding them or rolling back the stored value.
+    fn write_file_meta(&self, id: &str, track: &Track, update: &TrackUpdate) {
+        if let Err(error) = self.write_file_meta_to_path(
+            &track.file_path,
+            update.bpm,
+            update.key.as_deref(),
+            update.rating,
+        ) {
+            log::error!(
+                "Failed to write tags for track {id} at {}: {error}",
+                track.file_path
+            );
+        }
     }
 
     pub fn update_track(&self, id: &str, update: TrackUpdate) -> Result<Track> {
@@ -29,7 +57,7 @@ impl LibraryService {
 
         // Get the track to access its file path for writing metadata to the audio file.
         let track = self.get_track(id)?;
-        let _ = self.write_file_meta_to_path(&track.file_path, update.bpm, update.key.as_deref());
+        self.write_file_meta(id, &track, &update);
         Ok(track)
     }
 
@@ -40,15 +68,11 @@ impl LibraryService {
         }
         self.writes.update_tracks(&ids, &update)?;
 
-        // Return all updated tracks, writing BPM/key to audio files along the way.
+        // Return all updated tracks, writing BPM/key and rating to audio files too.
         let mut updated_tracks = Vec::new();
         for id in &ids {
             if let Ok(track) = self.get_track(id) {
-                let _ = self.write_file_meta_to_path(
-                    &track.file_path,
-                    update.bpm,
-                    update.key.as_deref(),
-                );
+                self.write_file_meta(id, &track, &update);
                 updated_tracks.push(track);
             }
         }
@@ -120,6 +144,10 @@ mod test_utils;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::MetadataField;
+    use harmony_ports::{AudioTagFilePort, FileMetadata, PortError, TrackMetaFields};
+    use std::path::Path;
+    use std::sync::{Arc, Mutex, Once};
 
     fn library(conn: Connection, app_data_dir: &std::path::Path) -> LibraryService {
         LibraryService::new(
@@ -127,6 +155,223 @@ mod tests {
             app_data_dir.to_path_buf(),
             FileTagsService::new(),
         )
+    }
+
+    /// A fake tag port: the production writer adapter is still in the path, so a
+    /// recorded `write_patch` proves the rating got all the way to the tag writer.
+    #[derive(Default)]
+    struct RecordingTagPort {
+        metas: Mutex<Vec<(PathBuf, TrackMetaFields)>>,
+        patches: Mutex<Vec<(PathBuf, TrackMetadataPatch)>>,
+        fail: Mutex<bool>,
+    }
+
+    impl AudioTagFilePort for RecordingTagPort {
+        fn read_all(&self, _path: &Path) -> Option<FileMetadata> {
+            None
+        }
+
+        fn write_track_meta(
+            &self,
+            path: &Path,
+            fields: &TrackMetaFields,
+        ) -> harmony_ports::Result<()> {
+            if *self.fail.lock().unwrap() {
+                return Err(PortError::FileTags("disc full".to_string()));
+            }
+            self.metas
+                .lock()
+                .unwrap()
+                .push((path.to_path_buf(), fields.clone()));
+            Ok(())
+        }
+
+        fn write_patch(&self, path: &Path, patch: &TrackMetadataPatch) -> harmony_ports::Result<()> {
+            if *self.fail.lock().unwrap() {
+                return Err(PortError::FileTags("disc full".to_string()));
+            }
+            self.patches
+                .lock()
+                .unwrap()
+                .push((path.to_path_buf(), patch.clone()));
+            Ok(())
+        }
+    }
+
+    fn library_with_tag_port(
+        conn: Connection,
+        app_data_dir: &std::path::Path,
+        port: Arc<RecordingTagPort>,
+    ) -> LibraryService {
+        LibraryService::new(
+            Arc::new(Mutex::new(conn)),
+            app_data_dir.to_path_buf(),
+            FileTagsService::with_port(port),
+        )
+    }
+
+    /// Seed a row whose `file_path` really exists, so the writer's existence guard does
+    /// not hide a missing rating write.
+    fn track_with_real_file(conn: &Connection, dir: &std::path::Path) -> (Track, PathBuf) {
+        let audio = dir.join("rated.mp3");
+        std::fs::write(&audio, b"fake audio bytes").unwrap();
+        let mut track = test_utils::sentinel_track();
+        track.file_path = audio.to_string_lossy().to_string();
+        test_utils::insert_sentinel_track(conn, &track);
+        (track, audio)
+    }
+
+    /// The tracklist rating must reach the tag writer through `write_patch`, not just
+    /// the database. This is the regression test for the reported bug.
+    #[test]
+    fn update_track_routes_the_rating_to_the_tag_writer() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = test_utils::make_memory_db();
+        let (track, audio) = track_with_real_file(&conn, dir.path());
+        let port = Arc::new(RecordingTagPort::default());
+        let library = library_with_tag_port(conn, dir.path(), port.clone());
+
+        let updated = library
+            .update_track(
+                &track.id,
+                TrackUpdate {
+                    rating: Some(3),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        assert_eq!(updated.rating, 3);
+        let patches = port.patches.lock().unwrap();
+        assert_eq!(patches.len(), 1, "rating must reach the tag writer");
+        assert_eq!(patches[0].0, audio);
+        assert_eq!(patches[0].1.rating, MetadataField::Set(3));
+    }
+
+    /// PRESERVE: the bpm/key path through `write_track_meta` must still run when only
+    /// those fields change, and must not spuriously write a rating patch.
+    #[test]
+    fn update_track_still_writes_bpm_and_key_to_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = test_utils::make_memory_db();
+        let (track, audio) = track_with_real_file(&conn, dir.path());
+        let port = Arc::new(RecordingTagPort::default());
+        let library = library_with_tag_port(conn, dir.path(), port.clone());
+
+        library
+            .update_track(
+                &track.id,
+                TrackUpdate {
+                    bpm: Some(145.5),
+                    key: Some("Bm".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let metas = port.metas.lock().unwrap();
+        assert_eq!(metas.len(), 1);
+        assert_eq!(metas[0].0, audio);
+        assert_eq!(metas[0].1.bpm, Some(145.5));
+        assert_eq!(metas[0].1.key.as_deref(), Some("Bm"));
+        assert!(port.patches.lock().unwrap().is_empty());
+    }
+
+    /// PRESERVE: the bulk path still writes bpm/key for every track it updates.
+    #[test]
+    fn update_tracks_still_writes_bpm_and_key_to_every_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = test_utils::make_memory_db();
+        let (track, audio) = track_with_real_file(&conn, dir.path());
+        let other_audio = dir.path().join("rated-2.mp3");
+        std::fs::write(&other_audio, b"fake audio bytes").unwrap();
+        let mut other = test_utils::fixture_track("rated-2", "Second", "hash-rated-2");
+        other.file_path = other_audio.to_string_lossy().to_string();
+        test_utils::insert_sentinel_track(&conn, &other);
+        let port = Arc::new(RecordingTagPort::default());
+        let library = library_with_tag_port(conn, dir.path(), port.clone());
+
+        let updated = library
+            .update_tracks(
+                vec![track.id.clone(), other.id.clone()],
+                TrackUpdate {
+                    bpm: Some(150.0),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(updated.len(), 2);
+
+        let metas = port.metas.lock().unwrap();
+        assert_eq!(metas.len(), 2);
+        assert!(metas.iter().any(|(path, fields)| path == &audio && fields.bpm == Some(150.0)));
+        assert!(metas.iter().any(|(path, fields)| path == &other_audio && fields.bpm == Some(150.0)));
+    }
+
+    /// Log capture for the failure contract: the error must name the track and its path.
+    struct CapturingLogger;
+
+    static LOG_LINES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    static LOGGER: CapturingLogger = CapturingLogger;
+    static LOG_INIT: Once = Once::new();
+
+    impl log::Log for CapturingLogger {
+        fn enabled(&self, _metadata: &log::Metadata<'_>) -> bool {
+            true
+        }
+
+        fn log(&self, record: &log::Record<'_>) {
+            LOG_LINES.lock().unwrap().push(record.args().to_string());
+        }
+
+        fn flush(&self) {}
+    }
+
+    fn capture_errors() {
+        LOG_INIT.call_once(|| {
+            log::set_logger(&LOGGER).unwrap();
+            log::set_max_level(log::LevelFilter::Error);
+        });
+        LOG_LINES.lock().unwrap().clear();
+    }
+
+    /// A failed file write must not roll back the database, but it must be reported with
+    /// the track id and path instead of being silently discarded.
+    #[test]
+    fn failed_file_write_is_logged_with_track_id_and_path() {
+        capture_errors();
+        let dir = tempfile::tempdir().unwrap();
+        let conn = test_utils::make_memory_db();
+        let (track, audio) = track_with_real_file(&conn, dir.path());
+        let port = Arc::new(RecordingTagPort {
+            fail: Mutex::new(true),
+            ..Default::default()
+        });
+        let library = library_with_tag_port(conn, dir.path(), port);
+
+        let updated = library
+            .update_track(
+                &track.id,
+                TrackUpdate {
+                    rating: Some(5),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        assert_eq!(updated.rating, 5, "the database stays the source of truth");
+        let lines = LOG_LINES.lock().unwrap();
+        let path = audio.to_string_lossy();
+        assert!(
+            lines
+                .iter()
+                .any(|line| {
+                    line.contains(&track.id)
+                        && line.contains(path.as_ref())
+                        && line.contains("disc full")
+                }),
+            "file write error must be logged with track id and path, got {lines:?}"
+        );
     }
 
     /// The dynamic `SET` array appends one `?N` slot per present field; a drifted slot

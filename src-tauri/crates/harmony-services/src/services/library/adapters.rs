@@ -17,6 +17,12 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::probe::Hint;
 
 use super::import::{extract_bpm, extract_key, extract_rating, extract_url, pcm_bitrate_kbps};
+
+/// Pure POPM mapping shared with the file-tag writer. The `import` module is private
+/// to `library`, so the tag writer reaches these through this public adapter module.
+pub(crate) use super::import::{
+    harmony_popm_rating, popm_rating_to_stars, stars_to_popm_rating, HARMONY_POPM_EMAIL,
+};
 use crate::services::artwork::{ArtworkService, ArtworkTimings};
 use crate::services::FileTagsService;
 

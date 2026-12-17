@@ -1,6 +1,14 @@
 [workspace]
 resolver = "2"
-members = [".", "crates/harmony-domain", "crates/harmony-codec", "crates/harmony-ports", "crates/harmony-error", "crates/harmony-db", "crates/harmony-services"]
+members = [
+  ".",
+  "crates/harmony-domain",
+  "crates/harmony-codec",
+  "crates/harmony-ports",
+  "crates/harmony-error",
+  "crates/harmony-db",
+  "crates/harmony-services",
+]
 
 [package]
 description = "Music manager for old-school DJs"
