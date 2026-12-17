@@ -1,6 +1,7 @@
 pub mod handle;
 mod key_provider;
 pub mod schema;
+pub mod settings_repo;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::path::{Path, PathBuf};

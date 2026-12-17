@@ -3,6 +3,7 @@ pub mod state;
 
 use std::sync::Arc;
 
+use harmony_ports::SettingsRepository;
 use tauri::Manager;
 
 use crate::db;
@@ -60,7 +61,9 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let tag_service = TagService::new(conn.clone());
     let cue_service = CueService::new(conn.clone());
     let playlist_service = PlaylistService::new(conn.clone());
-    let settings_service = SettingsService::new(conn.clone());
+    let settings_repository: Arc<dyn SettingsRepository> =
+        Arc::new(db::settings_repo::SqliteSettingsRepository::new(conn.clone()));
+    let settings_service = SettingsService::new(settings_repository);
     let export_service = Arc::new(ExportService::new(conn.clone()));
     let checkpoint_service = Arc::new(CheckpointService::new(conn.clone()));
     let sync_service = SyncService::new(conn.clone(), export_service.clone());

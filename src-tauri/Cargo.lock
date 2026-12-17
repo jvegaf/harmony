@@ -1964,6 +1964,7 @@ dependencies = [
  "flate2",
  "harmony-codec",
  "harmony-domain",
+ "harmony-ports",
  "image",
  "lofty",
  "log",
@@ -2021,6 +2022,14 @@ dependencies = [
  "serde_json",
  "ts-rs",
  "uuid",
+]
+
+[[package]]
+name = "harmony-ports"
+version = "0.1.0"
+dependencies = [
+ "harmony-domain",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

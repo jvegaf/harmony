@@ -1,14 +1,26 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use rusqlite::Connection;
+use harmony_ports::SettingsRepository;
 use serde_json;
 
-use crate::error::{HarmonyError, Result};
+use crate::error::Result;
 use crate::models::{AccentColor, AppSettings, Theme, TracklistColumnPref};
 use crate::services::ui_zoom;
 
 pub struct SettingsService {
-    conn: Arc<Mutex<Connection>>,
+    repo: Arc<dyn SettingsRepository>,
+}
+
+/// Construction bridge: legacy callers hold the app's shared connection, while new
+/// callers (and tests) pass the port. The service only ever stores the port.
+pub(crate) trait IntoSettingsRepository {
+    fn into_settings_repository(self) -> Arc<dyn SettingsRepository>;
+}
+
+impl IntoSettingsRepository for Arc<dyn SettingsRepository> {
+    fn into_settings_repository(self) -> Arc<dyn SettingsRepository> {
+        self
+    }
 }
 
 pub(crate) fn parse_tracklist_columns(raw: Option<String>) -> Vec<TracklistColumnPref> {
@@ -17,188 +29,176 @@ pub(crate) fn parse_tracklist_columns(raw: Option<String>) -> Vec<TracklistColum
 }
 
 impl SettingsService {
-    pub fn new(conn: Arc<Mutex<Connection>>) -> Self {
-        Self { conn }
+    pub fn new<P: IntoSettingsRepository>(port: P) -> Self {
+        Self {
+            repo: port.into_settings_repository(),
+        }
     }
 
     pub fn get_settings(&self) -> Result<AppSettings> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
 
         let theme_default = Theme::default();
 
         let theme = self
-            .get_setting_value(&conn, "theme")?
+            .repo.read_setting("theme")?
             .and_then(|v| v.parse().ok())
             .unwrap_or(theme_default);
 
         let accent_default = AccentColor::default();
 
         let accent_color = self
-            .get_setting_value(&conn, "accent_color")?
+            .repo.read_setting("accent_color")?
             .and_then(|v| v.parse().ok())
             .unwrap_or(accent_default);
 
         let font = self
-            .get_setting_value(&conn, "font")?
+            .repo.read_setting("font")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
-        let audio_device = self.get_setting_value(&conn, "audio_device")?;
+        let audio_device = self.repo.read_setting("audio_device")?;
 
         let language = self
-            .get_setting_value(&conn, "language")?
+            .repo.read_setting("language")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let key_notation_format = self
-            .get_setting_value(&conn, "key_notation_format")?
+            .repo.read_setting("key_notation_format")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let library_organization = self
-            .get_setting_value(&conn, "library_organization")?
+            .repo.read_setting("library_organization")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let date_format = self
-            .get_setting_value(&conn, "date_format")?
+            .repo.read_setting("date_format")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let tracklist_columns =
-            parse_tracklist_columns(self.get_setting_value(&conn, "tracklist_columns")?);
+            parse_tracklist_columns(self.repo.read_setting("tracklist_columns")?);
 
         // Default to true if not set (enabled by default)
         let auto_analyze_on_import = self
-            .get_setting_value(&conn, "auto_analyze_on_import")?
+            .repo.read_setting("auto_analyze_on_import")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         // Default to false if not set (disabled by default)
         let auto_sync_on_connect = self
-            .get_setting_value(&conn, "auto_sync_on_connect")?
+            .repo.read_setting("auto_sync_on_connect")?
             .map(|v| v == "true")
             .unwrap_or(false);
 
         let auto_sync_on_change = self
-            .get_setting_value(&conn, "auto_sync_on_change")?
+            .repo.read_setting("auto_sync_on_change")?
             .map(|v| v == "true")
             .unwrap_or(false);
 
         let continuous_playback = self
-            .get_setting_value(&conn, "continuous_playback")?
+            .repo.read_setting("continuous_playback")?
             .map(|v| v == "true")
             .unwrap_or(true);
 
         let auto_fetch_metadata = self
-            .get_setting_value(&conn, "auto_fetch_metadata")?
+            .repo.read_setting("auto_fetch_metadata")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         let transfer_tags_on_import = self
-            .get_setting_value(&conn, "transfer_tags_on_import")?
+            .repo.read_setting("transfer_tags_on_import")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         let remove_release_after_import = self
-            .get_setting_value(&conn, "remove_release_after_import")?
+            .repo.read_setting("remove_release_after_import")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         let follow_check_cadence = self
-            .get_setting_value(&conn, "follow_check_cadence")?
+            .repo.read_setting("follow_check_cadence")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let collection_refresh_cadence = self
-            .get_setting_value(&conn, "collection_refresh_cadence")?
+            .repo.read_setting("collection_refresh_cadence")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let auto_follow_on_import = self
-            .get_setting_value(&conn, "auto_follow_on_import")?
+            .repo.read_setting("auto_follow_on_import")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let release_day_reminders = self
-            .get_setting_value(&conn, "release_day_reminders")?
+            .repo.read_setting("release_day_reminders")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         let new_releases_summary = self
-            .get_setting_value(&conn, "new_releases_summary")?
+            .repo.read_setting("new_releases_summary")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         // Parse ignored device IDs from JSON array, default to empty
         let ignored_device_ids = self
-            .get_setting_value(&conn, "ignored_device_ids")?
+            .repo.read_setting("ignored_device_ids")?
             .and_then(|v| serde_json::from_str(&v).ok())
             .unwrap_or_default();
 
-        let last_backup_at = self.get_setting_value(&conn, "last_backup_at")?;
+        let last_backup_at = self.repo.read_setting("last_backup_at")?;
 
         let backup_frequency = self
-            .get_setting_value(&conn, "backup_frequency")?
+            .repo.read_setting("backup_frequency")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
-        let last_backup_type = self.get_setting_value(&conn, "last_backup_type")?;
+        let last_backup_type = self.repo.read_setting("last_backup_type")?;
 
+        // Absent onboarding keys are resolved by the repository (upgrading installs
+        // are inferred from existing library tracks there).
         let has_completed_onboarding = self
-            .get_setting_value(&conn, "has_completed_onboarding")?
+            .repo
+            .read_setting("has_completed_onboarding")?
             .map(|v| v == "true")
-            .unwrap_or_else(|| {
-                // No explicit onboarding key — check if user has any library tracks.
-                // If yes, this is an existing user upgrading → skip onboarding.
-                // We check tracks rather than settings rows to avoid false positives
-                // from auto-backup writing settings on a fresh install.
-                conn.query_row("SELECT COUNT(*) FROM tracks LIMIT 1", [], |row| {
-                    row.get::<_, i64>(0)
-                })
-                .unwrap_or(0)
-                    > 0
-            });
+            .unwrap_or(false);
 
         let has_completed_wizard = self
-            .get_setting_value(&conn, "has_completed_wizard")?
+            .repo
+            .read_setting("has_completed_wizard")?
             .map(|v| v == "true")
-            .unwrap_or_else(|| {
-                // Existing users upgrading (have tracks) → skip auto-tour
-                conn.query_row("SELECT COUNT(*) FROM tracks LIMIT 1", [], |row| {
-                    row.get::<_, i64>(0)
-                })
-                .unwrap_or(0)
-                    > 0
-            });
+            .unwrap_or(false);
 
         // Device-local cache-size caps (MB) for the discovery audio + artwork caches. Read
         // directly by the cache LRU sweeps; surfaced here so the settings UI shows the value.
         let discovery_audio_cache_limit_mb = self
-            .get_setting_value(&conn, "discovery_audio_cache_limit_mb")?
+            .repo.read_setting("discovery_audio_cache_limit_mb")?
             .and_then(|v| v.parse().ok())
             .filter(|mb: &i64| *mb > 0)
             .unwrap_or(500);
 
         let discovery_artwork_cache_limit_mb = self
-            .get_setting_value(&conn, "discovery_artwork_cache_limit_mb")?
+            .repo.read_setting("discovery_artwork_cache_limit_mb")?
             .and_then(|v| v.parse().ok())
             .filter(|mb: &i64| *mb > 0)
             .unwrap_or(250);
 
-        let ui_zoom = ui_zoom::parse_setting(self.get_setting_value(&conn, ui_zoom::SETTING_KEY)?);
+        let ui_zoom = ui_zoom::parse_setting(self.repo.read_setting(ui_zoom::SETTING_KEY)?);
 
         // Raw JSON blob; parsed (or ignored) by the tagger when scoring candidates.
-        let tagger_weights = self.get_setting_value(&conn, "tagger_weights")?;
+        let tagger_weights = self.repo.read_setting("tagger_weights")?;
 
         let tagger_auto_apply_threshold = self
-            .get_setting_value(&conn, "tagger_auto_apply_threshold")?
+            .repo.read_setting("tagger_auto_apply_threshold")?
             .and_then(|v| v.parse::<f64>().ok())
             .filter(|v| *v >= 0.0 && *v <= 1.0)
             .unwrap_or(0.95);
 
         let tagger_auto_apply_enabled = self
-            .get_setting_value(&conn, "tagger_auto_apply_enabled")?
+            .repo.read_setting("tagger_auto_apply_enabled")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
@@ -207,7 +207,7 @@ impl SettingsService {
         // value falls back to an empty map, which the command layer reads as
         // "every provider enabled".
         let tagger_providers_enabled = self
-            .get_setting_value(&conn, "tagger_providers_enabled")?
+            .repo.read_setting("tagger_providers_enabled")?
             .and_then(|v| serde_json::from_str(&v).ok())
             .unwrap_or_default();
 
@@ -250,37 +250,49 @@ impl SettingsService {
     }
 
     pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
-        let conn = self.conn.lock().map_err(|_| HarmonyError::LockPoisoned)?;
-
-        conn.execute(
-            "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
-            rusqlite::params![key, value],
-        )?;
-
+        self.repo.write_setting(key, value)?;
         Ok(())
-    }
-
-    fn get_setting_value(&self, conn: &Connection, key: &str) -> Result<Option<String>> {
-        let result = conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
-            row.get(0)
-        });
-
-        match result {
-            Ok(value) => Ok(Some(value)),
-            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-            Err(e) => Err(HarmonyError::Database(e)),
-        }
     }
 }
 
 #[cfg(test)]
-#[path = "../test_utils.rs"]
-mod test_utils;
-
-#[cfg(test)]
 mod tests {
-    use super::{parse_tracklist_columns, test_utils, SettingsService};
-    use crate::models::{LibraryOrganization, TracklistColumnPref};
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+
+    use harmony_ports::{Result as PortResult, SettingValue, SettingsRepository};
+
+    use super::{parse_tracklist_columns, SettingsService};
+    use crate::models::{
+        AccentColor, LibraryOrganization, Theme, TracklistColumnPref,
+    };
+
+    #[derive(Default)]
+    struct FakeSettingsRepository {
+        values: Mutex<HashMap<String, String>>,
+    }
+
+    impl SettingsRepository for FakeSettingsRepository {
+        fn read_setting(&self, key: &str) -> PortResult<Option<SettingValue>> {
+            Ok(self.values.lock().unwrap().get(key).cloned())
+        }
+
+        fn write_setting(&self, key: &str, value: &str) -> PortResult<()> {
+            self.values
+                .lock()
+                .unwrap()
+                .insert(key.to_string(), value.to_string());
+            Ok(())
+        }
+    }
+
+    fn service_with(values: &[(&str, &str)]) -> SettingsService {
+        let repo = Arc::new(FakeSettingsRepository::default()) as Arc<dyn SettingsRepository>;
+        for (key, value) in values {
+            repo.write_setting(key, value).unwrap();
+        }
+        SettingsService::new(repo)
+    }
 
     #[test]
     fn parse_tracklist_columns_round_trips_valid_json() {
@@ -319,25 +331,32 @@ mod tests {
     }
 
     #[test]
-    fn get_settings_loads_library_organization_from_the_settings_table() {
-        let conn = std::sync::Arc::new(std::sync::Mutex::new(test_utils::make_memory_db()));
-        let service = SettingsService::new(conn.clone());
-        assert_eq!(
-            service.get_settings().unwrap().library_organization,
-            LibraryOrganization::Date
-        );
+    fn get_settings_defaults_when_keys_are_absent() {
+        let settings = service_with(&[]).get_settings().unwrap();
+        assert_eq!(settings.theme, Theme::default());
+        assert_eq!(settings.accent_color, AccentColor::default());
+        assert_eq!(settings.library_organization, LibraryOrganization::Date);
+        assert!(settings.auto_analyze_on_import);
+        assert!(!settings.auto_sync_on_connect);
+        assert_eq!(settings.discovery_audio_cache_limit_mb, 500);
+    }
 
+    #[test]
+    fn set_setting_then_get_settings_returns_the_written_value() {
+        let service = service_with(&[]);
+        service.set_setting("theme", "dark").unwrap();
         service
             .set_setting("library_organization", "genre")
             .unwrap();
-        assert_eq!(
-            service.get_settings().unwrap().library_organization,
-            LibraryOrganization::Genre
-        );
 
-        service
-            .set_setting("library_organization", "not-a-strategy")
-            .unwrap();
+        let settings = service.get_settings().unwrap();
+        assert_eq!(settings.theme, Theme::Dark);
+        assert_eq!(settings.library_organization, LibraryOrganization::Genre);
+    }
+
+    #[test]
+    fn get_settings_falls_back_to_default_for_an_unknown_stored_value() {
+        let service = service_with(&[("library_organization", "not-a-strategy")]);
         assert_eq!(
             service.get_settings().unwrap().library_organization,
             LibraryOrganization::Date
