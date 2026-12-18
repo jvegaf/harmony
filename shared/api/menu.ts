@@ -1,14 +1,12 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 
 export type MenuAction =
-	// App menu
-	| 'about'
-	| 'settings'
 	// File menu
 	| 'import_tracks'
 	| 'new_playlist'
 	| 'new_folder'
 	| 'quick_export'
+	| 'settings'
 	// Edit menu
 	| 'select_all'
 	// Playback menu
@@ -36,6 +34,7 @@ export type MenuAction =
 	// Help menu
 	| 'feature_tour'
 	| 'report_issue'
+	| 'about'
 
 /**
  * Listen for menu action events from the native menu bar

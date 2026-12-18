@@ -74,7 +74,7 @@ impl HttpClient for TaggerHttpClient {
             let body = response
                 .bytes()
                 .await
-                .map_err(|e| PortError::Tagger(e.to_string()))?
+                .map_err(|e| PortError::TaggerBodyRead(e.to_string()))?
                 .to_vec();
             Ok(HttpResponse {
                 url,
@@ -89,9 +89,14 @@ impl HttpClient for TaggerHttpClient {
 
 /// Keep a provider's context prefix in front of the adapter's message, so the
 /// rendered `HarmonyError::Tagger` text is byte-for-byte the pre-port wording.
-pub(crate) fn request_error(context: &str, error: PortError) -> HarmonyError {
+/// A body read happens inside the adapter, so it carries its own marker and the
+/// provider supplies the call-site context it used before the port split.
+pub(crate) fn request_error(context: &str, read_context: &str, error: PortError) -> HarmonyError {
     match error {
         PortError::Tagger(message) => HarmonyError::Tagger(format!("{context}: {message}")),
+        PortError::TaggerBodyRead(message) => {
+            HarmonyError::Tagger(format!("{read_context}: {message}"))
+        }
         other => other.into(),
     }
 }

@@ -262,7 +262,7 @@ impl TaggerService {
             .client
             .send(HttpRequest::get(url))
             .await
-            .map_err(|e| request_error("Artwork request failed", e))?;
+            .map_err(|e| request_error("Artwork request failed", "Artwork read failed", e))?;
 
         if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
@@ -686,6 +686,144 @@ mod fake_tests {
         assert_eq!(
             results[0].error.as_deref(),
             Some("Tagger error: Bandcamp request failed: offline")
+        );
+    }
+
+    /// A response body read fails inside the adapter. Only the `reqwest` text is
+    /// available there; the pre-port code added the context at the call site.
+    struct BodyReadFailure;
+    impl HttpClient for BodyReadFailure {
+        fn send<'a>(
+            &'a self,
+            _request: HttpRequest,
+        ) -> Pin<Box<dyn Future<Output = harmony_ports::Result<HttpResponse>> + Send + 'a>>
+        {
+            Box::pin(async {
+                Err(harmony_ports::PortError::TaggerBodyRead(
+                    "error decoding response body".to_string(),
+                ))
+            })
+        }
+    }
+
+    /// The token endpoint succeeds, then every other request fails while reading
+    /// its body — so search, detail and recommendations reach their own contexts.
+    struct TokenThenBodyReadFailure;
+    impl HttpClient for TokenThenBodyReadFailure {
+        fn send<'a>(
+            &'a self,
+            request: HttpRequest,
+        ) -> Pin<Box<dyn Future<Output = harmony_ports::Result<HttpResponse>> + Send + 'a>>
+        {
+            let token_request = request.url.contains("/o/token/");
+            Box::pin(async move {
+                if token_request {
+                    Ok(HttpResponse {
+                        url: request.url,
+                        status: 200,
+                        status_text: "200 OK".to_string(),
+                        headers: Vec::new(),
+                        body: br#"{"access_token":"token"}"#.to_vec(),
+                    })
+                } else {
+                    Err(harmony_ports::PortError::TaggerBodyRead(
+                        "error decoding response body".to_string(),
+                    ))
+                }
+            })
+        }
+    }
+
+    struct InvalidTokenJson;
+    impl HttpClient for InvalidTokenJson {
+        fn send<'a>(
+            &'a self,
+            _request: HttpRequest,
+        ) -> Pin<Box<dyn Future<Output = harmony_ports::Result<HttpResponse>> + Send + 'a>>
+        {
+            Box::pin(async {
+                Ok(HttpResponse {
+                    url: "https://account.beatport.com/o/token/".to_string(),
+                    status: 200,
+                    status_text: "200 OK".to_string(),
+                    headers: Vec::new(),
+                    body: b"not json".to_vec(),
+                })
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn body_read_failures_keep_the_pre_port_context_and_reqwest_wording() {
+        let service = TaggerService::with_client(Arc::new(BodyReadFailure));
+
+        let results = service
+            .search_all(&query(), 5, &["bandcamp".to_string()])
+            .await
+            .unwrap();
+        assert_eq!(
+            results[0].error.as_deref(),
+            Some("Tagger error: Bandcamp response read failed: error decoding response body")
+        );
+
+        let candidate = TagCandidate {
+            provider: "bandcamp".to_string(),
+            url: "https://artist.bandcamp.com/track/x".to_string(),
+            ..Default::default()
+        };
+        assert_eq!(
+            service.extend_candidate(&candidate).await.unwrap_err().to_string(),
+            "Tagger error: Bandcamp detail read failed: error decoding response body"
+        );
+        assert_eq!(
+            service.find_similar_tracks(1).await.unwrap_err().to_string(),
+            "Tagger error: Failed to parse Beatport token response: error decoding response body"
+        );
+        assert_eq!(
+            service
+                .download_artwork("https://example.com/art.jpg")
+                .await
+                .unwrap_err()
+                .to_string(),
+            "Tagger error: Artwork read failed: error decoding response body"
+        );
+    }
+
+    #[tokio::test]
+    async fn beatport_body_read_failures_keep_their_original_contexts() {
+        let service = TaggerService::with_client(Arc::new(TokenThenBodyReadFailure));
+
+        let results = service
+            .search_all(&query(), 5, &["beatport".to_string()])
+            .await
+            .unwrap();
+        assert_eq!(
+            results[0].error.as_deref(),
+            Some("Tagger error: Beatport response read failed: error decoding response body")
+        );
+
+        let candidate = TagCandidate {
+            provider: "beatport".to_string(),
+            provider_track_id: Some("123".to_string()),
+            ..Default::default()
+        };
+        assert_eq!(
+            service.extend_candidate(&candidate).await.unwrap_err().to_string(),
+            "Tagger error: Beatport detail read failed: error decoding response body"
+        );
+        assert_eq!(
+            service.find_similar_tracks(1).await.unwrap_err().to_string(),
+            "Tagger error: Beatport recommendations response read failed: error decoding response body"
+        );
+    }
+
+    #[tokio::test]
+    async fn malformed_token_response_keeps_the_reqwest_decode_wording() {
+        let service = TaggerService::with_client(Arc::new(InvalidTokenJson));
+
+        assert_eq!(
+            service.find_similar_tracks(42).await.unwrap_err().to_string(),
+            "Tagger error: Failed to parse Beatport token response: error decoding response body"
         );
     }
 }

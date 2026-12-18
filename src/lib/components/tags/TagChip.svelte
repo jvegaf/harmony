@@ -14,6 +14,10 @@
 		onclick?: () => void
 		onremove?: () => void
 		oncontextmenu?: (e: MouseEvent) => void
+		onpointerdown?: (e: PointerEvent) => void
+		onpointermove?: (e: PointerEvent) => void
+		onpointerup?: (e: PointerEvent) => void
+		onpointercancel?: (e: PointerEvent) => void
 	}
 
 	let {
@@ -27,6 +31,10 @@
 		onclick,
 		onremove,
 		oncontextmenu,
+		onpointerdown,
+		onpointermove,
+		onpointerup,
+		onpointercancel,
 	}: Props = $props()
 
 	const sizeStyles = {
@@ -64,6 +72,10 @@
 		data-tag
 		{onclick}
 		{oncontextmenu}
+		{onpointerdown}
+		{onpointermove}
+		{onpointerup}
+		{onpointercancel}
 		onkeydown={(e) => e.key === 'Enter' && onclick?.()}
 	>
 		{tag.name}

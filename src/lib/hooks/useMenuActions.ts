@@ -41,8 +41,8 @@ export interface MenuActionHandlers {
  * Set up menu action listener for native menu bar actions.
  *
  * Menu actions handled by frontend:
- * - about: Open settings modal (About tab)
- * - settings: Open settings modal
+ * - settings: Open settings modal (File menu)
+ * - about: Open settings modal (About tab, Help menu)
  * - import_tracks: Import audio files
  * - new_playlist: Create new playlist
  * - new_folder: Create new folder
@@ -97,15 +97,10 @@ export async function useMenuActions(handlers: MenuActionHandlers): Promise<() =
 		if (action === 'about' && get(uiStore).isOnboarding) return
 
 		switch (action) {
-			// App menu
-			case 'about':
-				onOpenSettings('about')
-				break
+			// File menu
 			case 'settings':
 				onOpenSettings()
 				break
-
-			// File menu
 			case 'import_tracks':
 				onImport()
 				break
@@ -200,6 +195,9 @@ export async function useMenuActions(handlers: MenuActionHandlers): Promise<() =
 				break
 			case 'report_issue':
 				openUrl('https://github.com/blackboxaudio/crate/issues')
+				break
+			case 'about':
+				onOpenSettings('about')
 				break
 		}
 	}

@@ -133,6 +133,7 @@ impl From<harmony_ports::PortError> for HarmonyError {
             Port::Audio(message) => HarmonyError::Audio(message),
             Port::Discovery(message) => HarmonyError::Discovery(message),
             Port::Tagger(message) => HarmonyError::Tagger(message),
+            Port::TaggerBodyRead(message) => HarmonyError::Tagger(message),
             Port::InvalidOperation(message) => HarmonyError::InvalidOperation(message),
         }
     }

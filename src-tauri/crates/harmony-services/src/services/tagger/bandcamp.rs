@@ -48,7 +48,9 @@ impl TaggerProvider for BandcampProvider {
         let response = client
             .send(request)
             .await
-            .map_err(|e| request_error("Bandcamp request failed", e))?;
+            .map_err(|e| {
+                request_error("Bandcamp request failed", "Bandcamp response read failed", e)
+            })?;
 
         if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
@@ -82,7 +84,9 @@ impl TaggerProvider for BandcampProvider {
         let response = client
             .send(HttpRequest::get(url).header("Accept", "text/html"))
             .await
-            .map_err(|e| request_error("Bandcamp detail request failed", e))?;
+            .map_err(|e| {
+                request_error("Bandcamp detail request failed", "Bandcamp detail read failed", e)
+            })?;
 
         if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(

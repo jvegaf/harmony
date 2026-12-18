@@ -39,7 +39,13 @@ impl TaggerService {
             .client
             .send(request)
             .await
-            .map_err(|e| request_error("Beatport recommendations request failed", e))?;
+            .map_err(|e| {
+                request_error(
+                    "Beatport recommendations request failed",
+                    "Beatport recommendations response read failed",
+                    e,
+                )
+            })?;
 
         if !response.is_success() {
             return Err(HarmonyError::Tagger(match response.status() {

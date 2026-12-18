@@ -21,6 +21,11 @@ const API_SEARCH_URL: &str = "https://api.beatport.com/v4/catalog/search/";
 /// Beatport v4 single-track detail endpoint (append `{id}/`).
 const API_TRACK_URL: &str = "https://api.beatport.com/v4/catalog/tracks";
 
+/// `reqwest::Response::json()` rendered every decode failure with this exact text.
+/// The port reads bytes and `serde_json` parses them here, so the malformed-JSON
+/// path keeps the wording users and logs saw before the port split.
+const REQWEST_DECODE_ERROR: &str = "error decoding response body";
+
 /// Public OAuth credentials for Beatport's embed app — the same ones onetagger
 /// ships. They are not secrets in the security sense (Beatport hands them to
 /// browser clients); the v4 API simply requires them to mint a token.
@@ -69,7 +74,13 @@ impl BeatportTokenProvider {
         let response = client
             .send(request)
             .await
-            .map_err(|e| request_error("Beatport token request failed", e))?;
+            .map_err(|e| {
+                request_error(
+                    "Beatport token request failed",
+                    "Failed to parse Beatport token response",
+                    e,
+                )
+            })?;
 
         if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
@@ -78,8 +89,10 @@ impl BeatportTokenProvider {
             )));
         }
 
-        let payload: TokenResponse = serde_json::from_str(&response.text()).map_err(|e| {
-            HarmonyError::Tagger(format!("Failed to parse Beatport token response: {e}"))
+        let payload: TokenResponse = serde_json::from_str(&response.text()).map_err(|_| {
+            HarmonyError::Tagger(format!(
+                "Failed to parse Beatport token response: {REQWEST_DECODE_ERROR}"
+            ))
         })?;
 
         let expires_in = payload.expires_in.unwrap_or(600);
@@ -145,7 +158,9 @@ impl TaggerProvider for BeatportProvider {
         let response = client
             .send(request)
             .await
-            .map_err(|e| request_error("Beatport request failed", e))?;
+            .map_err(|e| {
+                request_error("Beatport request failed", "Beatport response read failed", e)
+            })?;
 
         if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
@@ -189,7 +204,9 @@ impl TaggerProvider for BeatportProvider {
         let response = client
             .send(request)
             .await
-            .map_err(|e| request_error("Beatport detail request failed", e))?;
+            .map_err(|e| {
+                request_error("Beatport detail request failed", "Beatport detail read failed", e)
+            })?;
 
         if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
