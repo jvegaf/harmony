@@ -1,0 +1,592 @@
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    En,
+    Ja,
+    De,
+    Es,
+    Fr,
+    It,
+    Ko,
+    Nl,
+    Pt,
+    Sv,
+    Zh,
+    Uk,
+    Ro,
+    Pl,
+    Tr,
+}
+
+impl std::fmt::Display for Language {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Language::En => write!(f, "en"),
+            Language::Ja => write!(f, "ja"),
+            Language::De => write!(f, "de"),
+            Language::Es => write!(f, "es"),
+            Language::Fr => write!(f, "fr"),
+            Language::It => write!(f, "it"),
+            Language::Ko => write!(f, "ko"),
+            Language::Nl => write!(f, "nl"),
+            Language::Pt => write!(f, "pt"),
+            Language::Sv => write!(f, "sv"),
+            Language::Zh => write!(f, "zh"),
+            Language::Uk => write!(f, "uk"),
+            Language::Ro => write!(f, "ro"),
+            Language::Pl => write!(f, "pl"),
+            Language::Tr => write!(f, "tr"),
+        }
+    }
+}
+
+impl std::str::FromStr for Language {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "en" => Ok(Language::En),
+            "ja" => Ok(Language::Ja),
+            "de" => Ok(Language::De),
+            "es" => Ok(Language::Es),
+            "fr" => Ok(Language::Fr),
+            "it" => Ok(Language::It),
+            "ko" => Ok(Language::Ko),
+            "nl" => Ok(Language::Nl),
+            "pt" => Ok(Language::Pt),
+            "sv" => Ok(Language::Sv),
+            "zh" => Ok(Language::Zh),
+            "uk" => Ok(Language::Uk),
+            "ro" => Ok(Language::Ro),
+            "pl" => Ok(Language::Pl),
+            "tr" => Ok(Language::Tr),
+            _ => Err(format!("Unknown language: {s}")),
+        }
+    }
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    Light,
+    Dark,
+    #[default]
+    System,
+}
+
+impl std::fmt::Display for Theme {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Theme::Light => write!(f, "light"),
+            Theme::Dark => write!(f, "dark"),
+            Theme::System => write!(f, "system"),
+        }
+    }
+}
+
+impl std::str::FromStr for Theme {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "light" => Ok(Theme::Light),
+            "dark" => Ok(Theme::Dark),
+            "system" => Ok(Theme::System),
+            _ => Err(format!("Unknown theme: {s}")),
+        }
+    }
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum AccentColor {
+    #[default]
+    Blue,
+    Indigo,
+    Violet,
+    Purple,
+    Pink,
+    Rose,
+    Orange,
+    Amber,
+    Emerald,
+    Teal,
+}
+
+impl std::fmt::Display for AccentColor {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AccentColor::Blue => write!(f, "blue"),
+            AccentColor::Indigo => write!(f, "indigo"),
+            AccentColor::Violet => write!(f, "violet"),
+            AccentColor::Purple => write!(f, "purple"),
+            AccentColor::Pink => write!(f, "pink"),
+            AccentColor::Rose => write!(f, "rose"),
+            AccentColor::Orange => write!(f, "orange"),
+            AccentColor::Amber => write!(f, "amber"),
+            AccentColor::Emerald => write!(f, "emerald"),
+            AccentColor::Teal => write!(f, "teal"),
+        }
+    }
+}
+
+impl std::str::FromStr for AccentColor {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "blue" => Ok(AccentColor::Blue),
+            "indigo" => Ok(AccentColor::Indigo),
+            "violet" => Ok(AccentColor::Violet),
+            "purple" => Ok(AccentColor::Purple),
+            "pink" => Ok(AccentColor::Pink),
+            "rose" => Ok(AccentColor::Rose),
+            "orange" => Ok(AccentColor::Orange),
+            "amber" => Ok(AccentColor::Amber),
+            "emerald" => Ok(AccentColor::Emerald),
+            "teal" => Ok(AccentColor::Teal),
+            _ => Err(format!("Unknown accent color: {s}")),
+        }
+    }
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Font {
+    /// The native platform UI font (San Francisco on macOS).
+    System,
+    Inter,
+    Nunito,
+    OpenSans,
+    FiraCode,
+    IbmPlexMono,
+    SourceCodePro,
+}
+
+/// The *unset* default UI font is **Open Sans**. An explicit user choice persists in the
+/// settings table, so this only governs a fresh node that has never set a font.
+impl Default for Font {
+    fn default() -> Self {
+        Font::OpenSans
+    }
+}
+
+impl std::fmt::Display for Font {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Font::System => write!(f, "system"),
+            Font::Inter => write!(f, "inter"),
+            Font::Nunito => write!(f, "nunito"),
+            Font::OpenSans => write!(f, "open-sans"),
+            Font::FiraCode => write!(f, "fira-code"),
+            Font::IbmPlexMono => write!(f, "ibm-plex-mono"),
+            Font::SourceCodePro => write!(f, "source-code-pro"),
+        }
+    }
+}
+
+impl std::str::FromStr for Font {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "system" => Ok(Font::System),
+            "inter" => Ok(Font::Inter),
+            "nunito" => Ok(Font::Nunito),
+            "open-sans" => Ok(Font::OpenSans),
+            "fira-code" => Ok(Font::FiraCode),
+            "ibm-plex-mono" => Ok(Font::IbmPlexMono),
+            "source-code-pro" => Ok(Font::SourceCodePro),
+            _ => Err(format!("Unknown font: {s}")),
+        }
+    }
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum KeyNotationFormat {
+    Standard,
+    Camelot,
+    /// OpenKey is a *display* notation only: its storage form is Camelot. See the
+    /// self-description rationale on `apply_key_conversion` in `services/analysis.rs`.
+    #[default]
+    OpenKey,
+}
+
+impl std::fmt::Display for KeyNotationFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            KeyNotationFormat::Standard => write!(f, "standard"),
+            KeyNotationFormat::Camelot => write!(f, "camelot"),
+            KeyNotationFormat::OpenKey => write!(f, "openkey"),
+        }
+    }
+}
+
+impl std::str::FromStr for KeyNotationFormat {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "standard" => Ok(KeyNotationFormat::Standard),
+            "camelot" => Ok(KeyNotationFormat::Camelot),
+            "openkey" => Ok(KeyNotationFormat::OpenKey),
+            _ => Err(format!("Unknown key notation format: {s}")),
+        }
+    }
+}
+
+/// How newly imported audio files are filed into the device's music collection.
+///
+/// The storage form (`date` / `genre`) is shared with the frontend settings store.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum LibraryOrganization {
+    #[default]
+    Date,
+    Genre,
+}
+
+impl std::fmt::Display for LibraryOrganization {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LibraryOrganization::Date => write!(f, "date"),
+            LibraryOrganization::Genre => write!(f, "genre"),
+        }
+    }
+}
+
+impl std::str::FromStr for LibraryOrganization {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "date" => Ok(LibraryOrganization::Date),
+            "genre" => Ok(LibraryOrganization::Genre),
+            _ => Err(format!("Unknown library organization: {s}")),
+        }
+    }
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum DateFormat {
+    #[default]
+    Locale,
+    Iso,
+    Us,
+    Eu,
+    Dot,
+}
+
+impl std::fmt::Display for DateFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DateFormat::Locale => write!(f, "locale"),
+            DateFormat::Iso => write!(f, "iso"),
+            DateFormat::Us => write!(f, "us"),
+            DateFormat::Eu => write!(f, "eu"),
+            DateFormat::Dot => write!(f, "dot"),
+        }
+    }
+}
+
+impl std::str::FromStr for DateFormat {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "locale" => Ok(DateFormat::Locale),
+            "iso" => Ok(DateFormat::Iso),
+            "us" => Ok(DateFormat::Us),
+            "eu" => Ok(DateFormat::Eu),
+            "dot" => Ok(DateFormat::Dot),
+            _ => Err(format!("Unknown date format: {s}")),
+        }
+    }
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum BackupFrequency {
+    Daily,
+    Weekly,
+    #[default]
+    Monthly,
+    Never,
+}
+
+impl std::fmt::Display for BackupFrequency {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            BackupFrequency::Daily => write!(f, "daily"),
+            BackupFrequency::Weekly => write!(f, "weekly"),
+            BackupFrequency::Monthly => write!(f, "monthly"),
+            BackupFrequency::Never => write!(f, "never"),
+        }
+    }
+}
+
+impl std::str::FromStr for BackupFrequency {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "daily" => Ok(BackupFrequency::Daily),
+            "weekly" => Ok(BackupFrequency::Weekly),
+            "monthly" => Ok(BackupFrequency::Monthly),
+            "never" => Ok(BackupFrequency::Never),
+            _ => Err(format!("Unknown backup frequency: {s}")),
+        }
+    }
+}
+
+/// How often the follow watch loop checks each source. "Daily" (the default) means on
+/// launch + every 24h; "On launch" is launch-only; "Manual" disables auto-checks.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum FollowCheckCadence {
+    OnLaunch,
+    Hourly,
+    #[default]
+    Daily,
+    Manual,
+}
+
+impl std::fmt::Display for FollowCheckCadence {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            FollowCheckCadence::OnLaunch => write!(f, "on-launch"),
+            FollowCheckCadence::Hourly => write!(f, "hourly"),
+            FollowCheckCadence::Daily => write!(f, "daily"),
+            FollowCheckCadence::Manual => write!(f, "manual"),
+        }
+    }
+}
+
+impl std::str::FromStr for FollowCheckCadence {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "on-launch" | "onlaunch" => Ok(FollowCheckCadence::OnLaunch),
+            "hourly" => Ok(FollowCheckCadence::Hourly),
+            "daily" => Ok(FollowCheckCadence::Daily),
+            "manual" => Ok(FollowCheckCadence::Manual),
+            _ => Err(format!("Unknown follow check cadence: {s}")),
+        }
+    }
+}
+
+/// Default for the import-modal "Also follow" checkboxes.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum AutoFollowOnImport {
+    #[default]
+    Off,
+    Artist,
+    Label,
+    Both,
+}
+
+impl std::fmt::Display for AutoFollowOnImport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AutoFollowOnImport::Off => write!(f, "off"),
+            AutoFollowOnImport::Artist => write!(f, "artist"),
+            AutoFollowOnImport::Label => write!(f, "label"),
+            AutoFollowOnImport::Both => write!(f, "both"),
+        }
+    }
+}
+
+impl std::str::FromStr for AutoFollowOnImport {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "off" => Ok(AutoFollowOnImport::Off),
+            "artist" => Ok(AutoFollowOnImport::Artist),
+            "label" => Ok(AutoFollowOnImport::Label),
+            "both" => Ok(AutoFollowOnImport::Both),
+            _ => Err(format!("Unknown auto-follow-on-import value: {s}")),
+        }
+    }
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TracklistColumnPref {
+    pub id: String,
+    pub visible: bool,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSettings {
+    pub theme: Theme,
+    pub accent_color: AccentColor,
+    pub font: Font,
+    pub audio_device: Option<String>,
+    pub language: Language,
+    pub key_notation_format: KeyNotationFormat,
+    pub library_organization: LibraryOrganization,
+    pub date_format: DateFormat,
+    pub auto_analyze_on_import: bool,
+    pub auto_sync_on_connect: bool,
+    pub auto_sync_on_change: bool,
+    pub continuous_playback: bool,
+    pub auto_fetch_metadata: bool,
+    pub transfer_tags_on_import: bool,
+    pub remove_release_after_import: bool,
+    pub follow_check_cadence: FollowCheckCadence,
+    /// Auto-refresh cadence for linked purchase collections (reuses the follow cadence
+    /// vocabulary). Device-local, like `follow_check_cadence`.
+    pub collection_refresh_cadence: FollowCheckCadence,
+    pub auto_follow_on_import: AutoFollowOnImport,
+    pub release_day_reminders: bool,
+    pub new_releases_summary: bool,
+    pub ignored_device_ids: Vec<String>,
+    // An empty list leaves defaults to the frontend; Rust deliberately does not know column ids.
+    pub tracklist_columns: Vec<TracklistColumnPref>,
+    pub last_backup_at: Option<String>,
+    pub backup_frequency: BackupFrequency,
+    pub last_backup_type: Option<String>,
+    pub has_completed_onboarding: bool,
+    pub has_completed_wizard: bool,
+    /// Device-local cap (MB) on the on-disk discovery audio-preview cache; drives LRU eviction.
+    pub discovery_audio_cache_limit_mb: i64,
+    /// Device-local cap (MB) on the on-disk discovery artwork cache; drives LRU eviction.
+    pub discovery_artwork_cache_limit_mb: i64,
+    /// Device-local, desktop-only webview page zoom (1.0 = 100%): it depends on the
+    /// display, not the user.
+    pub ui_zoom: f64,
+    /// Tagger scoring weights as JSON. Format: `{"title":0.4,"artist":0.25,"duration":0.1,"genre":0.1,"label":0.08,"bpm":0.04,"key":0.03}`
+    pub tagger_weights: Option<String>,
+    /// Auto-apply threshold for the tagger (0.0-1.0). Candidates scoring above this are applied without user confirmation.
+    pub tagger_auto_apply_threshold: f64,
+    /// Whether auto-apply is enabled.
+    pub tagger_auto_apply_enabled: bool,
+    /// Device-local per-provider tagger enable map. A missing key or missing
+    /// entry means the provider is enabled, so a fresh setting and any new
+    /// provider id both default to on.
+    pub tagger_providers_enabled: HashMap<String, bool>,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            theme: Theme::default(),
+            accent_color: AccentColor::default(),
+            font: Font::default(),
+            audio_device: None,
+            language: Language::default(),
+            key_notation_format: KeyNotationFormat::default(),
+            library_organization: LibraryOrganization::default(),
+            date_format: DateFormat::default(),
+            auto_analyze_on_import: true,
+            auto_sync_on_connect: false,
+            auto_sync_on_change: false,
+            continuous_playback: true,
+            auto_fetch_metadata: true,
+            transfer_tags_on_import: true,
+            remove_release_after_import: true,
+            follow_check_cadence: FollowCheckCadence::default(),
+            collection_refresh_cadence: FollowCheckCadence::default(),
+            auto_follow_on_import: AutoFollowOnImport::default(),
+            release_day_reminders: true,
+            new_releases_summary: true,
+            ignored_device_ids: Vec::new(),
+            tracklist_columns: Vec::new(),
+            last_backup_at: None,
+            backup_frequency: BackupFrequency::default(),
+            last_backup_type: None,
+            has_completed_onboarding: false,
+            has_completed_wizard: false,
+            discovery_audio_cache_limit_mb: 500,
+            discovery_artwork_cache_limit_mb: 250,
+            ui_zoom: 1.0,
+            tagger_weights: None,
+            tagger_auto_apply_threshold: 0.95,
+            tagger_auto_apply_enabled: true,
+            tagger_providers_enabled: HashMap::new(),
+        }
+    }
+}
+
+// Audio output device — only surfaced by the desktop playback/audio service.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn library_organization_round_trips_its_storage_values() {
+        assert_eq!(LibraryOrganization::default(), LibraryOrganization::Date);
+        assert_eq!(LibraryOrganization::Date.to_string(), "date");
+        assert_eq!(LibraryOrganization::Genre.to_string(), "genre");
+        assert_eq!(
+            "date".parse::<LibraryOrganization>().unwrap(),
+            LibraryOrganization::Date
+        );
+        assert_eq!(
+            "GENRE".parse::<LibraryOrganization>().unwrap(),
+            LibraryOrganization::Genre
+        );
+        assert_eq!(
+            serde_json::to_string(&LibraryOrganization::Genre).unwrap(),
+            "\"genre\""
+        );
+        assert_eq!(
+            serde_json::from_str::<LibraryOrganization>("\"date\"").unwrap(),
+            LibraryOrganization::Date
+        );
+    }
+
+    #[test]
+    fn library_organization_rejects_unknown_values() {
+        assert_eq!(
+            "techno".parse::<LibraryOrganization>().unwrap_err(),
+            "Unknown library organization: techno"
+        );
+        assert!("genre ".parse::<LibraryOrganization>().is_err());
+    }
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioDevice {
+    pub name: String,
+    pub is_default: bool,
+    pub is_built_in: bool,
+}

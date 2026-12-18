@@ -1,0 +1,13 @@
+[package]
+name = "harmony-error"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+harmony-codec = { path = "../harmony-codec" }
+harmony-ports = { path = "../harmony-ports" }
+rusqlite = { version = "0.38.0", features = [
+  "bundled-sqlcipher-vendored-openssl",
+] }
+serde = { version = "1.0.228", features = ["derive"] }
+thiserror = "2.0.17"

@@ -1,0 +1,12 @@
+[package]
+name = "harmony-codec"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+harmony-domain = { path = "../harmony-domain" }
+thiserror = "2.0.17"
+binrw = "0.14.1"
+quick-xml = "=0.41.0"
+log = "0.4.29"
+serde = { version = "1.0.228", features = ["derive"] }

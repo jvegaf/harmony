@@ -1,0 +1,131 @@
+[workspace]
+resolver = "2"
+members = [
+  ".",
+  "crates/harmony-domain",
+  "crates/harmony-codec",
+  "crates/harmony-ports",
+  "crates/harmony-error",
+  "crates/harmony-db",
+  "crates/harmony-services",
+]
+
+[package]
+description = "Music manager for old-school DJs"
+version = "1.7.0"
+name = "harmony"
+authors = ["Jose Vega"]
+edition = "2021"
+license-file = "../LICENSE"
+
+[lib]
+name = "harmony_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+default = []
+devtools = ["tauri/devtools"]
+
+[build-dependencies]
+tauri-build = { version = "2.5.3", features = [] }
+
+[dependencies]
+# Tauri
+# 2.11 floor: `Builder::on_web_content_process_terminate` (webview crash recovery) landed in 2.11.
+tauri = { version = "2.11", features = ["protocol-asset"] }
+tauri-plugin-opener = "2.5.3"
+tauri-plugin-dialog = "2.6.0"
+tauri-plugin-fs = "2.4.5"
+tauri-plugin-clipboard-manager = "2.3.2"
+tauri-plugin-window-state = { version = "2.4.1" }
+tauri-plugin-updater = { version = "2.10.0" }
+tauri-plugin-process = { version = "2.3.1" }
+tauri-plugin-notification = "2"
+souvlaki = { version = "0.8" }
+raw-window-handle = { version = "0.6" }
+
+# Database
+rusqlite = { version = "0.38.0", features = [
+  "bundled-sqlcipher-vendored-openssl",
+] }
+
+# Audio (playback, decoding, metadata extraction)
+rodio = { version = "0.21.1" }
+symphonia = { version = "0.5.5", features = ["all"] }
+lofty = { version = "0.22.4" }
+
+# Audio analysis
+stratum-dsp = { version = "1.0" }
+
+# Serialization
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
+binrw = { version = "0.14.1" }
+
+# Traktor NML import (services/traktor). Already in Cargo.lock as a transitive dep;
+# pinned to the locked version so no new crate version enters the graph.
+quick-xml = "=0.41.0"
+
+# Async
+tokio = { version = "1.48.0", features = ["full"] }
+tokio-util = { version = "0.7", features = ["rt", "io"] }
+async-trait = "0.1"
+bytes = "1"
+
+# Image processing
+image = { version = "0.25.9", default-features = false, features = [
+  "png",
+  "jpeg",
+  "webp",
+] }
+# Transitive dep of `image` (via zune-jpeg), pinned: zune-core 0.5.2 changed its no-op log
+# macros to expand to nothing, which breaks every published zune-jpeg 0.5.x (`warn!(...)` in
+# tail-expression position no longer parses). Drop this pin once a zune-jpeg built against the
+# 0.5.2 macros ships stable (0.5.16-rc1 targets it).
+zune-core = "=0.5.1"
+
+# Hashing
+blake3 = "1.8.2"
+
+# HTTP client + proxy server
+reqwest = { version = "0.12", features = ["json", "stream", "cookies"] }
+axum = "0.7"
+
+# Regex
+regex = "1"
+
+# Domain types (models) live in their own workspace crate.
+harmony-domain = { path = "crates/harmony-domain" }
+# Pure binary-format code (Serato PDB, ANLZ, Traktor NML) has no IO dependencies.
+harmony-codec = { path = "crates/harmony-codec" }
+# Ports are IO-free contracts; the app crate supplies the SQLite adapters.
+harmony-ports = { path = "crates/harmony-ports" }
+# Shared error type, including the port/database conversions.
+harmony-error = { path = "crates/harmony-error" }
+# SQLite persistence adapters; the app crate is the only composition root.
+harmony-db = { path = "crates/harmony-db" }
+# Services that depend only on the lower workspace crates.
+harmony-services = { path = "crates/harmony-services" }
+
+# Utilities
+uuid = { version = "1.19.0", features = ["v4", "v5", "serde"] }
+chrono = { version = "0.4.42", features = ["serde"] }
+thiserror = "2.0.17"
+semver = "1.0.28"
+log = "0.4.29"
+env_logger = "0.11.8"
+walkdir = { version = "2.5.0" }
+sysinfo = { version = "0.37.2" }
+
+# Random
+rand = "0.9"
+
+# Encoding
+base64 = "0.22"
+
+# Device Library Plus key deobfuscation (flate2 also used by shared backup)
+flate2 = "1.0"
+base85 = { version = "2.0" }
+
+[dev-dependencies]
+tempfile = "3"

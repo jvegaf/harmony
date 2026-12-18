@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <!-- Apply theme immediately to prevent flash -->
+    <script>
+      (function() {
+        // Theme preference. S4: fall back to the pre-rename 'crate-theme' key when
+        // 'harmony-theme' is missing so an existing install keeps its theme.
+        var theme = 'dark';
+        try {
+          var stored = localStorage.getItem('harmony-theme');
+          if (stored === null) stored = localStorage.getItem('crate-theme');
+          if (stored === 'light' || stored === 'dark') {
+            theme = stored;
+          } else if (stored === 'system' || !stored) {
+            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+        } catch (e) {}
+        document.documentElement.setAttribute('data-theme', theme);
+
+        // Theme colors (set before style.css loads so the splash uses correct values)
+        var s = document.documentElement.style;
+        // Paint the page canvas immediately: body's background only arrives with style.css, so
+        // without this the splash's fade-in reveals a white page (a visible flash in dark mode).
+        s.setProperty('background', 'var(--surface-0)');
+        if (theme === 'light') {
+          s.setProperty('--surface-0', '#ffffff');
+          s.setProperty('--text-primary', '#18181b');
+          s.setProperty('--text-tertiary', '#71717a');
+        } else {
+          s.setProperty('--surface-0', '#09090b');
+          s.setProperty('--text-primary', '#fafafa');
+          s.setProperty('--text-tertiary', '#71717a');
+        }
+
+        // Accent color
+        var accentColors = {
+          blue: '#3b82f6', indigo: '#6366f1', violet: '#8b5cf6', purple: '#a855f7',
+          pink: '#ec4899', rose: '#f43f5e', orange: '#f97316', amber: '#f59e0b',
+          emerald: '#10b981', teal: '#14b8a6'
+        };
+        var accent = 'blue';
+        try {
+          var storedAccent = localStorage.getItem('harmony-accent');
+          if (storedAccent === null) storedAccent = localStorage.getItem('crate-accent');
+          if (storedAccent && accentColors[storedAccent]) accent = storedAccent;
+        } catch (e) {}
+        document.documentElement.setAttribute('data-accent', accent);
+        document.documentElement.style.setProperty('--color-brand-primary', accentColors[accent]);
+
+        // Font preference
+        var fontFamilies = {
+          'inter': "'Inter', sans-serif",
+          'nunito': "'Nunito', sans-serif",
+          'open-sans': "'Open Sans', sans-serif",
+          'fira-code': "'Fira Code', monospace",
+          'ibm-plex-mono': "'IBM Plex Mono', monospace",
+          'source-code-pro': "'Source Code Pro', monospace"
+        };
+        var font = 'open-sans';
+        try {
+          var storedFont = localStorage.getItem('harmony-font');
+          if (storedFont === null) storedFont = localStorage.getItem('crate-font');
+          if (storedFont && fontFamilies[storedFont]) font = storedFont;
+        } catch (e) {}
+        document.documentElement.setAttribute('data-font', font);
+        document.documentElement.style.setProperty('--font-family', fontFamilies[font]);
+      })();
+    </script>
+
+    <!-- Preload Google Fonts so they're available before style.css loads -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300..700&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300..700&family=Nunito:wght@300..700&family=Open+Sans:wght@300..700&family=Source+Code+Pro:wght@300..700&display=swap" />
+    <title>Harmony</title>
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover">
+    <!-- Inline splash screen: renders immediately, before any JS loads. No fade-in: the window opens
+         on a blank canvas, so animating from opacity 0 only prolongs the unbranded flash — paint the
+         final splash frame on the very first paint instead. -->
+    <div id="splash" style="position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--surface-0)">
+      <!-- <div style="width:64px;height:64px;background:var(--color-brand-primary);-webkit-mask-image:url('/harmony-logo.svg');-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;mask-image:url('/harmony-logo.svg');mask-size:contain;mask-repeat:no-repeat;mask-position:center"></div> -->
+      <span style="font-size:1.125rem;line-height:1.75rem;font-weight:700;color:var(--text-primary);font-family:var(--font-family)">Harmony</span>
+      <span style="font-size:0.75rem;line-height:1rem;color:var(--text-tertiary);font-family:var(--font-family)">v%sveltekit.env.PUBLIC_APP_VERSION%</span>
+    </div>
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

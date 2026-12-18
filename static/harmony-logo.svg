@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 512 512"
+   width="512"
+   height="512"
+   version="1.1"
+   id="svg10"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1">
+    <clipPath
+       id="center-label-clip">
+      <circle
+         cx="256"
+         cy="256"
+         r="102"
+         id="circle1" />
+    </clipPath>
+  </defs>
+  <path
+     d="M 256,89 A 167,167 0 1 1 104.6,326.6"
+     fill="none"
+     stroke="#00c4c7"
+     stroke-width="8"
+     stroke-linecap="round"
+     style="stroke:#262829;stroke-width:20;stroke-dasharray:none;stroke-opacity:1"
+     id="path6" />
+  <g
+     clip-path="url(#center-label-clip)"
+     id="g10"
+     transform="matrix(1.6290759,0,0,1.6290759,-159.15619,-160.72888)">
+    <g
+       fill="#ffffff"
+       id="g9">
+      <circle
+         cx="241"
+         cy="292"
+         r="33"
+         style="fill:#262829;fill-opacity:1"
+         id="circle8" />
+      <rect
+         x="255"
+         y="186"
+         width="19"
+         height="106"
+         style="fill:#262829;fill-opacity:1"
+         id="rect8" />
+      <rect
+         x="255"
+         y="186"
+         width="43"
+         height="27"
+         rx="4"
+         ry="4"
+         style="fill:#262829;fill-opacity:1"
+         id="rect9" />
+    </g>
+  </g>
+</svg>

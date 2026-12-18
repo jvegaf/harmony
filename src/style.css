@@ -1,0 +1,172 @@
+@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@300..700&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300..700&family=Nunito:wght@300..700&family=Open+Sans:wght@300..700&family=Source+Code+Pro:wght@300..700&display=swap');
+@import 'tailwindcss';
+
+/* Shared cross-platform Svelte components (e.g. Slider) live outside this app's Vite root, so Tailwind's
+   automatic content detection won't see them — register the directory explicitly to generate their classes. */
+@source '../shared/components';
+
+/* Cross-platform theme tokens shared with the mobile app: the dark/light theme, accent, and font
+   CSS variables that the @theme mapping and brand utilities below reference. */
+@import '../shared/styles/theme.css';
+
+/* =============================================================================
+   Theme Definition with Tailwind CSS 4 @theme
+   ============================================================================= */
+
+@theme {
+	/* Surface colors - semantic naming for backgrounds */
+	--color-surface-0: var(--surface-0);
+	--color-surface-1: var(--surface-1);
+	--color-surface-2: var(--surface-2);
+
+	/* Text colors */
+	--color-text-primary: var(--text-primary);
+	--color-text-secondary: var(--text-secondary);
+	--color-text-tertiary: var(--text-tertiary);
+
+	/* Stroke/border colors */
+	--color-stroke: var(--stroke);
+	--color-stroke-subtle: var(--stroke-subtle);
+
+	/* State colors */
+	--color-danger: #ef4444;
+	--color-warning: #f59e0b;
+	--color-success: #22c55e;
+	--color-info: #3b82f6;
+}
+
+/* =============================================================================
+   Brand Color Utilities
+
+   Defined manually because Tailwind CSS 4's @theme color processing breaks
+   CSS variable reactivity for dynamic accent colors. These utilities use
+   raw var() references to ensure colors update when data-accent changes.
+   ============================================================================= */
+
+@utility text-brand-primary {
+	color: var(--brand-primary);
+}
+
+@utility bg-brand-primary {
+	background-color: var(--brand-primary);
+}
+
+@utility bg-brand-hover {
+	background-color: var(--brand-hover);
+}
+
+@utility bg-brand-muted {
+	background-color: var(--brand-muted);
+}
+
+@utility border-brand-primary {
+	border-color: var(--brand-primary);
+}
+
+@utility ring-brand-primary {
+	--tw-ring-color: var(--brand-primary);
+}
+
+/* Opacity variants - use color-mix since Tailwind's /opacity syntax won't work */
+@utility bg-brand-primary-5 {
+	background-color: color-mix(in srgb, var(--brand-primary) 5%, transparent);
+}
+
+@utility bg-brand-primary-10 {
+	background-color: color-mix(in srgb, var(--brand-primary) 10%, transparent);
+}
+
+/* =============================================================================
+   Scrollbar Styles (theme-aware)
+   ============================================================================= */
+
+::-webkit-scrollbar {
+	width: 8px;
+	height: 8px;
+}
+
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+	background: var(--stroke);
+	border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+	background: var(--text-tertiary);
+}
+
+/* Hide native search input clear button (we use a custom one) */
+input[type='search']::-webkit-search-cancel-button {
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+/* =============================================================================
+   Focus Styles (uses brand color)
+   ============================================================================= */
+
+*:focus-visible {
+	outline: 2px solid var(--brand-primary);
+	outline-offset: 2px;
+}
+
+/* =============================================================================
+   Base Styles
+   ============================================================================= */
+
+html {
+	overflow: hidden;
+}
+
+body {
+	overflow: hidden;
+	background-color: var(--surface-0);
+	color: var(--text-primary);
+	font-family: var(--font-family);
+	cursor: default;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+/* Re-enable text selection for inputs and editable content */
+input,
+textarea,
+[contenteditable='true'] {
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* Prevent text selection in UI elements */
+.select-none {
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+*:focus {
+	outline: none;
+}
+
+/* =============================================================================
+   Drag and Drop Cursor
+   ============================================================================= */
+
+html.is-dragging,
+html.is-dragging * {
+	cursor: grabbing !important;
+}
+
+/* =============================================================================
+   Animations
+   ============================================================================= */
+
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
