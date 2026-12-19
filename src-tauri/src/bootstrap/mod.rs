@@ -84,6 +84,18 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         app_data_dir.clone(),
         file_tags_service.clone(),
     );
+    // Local track previews use `convertFileSrc(filePath)` and Tauri's static asset scope
+    // only covers artwork. Grant the configured library root at startup, best-effort:
+    // a missing or unreadable folder must not stop the app from booting. Later changes
+    // to the folder go through `set_music_library_folder`, which re-syncs the scope.
+    app.manage(crate::asset_scope::GrantedAssetRoot::default());
+    {
+        let library_root = library_service.music_library_folder().unwrap_or_else(|e| {
+            log::warn!("asset protocol: could not read configured library root: {e}");
+            None
+        });
+        crate::asset_scope::sync_library_asset_scope(app.handle(), library_root.as_deref());
+    }
     // Composition root for Traktor import: the service holds only the import port; the
     // SQLite adapter owns the two direct writes and delegates to the ported services.
     let traktor_repository: Arc<dyn TraktorImportRepository> =
