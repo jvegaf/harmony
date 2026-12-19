@@ -111,6 +111,7 @@ pub fn run() {
             commands::library::compare_track_artworks,
             commands::library::import_tracks_with_duplicates,
             commands::library::resolve_duplicate,
+            commands::library::find_duplicates,
             commands::library::get_music_library_folder,
             commands::library::set_music_library_folder,
             commands::library::scan_music_library_folder,

@@ -4,11 +4,11 @@ use tauri::{Emitter, State};
 
 use crate::error::{HarmonyError, Result};
 use crate::models::{
-    DuplicateResolution, FileMatchResult, ImportResult, ImportResultWithDuplicates, Track,
-    TrackFilter, TrackMetadataPatch, TrackUpdate,
+    AppSettings, DuplicateResolution, DuplicateScanParams, DuplicateScanResult, FileMatchResult,
+    ImportResult, ImportResultWithDuplicates, Track, TrackFilter, TrackMetadataPatch, TrackUpdate,
 };
 use crate::services::library::{process_pending_artwork, LibraryFolderScanResult, RescanResult};
-use crate::services::LibraryService;
+use crate::services::{LibraryService, SettingsService};
 
 #[tauri::command]
 pub async fn import_tracks(
@@ -211,6 +211,34 @@ pub async fn resolve_duplicate(
     library.resolve_duplicate(resolution)
 }
 
+/// Resolve the configured duplicate-matching criteria (S3-S5) for one scan.
+fn duplicate_scan_params(settings: &AppSettings) -> DuplicateScanParams {
+    DuplicateScanParams {
+        duration_enabled: settings.duplicate_duration_enabled,
+        duration_tolerance_secs: settings.duplicate_duration_tolerance_secs,
+        similarity_threshold: settings.duplicate_similarity_threshold,
+    }
+}
+
+/// Scan the whole collection for duplicate groups using the configured criteria (S1).
+///
+/// Read-only (S13): this only reads settings and delegates to the service's
+/// `get_tracks(None)` pass; no library row, file or setting is written.
+#[tauri::command]
+pub async fn find_duplicates(
+    settings: State<'_, SettingsService>,
+    library: State<'_, LibraryService>,
+) -> Result<DuplicateScanResult> {
+    let params = duplicate_scan_params(&settings.get_settings()?);
+    let library = library.inner().clone();
+
+    // The full scan is synchronous (all tracks + fuzzy text comparisons), so keep it
+    // off the async runtime like the other heavy library operations.
+    tauri::async_runtime::spawn_blocking(move || library.find_duplicates(params))
+        .await
+        .map_err(|e| HarmonyError::InvalidOperation(format!("Duplicate scan task failed: {e}")))?
+}
+
 #[tauri::command]
 pub async fn get_music_library_folder(
     library: State<'_, LibraryService>,
@@ -308,4 +336,39 @@ fn spawn_artwork_worker(library: LibraryService, app: tauri::AppHandle) {
             Err(e) => log::warn!("artwork worker failed: {e}"),
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::models::{AppSettings, DuplicateScanParams};
+
+    use super::duplicate_scan_params;
+
+    #[test]
+    fn duplicate_scan_params_carry_the_three_configured_criteria() {
+        let defaults = AppSettings::default();
+        assert_eq!(
+            duplicate_scan_params(&defaults),
+            DuplicateScanParams {
+                duration_enabled: false,
+                duration_tolerance_secs: 2,
+                similarity_threshold: 85,
+            }
+        );
+
+        let configured = AppSettings {
+            duplicate_duration_enabled: true,
+            duplicate_duration_tolerance_secs: 10,
+            duplicate_similarity_threshold: 50,
+            ..AppSettings::default()
+        };
+        assert_eq!(
+            duplicate_scan_params(&configured),
+            DuplicateScanParams {
+                duration_enabled: true,
+                duration_tolerance_secs: 10,
+                similarity_threshold: 50,
+            }
+        );
+    }
 }
