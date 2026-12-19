@@ -33,12 +33,12 @@ S6. New user-facing strings go through the existing i18n system (`en.json` as fa
 
 ## Tasks
 
-T1 Scan payload: carry the collection-relative path, artwork path and bitrate of each duplicate track; regenerate the shared types (S1-S4 data) — route: gentle-ai-worker, commit: pending
-T2 Row UI: collection-relative path with tooltip, artwork and bitrate (S1-S3, S6) — route: gentle-ai-worker, commit: pending
-T3 Mini player per row: play/stop plus time slider, one at a time (S4, S6) — route: gentle-ai-worker, commit: pending
-T3b Asset protocol access to the configured library root at runtime, so local previews actually play (S4) — route: gentle-ai-worker, commit: pending
-T4 Move the entry from the sidebar to the toolbar, icon only (S5, S6) — route: gentle-ai-worker, commit: pending
-T5 Full verification (all) — route: gentle-ai-verify, commit: pending
+T1 Scan payload: carry the collection-relative path, artwork path and bitrate of each duplicate track; regenerate the shared types (S1-S4 data) — route: gentle-ai-worker, commit: b77cb2c
+T2 Row UI: collection-relative path with tooltip, artwork and bitrate (S1-S3, S6) — route: gentle-ai-worker, commit: b77cb2c
+T3 Mini player per row: play/stop plus time slider, one at a time (S4, S6) — route: gentle-ai-worker, commit: 83dbdcc
+T3b Asset protocol access to the configured library root at runtime, so local previews actually play (S4) — route: gentle-ai-worker, commit: c5004ff, corrected in 25f9edc
+T4 Move the entry from the sidebar to the toolbar, icon only (S5, S6) — route: gentle-ai-worker, commit: 3498e72
+T5 Full verification (all) — route: gentle-ai-verify, commit: none (verification only)
 
 ## Log
 
@@ -53,3 +53,7 @@ L4 (decision, active state): the toolbar icon carries the active highlight becau
 L5 (evidence, explorer map): `DuplicateFinderView.svelte` renders the raw `track.filePath` at :104-106; `DuplicateTrackRef` is generated from a Rust DTO (`shared/types/generated/DuplicateTrackRef.ts:7-13`); `Track` already has `relative_path`, `artwork_path` and `bitrate`; the sidebar entry is `Sidebar.svelte:173-185`, wired from `+layout.svelte:345-346`; `Toolbar.svelte` builds icon buttons as `Tooltip` + `IconButton`; `AlbumArt.svelte` and `previewPlayer.ts` are the reusable pieces.
 
 L6 (evidence, asset scope): `src-tauri/tauri.conf.json:26-30` allows the asset protocol only for `$APPDATA/artwork/**`, so the preview URL built with `convertFileSrc` is denied at runtime for music files; the jsdom tests cannot see it. T3b grants the configured library root at runtime (never a blanket scope, never a frontend-chosen path) instead of widening the static config.
+
+L7 (T5 evidence): Vitest 27 files / 247 tests pass, `svelte-check` 0 errors and 0 warnings, ESLint clean, `cargo test --workspace --locked` exit 0 (566 in harmony-services, all crates green), `cargo +nightly fmt --all -- --check` clean. `pnpm format:check` still fails only on the pre-existing, globally gitignored `.atl/.skill-registry.cache.json`.
+
+L8 (independent verification of T3b, `gentle-ai-verify`): the normalizer, the revoke-on-change plan, the failure handling and the untouched static config were confirmed. One MEDIUM finding: the scope state remembered only the last granted root, so `/a` stayed allowed for the session after `/a` -> `/a/b` -> `/c`. Corrected in 25f9edc by tracking every granted root and revoking all that no longer overlap, with unit tests for that chain; the actual `allow_directory`/`forbid_directory` calls remain unexercised without a desktop run.
