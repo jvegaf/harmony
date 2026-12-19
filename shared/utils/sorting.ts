@@ -1,10 +1,4 @@
-import type {
-	SortConfig,
-	SortDirection,
-	Track,
-	TrackColor,
-	TrackSortField,
-} from '../types'
+import type { SortConfig, SortDirection, Track, TrackColor, TrackSortField } from '../types'
 import { COLOR_SORT_ORDER } from '../types'
 import { getTrackOriginFolder } from './tracklistColumns'
 import { getStoreName } from './storeUrl'

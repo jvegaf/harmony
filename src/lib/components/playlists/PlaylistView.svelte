@@ -110,8 +110,18 @@
 					onClearAll={() => onClearAllTagFilters?.()}
 					onToggleTagFilterMode={() => onToggleTagFilterMode?.()}
 				/>
-				<Tooltip text={editorVisible ? $translate('editor.hideEditor') : $translate('editor.showEditor')} position="bottom" delay={250}>
-					<IconButton icon="panel-right" size="sm" active={editorVisible && hasSelection} disabled={!hasSelection} onclick={onToggleEditor} />
+				<Tooltip
+					text={editorVisible ? $translate('editor.hideEditor') : $translate('editor.showEditor')}
+					position="bottom"
+					delay={250}
+				>
+					<IconButton
+						icon="panel-right"
+						size="sm"
+						active={editorVisible && hasSelection}
+						disabled={!hasSelection}
+						onclick={onToggleEditor}
+					/>
 				</Tooltip>
 			</div>
 		{/snippet}

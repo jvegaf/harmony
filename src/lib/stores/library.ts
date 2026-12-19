@@ -142,10 +142,7 @@ function createLibraryStore() {
 		 * Import tracks from file paths with duplicate detection
 		 * Returns duplicates for the caller to handle via modal
 		 */
-		async importTracks(
-			paths: string[],
-			options?: ImportedTracksOptions
-		): Promise<ImportResultWithDuplicates> {
+		async importTracks(paths: string[], options?: ImportedTracksOptions): Promise<ImportResultWithDuplicates> {
 			update((state) => ({ ...state, loading: true, error: null }))
 
 			try {
@@ -496,9 +493,7 @@ function createLibraryStore() {
 			update((state) => ({
 				...state,
 				tracks: state.tracks.map((t) => (t.id === trackId ? { ...t, artwork_path: artworkPath } : t)),
-				playlistTracks: state.playlistTracks.map((t) =>
-					t.id === trackId ? { ...t, artwork_path: artworkPath } : t
-				),
+				playlistTracks: state.playlistTracks.map((t) => (t.id === trackId ? { ...t, artwork_path: artworkPath } : t)),
 			}))
 		},
 

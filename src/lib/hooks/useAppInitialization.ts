@@ -56,16 +56,8 @@ export let hasAudioDrag = false
  */
 export async function useAppInitialization(config: AppInitConfig): Promise<() => void> {
 	const { stores, toastStore, onExternalFileDrop, onDragStateChange } = config
-	const {
-		appStore,
-		libraryStore,
-		tagsStore,
-		playlistsStore,
-		settingsStore,
-		devicesStore,
-		syncStore,
-		playerStore,
-	} = stores
+	const { appStore, libraryStore, tagsStore, playlistsStore, settingsStore, devicesStore, syncStore, playerStore } =
+		stores
 
 	// Store unlisten functions
 	let unlistenDevices: UnlistenFn | undefined
@@ -209,7 +201,6 @@ export async function useAppInitialization(config: AppInitConfig): Promise<() =>
 			}
 		)
 	}
-
 
 	// Audio output listeners: the backend pauses library playback when the output device it was
 	// playing on disappears (Bluetooth headphones powering off, interface unplugged) and rebuilds

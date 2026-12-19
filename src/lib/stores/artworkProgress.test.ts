@@ -37,7 +37,6 @@ async function loadModules() {
 
 	const i18n = await import('$shared/i18n')
 	await i18n.waitLocale('en')
-
 	;({ libraryStore } = await import('$lib/stores/library'))
 	vi.spyOn(libraryStore, 'refreshTracks').mockResolvedValue(undefined)
 
@@ -155,9 +154,7 @@ describe('libraryStore.refreshTracks', () => {
 		await libraryStore.refreshTracks()
 
 		expect(getTracks).toHaveBeenCalledTimes(1)
-		expect(get(libraryStore).tracks.map((t) => [t.id, t.artwork_path])).toEqual([
-			['t1', 'artwork/t1.webp'],
-		])
+		expect(get(libraryStore).tracks.map((t) => [t.id, t.artwork_path])).toEqual([['t1', 'artwork/t1.webp']])
 		expect(get(libraryStore).loading).toBe(false)
 	})
 
@@ -169,9 +166,7 @@ describe('libraryStore.refreshTracks', () => {
 
 	it('waits for an in-flight loadTracks before refreshing, so the refetch cannot win', async () => {
 		libraryStore.addTracksToState([track('t1')])
-		getTracks
-			.mockResolvedValueOnce([track('t1')])
-			.mockResolvedValueOnce([track('t1', 'artwork/t1.webp')])
+		getTracks.mockResolvedValueOnce([track('t1')]).mockResolvedValueOnce([track('t1', 'artwork/t1.webp')])
 
 		const load = libraryStore.loadTracks()
 		const refresh = libraryStore.refreshTracks()
@@ -180,8 +175,6 @@ describe('libraryStore.refreshTracks', () => {
 		await refresh
 
 		expect(getTracks).toHaveBeenCalledTimes(2)
-		expect(get(libraryStore).tracks.map((t) => [t.id, t.artwork_path])).toEqual([
-			['t1', 'artwork/t1.webp'],
-		])
+		expect(get(libraryStore).tracks.map((t) => [t.id, t.artwork_path])).toEqual([['t1', 'artwork/t1.webp']])
 	})
 })

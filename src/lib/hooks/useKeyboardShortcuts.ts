@@ -98,7 +98,6 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): () => 
 		if (isNativeDialogOpen()) return
 		const inputFocused = isInputFocused()
 
-
 		// Space: toggle play/pause
 		if (e.code === 'Space' && !inputFocused) {
 			e.preventDefault()
@@ -162,7 +161,6 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): () => 
 			e.preventDefault()
 			onJumpToPlayingTrack()
 		}
-
 
 		// Delete/Backspace: remove selected tracks (when not typing)
 		if ((e.key === 'Delete' || e.key === 'Backspace') && !inputFocused) {

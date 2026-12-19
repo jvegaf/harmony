@@ -31,9 +31,7 @@ const tag: Tag = {
 	sort_order: 0,
 }
 
-const categories: TagCategory[] = [
-	{ id: 'category-1', name: 'Genre', color: null, sort_order: 0, tags: [tag] },
-]
+const categories: TagCategory[] = [{ id: 'category-1', name: 'Genre', color: null, sort_order: 0, tags: [tag] }]
 
 // jsdom has no PointerEvent; the TagList handlers only read button/clientX/clientY.
 function pointer(type: 'pointerdown' | 'pointermove' | 'pointerup', x: number, y: number) {
@@ -74,12 +72,7 @@ describe('TagList tag drag gesture', () => {
 		chip.dispatchEvent(pointer('pointerup', 10 + DRAG_THRESHOLD, 10))
 		chip.dispatchEvent(new MouseEvent('click', { bubbles: true }))
 
-		expect(mocks.startTagDrag).toHaveBeenCalledWith(
-			tag.id,
-			'category-1',
-			10 + DRAG_THRESHOLD,
-			10,
-		)
+		expect(mocks.startTagDrag).toHaveBeenCalledWith(tag.id, 'category-1', 10 + DRAG_THRESHOLD, 10)
 		expect(onTagClick).not.toHaveBeenCalled()
 	})
 

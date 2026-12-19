@@ -18,4 +18,3 @@ export function getArtworkUrl(
 	const fullPath = `${dataDir}/${artworkPath}`
 	return convertFileSrc(fullPath)
 }
-

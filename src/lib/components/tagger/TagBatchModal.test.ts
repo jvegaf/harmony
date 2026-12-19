@@ -76,9 +76,7 @@ describe('TagBatchModal applied-track reporting', () => {
 		HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
 			this.removeAttribute('open')
 		})
-		Element.prototype.animate = vi.fn(
-			() => ({ cancel: vi.fn(), onfinish: null }) as unknown as Animation
-		)
+		Element.prototype.animate = vi.fn(() => ({ cancel: vi.fn(), onfinish: null }) as unknown as Animation)
 		mocks.searchBatch.mockReset()
 		mocks.resetBatch.mockReset()
 		mocks.applyBatch.mockReset()

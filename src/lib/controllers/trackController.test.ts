@@ -4,7 +4,12 @@ import type { Track } from '$shared/types'
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }))
 vi.mock('@tauri-apps/plugin-opener', () => ({ revealItemInDir: vi.fn() }))
 vi.mock('$shared/i18n', () => ({
-	translate: { subscribe: (fn: (v: (key: string) => string) => void) => { fn((key: string) => key); return () => {}; } },
+	translate: {
+		subscribe: (fn: (v: (key: string) => string) => void) => {
+			fn((key: string) => key)
+			return () => {}
+		},
+	},
 }))
 vi.mock('$shared/utils', () => ({
 	withNativeDialog: async <T>(fn: () => Promise<T>) => fn(),
@@ -60,9 +65,7 @@ describe('createTrackController.deleteFromDiskClick', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 		const controller = createTrackController(makeDeps())
 
-		;(controller as unknown as { deleteFromDiskClick: (tracks: Track[]) => void }).deleteFromDiskClick([
-			track('t1'),
-		])
+		;(controller as unknown as { deleteFromDiskClick: (tracks: Track[]) => void }).deleteFromDiskClick([track('t1')])
 
 		expect(warn).toHaveBeenCalledTimes(1)
 		expect(String(warn.mock.calls[0]?.[0])).toContain('delete from disk')

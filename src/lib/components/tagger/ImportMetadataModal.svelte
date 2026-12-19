@@ -20,7 +20,7 @@
 	}
 </script>
 
-<Modal {open} title={$translate('modals.importMetadata.title')} size="lg" onClose={onClose}>
+<Modal {open} title={$translate('modals.importMetadata.title')} size="lg" {onClose}>
 	<div class="space-y-4">
 		<Text variant="caption" as="p">{$translate('modals.importMetadata.description')}</Text>
 		<Text variant="body-2" as="p" weight="medium">

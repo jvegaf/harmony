@@ -531,7 +531,6 @@ function createSettingsStore() {
 			}
 		},
 
-
 		// Page zoom is backend-owned (desktop only): Rust snaps, applies, persists, and
 		// answers with the applied level, so these never apply anything themselves.
 		async setUiZoom(level: number) {

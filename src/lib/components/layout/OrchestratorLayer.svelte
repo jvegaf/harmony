@@ -1,12 +1,7 @@
 <script lang="ts">
 	import { get } from 'svelte/store'
 
-	import type {
-		Track,
-		Playlist,
-		TagCategory,
-		UsbDevice,
-	} from '$shared/types'
+	import type { Track, Playlist, TagCategory, UsbDevice } from '$shared/types'
 	import { pickTagCategoryColor } from '$shared/types'
 	import {
 		libraryStore,
@@ -103,7 +98,6 @@
 		}
 	}
 
-
 	function handleRelocateComplete(updatedTrack: Track) {
 		libraryStore.loadTracks()
 		toastStore.success(
@@ -122,7 +116,6 @@
 	export function getModalOrchestrator() {
 		return modalOrchestrator
 	}
-
 </script>
 
 <!-- Context Menu Orchestrator -->
@@ -405,7 +398,6 @@
 	onExportFailureCleanup={exportController.handleExportFailureCleanup}
 	onReformatDevice={deviceController.handleReformatDevice}
 />
-
 
 <!-- Update Modal — held back while onboarding or the feature tour is up: the modal is a
      native showModal() dialog, which makes those overlays inert (their Skip / Maybe later

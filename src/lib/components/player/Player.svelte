@@ -81,10 +81,7 @@
 <div class="relative flex items-center gap-4 border-t border-stroke bg-surface-1 px-4 py-3" bind:this={barEl}>
 	<!-- Track Info -->
 	<div class="w-64 flex-shrink-0">
-		<TrackInfo
-			track={$currentTrack}
-			onLocate={onLocateTrack}
-		/>
+		<TrackInfo track={$currentTrack} onLocate={onLocateTrack} />
 	</div>
 
 	<!-- Center Controls -->

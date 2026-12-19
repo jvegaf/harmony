@@ -62,7 +62,6 @@ describe('TrackList empty state', () => {
 
 		const button = screen.getByRole('button', { name: 'library.chooseMusicFolder' })
 		expect(button.hasAttribute('disabled')).toBe(false)
-
 		;(libraryStore as unknown as Writable<{ choosingMusicFolder: boolean }>).set({
 			choosingMusicFolder: true,
 		})

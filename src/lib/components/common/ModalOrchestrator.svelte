@@ -321,8 +321,6 @@
 		activeModal = { type: 'removeFromPlaylist', trackIds, playlistId }
 	}
 
-
-
 	export function openRemoveFromLibraryModal(trackIds: string[]) {
 		deleteFilesFromDisk = false
 		activeModal = { type: 'removeFromLibrary', trackIds }
@@ -331,7 +329,6 @@
 	export function openDeleteFromDiskModal(trackIds: string[]) {
 		activeModal = { type: 'deleteFromDisk', trackIds }
 	}
-
 
 	// Feature modals
 	export function openTagInputModal() {
@@ -523,7 +520,6 @@
 		}
 	}
 
-
 	async function handleRemoveFromLibraryConfirm(deleteFilesToo: boolean) {
 		if (activeModal.type === 'removeFromLibrary') {
 			const trackIds = activeModal.trackIds
@@ -539,8 +535,6 @@
 			await onDeleteFromDisk(trackIds)
 		}
 	}
-
-
 
 	// Tag input handler
 	async function handleTagInputSubmit(categoryId: string, tagName: string) {
@@ -570,9 +564,7 @@
 			libraryStore.updateTracksInState(relocated)
 			toastStore.success(get(translate)('toast.organizationRelocated', { values: { count: relocated.length } }))
 		} catch (error) {
-			toastStore.error(
-				get(translate)('toast.organizationRelocateFailed', { values: { error: errorMessage(error) } })
-			)
+			toastStore.error(get(translate)('toast.organizationRelocateFailed', { values: { error: errorMessage(error) } }))
 		}
 	}
 
@@ -1065,7 +1057,6 @@
 	/>
 {/if}
 
-
 <!-- Remove from Playlist Confirmation -->
 {#if activeModal.type === 'removeFromPlaylist'}
 	<ConfirmModal
@@ -1111,8 +1102,6 @@
 		onCancel={closeAll}
 	/>
 {/if}
-
-
 
 <!-- Tag Input Modal -->
 {#if activeModal.type === 'tagInput'}

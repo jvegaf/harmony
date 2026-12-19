@@ -72,9 +72,7 @@ export async function startListening() {
 		}
 
 		if (failed > 0) {
-			toastStore.warning(
-				get(translate)('toast.artworkDoneWithFailed', { values: { failed } })
-			)
+			toastStore.warning(get(translate)('toast.artworkDoneWithFailed', { values: { failed } }))
 		} else if (extracted > 0) {
 			toastStore.success(get(translate)('toast.artworkDone', { values: { count: extracted } }))
 		}

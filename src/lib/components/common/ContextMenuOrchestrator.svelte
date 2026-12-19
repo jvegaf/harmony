@@ -117,9 +117,6 @@
 		// Playlist export callback
 		onPlaylistExport: (playlist: Playlist) => void
 
-
-
-
 		// Close callback
 		onClose?: () => void
 	}
@@ -294,7 +291,6 @@
 		visibleMenu = menu
 	}
 
-
 	export function openPlaylistViewMenu(e: MouseEvent, playlist: Playlist) {
 		e.preventDefault()
 		const menu = {
@@ -341,8 +337,6 @@
 		activeMenu = menu
 		visibleMenu = menu
 	}
-
-
 
 	// =========================================================================
 	// Internal Handlers - Close menu and invoke parent callback
@@ -533,7 +527,6 @@
 		onLibraryViewImport()
 	}
 
-
 	// PlaylistView handlers
 	function handlePlaylistViewImport() {
 		if (activeMenu.type === 'playlistView') {
@@ -637,22 +630,6 @@
 		closeAll()
 		onPlaylistExport(playlist)
 	}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 	// The sidebar-whitespace and folder-view menus offer the same "create" group, scoped differently.
 	function createPlaylistItems(handlers: {
@@ -783,7 +760,6 @@
 	/>
 {/if}
 
-
 <!-- Playlist View Context Menu (empty space right-click) -->
 {#if visibleMenu?.type === 'playlistView'}
 	<ContextMenu
@@ -871,5 +847,3 @@
 		onIgnore={handleDeviceIgnore}
 	/>
 {/if}
-
-

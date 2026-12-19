@@ -131,14 +131,25 @@
 	function handleCategoryEnter(categoryId: string) {
 		clearTimeout(closeTimer)
 		if (openCategoryId && openCategoryId !== categoryId) openCategoryId = categoryId
-		else if (!openCategoryId) openTimer = setTimeout(() => { openCategoryId = categoryId }, 100)
+		else if (!openCategoryId)
+			openTimer = setTimeout(() => {
+				openCategoryId = categoryId
+			}, 100)
 	}
 	function handleCategoryLeave() {
 		clearTimeout(openTimer)
-		closeTimer = setTimeout(() => { openCategoryId = null }, 150)
+		closeTimer = setTimeout(() => {
+			openCategoryId = null
+		}, 150)
 	}
-	function handleFlyoutEnter() { clearTimeout(closeTimer) }
-	function handleFlyoutLeave() { closeTimer = setTimeout(() => { openCategoryId = null }, 150) }
+	function handleFlyoutEnter() {
+		clearTimeout(closeTimer)
+	}
+	function handleFlyoutLeave() {
+		closeTimer = setTimeout(() => {
+			openCategoryId = null
+		}, 150)
+	}
 
 	function handleClickOutside(e: MouseEvent) {
 		const target = e.target as Node
@@ -196,7 +207,9 @@
 		>
 			<Icon name="filter" />
 			{#if hasActiveFilters}
-				<span class="absolute -top-1.5 -right-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-brand-primary px-0.5 text-[9px] leading-none font-bold text-white">
+				<span
+					class="absolute -top-1.5 -right-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-brand-primary px-0.5 text-[9px] leading-none font-bold text-white"
+				>
 					{badgeCount}
 				</span>
 			{/if}
@@ -220,13 +233,27 @@
 						</div>
 						<button
 							type="button"
-							class="relative grid grid-cols-2 rounded-full border border-stroke bg-surface-2 p-0.5 text-xs font-medium transition-opacity {activeFilterTags.length < 2 ? 'pointer-events-none opacity-40' : 'hover:cursor-pointer'}"
+							class="relative grid grid-cols-2 rounded-full border border-stroke bg-surface-2 p-0.5 text-xs font-medium transition-opacity {activeFilterTags.length <
+							2
+								? 'pointer-events-none opacity-40'
+								: 'hover:cursor-pointer'}"
 							onclick={() => onToggleTagFilterMode()}
 							disabled={activeFilterTags.length < 2}
 						>
-							<div class="absolute inset-y-0.5 rounded-full bg-brand-primary transition-all duration-200 ease-out motion-reduce:transition-none" style="left: {tagFilterMode === 'or' ? '2px' : '50%'}; right: {tagFilterMode === 'or' ? '50%' : '2px'}"></div>
-							<span class="relative z-10 rounded-full px-2 py-0.5 text-center transition-colors {tagFilterMode === 'or' ? 'text-white' : 'text-text-tertiary hover:text-text-secondary'}">{$translate('library.matchOr')}</span>
-							<span class="relative z-10 rounded-full px-2 py-0.5 text-center transition-colors {tagFilterMode === 'and' ? 'text-white' : 'text-text-tertiary hover:text-text-secondary'}">{$translate('library.matchAnd')}</span>
+							<div
+								class="absolute inset-y-0.5 rounded-full bg-brand-primary transition-all duration-200 ease-out motion-reduce:transition-none"
+								style="left: {tagFilterMode === 'or' ? '2px' : '50%'}; right: {tagFilterMode === 'or' ? '50%' : '2px'}"
+							></div>
+							<span
+								class="relative z-10 rounded-full px-2 py-0.5 text-center transition-colors {tagFilterMode === 'or'
+									? 'text-white'
+									: 'text-text-tertiary hover:text-text-secondary'}">{$translate('library.matchOr')}</span
+							>
+							<span
+								class="relative z-10 rounded-full px-2 py-0.5 text-center transition-colors {tagFilterMode === 'and'
+									? 'text-white'
+									: 'text-text-tertiary hover:text-text-secondary'}">{$translate('library.matchAnd')}</span
+							>
 						</button>
 					</div>
 
@@ -236,7 +263,10 @@
 						<!-- svelte-ignore a11y_no_static_element_interactions -->
 						<div
 							bind:this={rowEls[category.id]}
-							class="flex items-center gap-2 rounded px-2 py-1.5 transition-colors hover:cursor-pointer hover:bg-surface-2 {openCategoryId === category.id ? 'bg-surface-2' : ''}"
+							class="flex items-center gap-2 rounded px-2 py-1.5 transition-colors hover:cursor-pointer hover:bg-surface-2 {openCategoryId ===
+							category.id
+								? 'bg-surface-2'
+								: ''}"
 							onmouseenter={() => handleCategoryEnter(category.id)}
 							onmouseleave={handleCategoryLeave}
 						>
@@ -244,7 +274,10 @@
 							<span class="max-w-[120px] truncate text-xs text-text-primary">{category.name}</span>
 							<div class="flex-1"></div>
 							{#if count > 0}
-								<span class="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold text-white" style="background-color: {color};">{count}</span>
+								<span
+									class="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold text-white"
+									style="background-color: {color};">{count}</span
+								>
 							{/if}
 							<Icon name="chevron-right" class="h-3 w-3 shrink-0 text-text-tertiary" />
 						</div>
@@ -254,7 +287,15 @@
 				{#if hasActiveFilters}
 					<div class="mt-1 border-t border-stroke pt-1" transition:slide={{ duration: 150 }}>
 						<div in:fade={{ duration: 100, delay: 50 }} out:fade={{ duration: 75 }}>
-							<Button variant="ghost-danger" size="sm" class="w-full justify-start" onclick={() => { onClearAll(); open = false; }}>
+							<Button
+								variant="ghost-danger"
+								size="sm"
+								class="w-full justify-start"
+								onclick={() => {
+									onClearAll()
+									open = false
+								}}
+							>
 								{$translate('library.clearAll')}
 							</Button>
 						</div>

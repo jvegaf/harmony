@@ -88,8 +88,7 @@
 				{$translate('following.select')}
 			</Button>
 			<div class="flex items-center gap-1.5">
-				<span class="shrink-0 text-[12px] leading-5 text-text-tertiary">{$translate('following.sortBy')}</span
-				>
+				<span class="shrink-0 text-[12px] leading-5 text-text-tertiary">{$translate('following.sortBy')}</span>
 				<Select
 					value={$followStore.sort}
 					options={sortOptions}

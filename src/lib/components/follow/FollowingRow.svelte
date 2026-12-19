@@ -60,10 +60,7 @@
 		<Tooltip
 			text={$translate('following.changeType', {
 				values: {
-					type:
-						source.followType === 'label'
-							? $translate('following.label')
-							: $translate('following.artist'),
+					type: source.followType === 'label' ? $translate('following.label') : $translate('following.artist'),
 				},
 			})}
 			position="top"
@@ -74,10 +71,7 @@
 				class="shrink-0 rounded p-0.5 text-text-tertiary transition-colors hover:cursor-pointer hover:text-text-secondary"
 				aria-label={$translate('following.changeType', {
 					values: {
-						type:
-							source.followType === 'label'
-								? $translate('following.label')
-								: $translate('following.artist'),
+						type: source.followType === 'label' ? $translate('following.label') : $translate('following.artist'),
 					},
 				})}
 				onclick={() => onSetType?.(source.followType === 'label' ? 'artist' : 'label')}

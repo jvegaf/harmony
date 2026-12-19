@@ -125,7 +125,11 @@ function createPlayerStore() {
 						}, 0)
 						return {
 							...state,
-							playbackState: { ...state.playbackState, position_ms: state.playbackState.duration_ms, is_playing: false },
+							playbackState: {
+								...state.playbackState,
+								position_ms: state.playbackState.duration_ms,
+								is_playing: false,
+							},
 						}
 					}
 					persistPosition(newPosition)
@@ -352,7 +356,7 @@ function createPlayerStore() {
 
 		async restoreTrack(trackOrTracks: Track | Track[]) {
 			const track = Array.isArray(trackOrTracks)
-				? trackOrTracks.find((t) => t.id === restoredTrackId) ?? null
+				? (trackOrTracks.find((t) => t.id === restoredTrackId) ?? null)
 				: trackOrTracks
 			if (!track) return
 			isRestoredFromStorage = true

@@ -33,7 +33,6 @@ interface UILayoutState {
 	// Context menu hover styling for playlist tree
 	contextMenuPlaylistId: string | null
 
-
 	// Per-playlist scroll offset cache
 	playlistScrollOffsets: Map<string, number>
 }
@@ -201,7 +200,6 @@ function createUILayoutStore() {
 			update((state) => (state.contextMenuPlaylistId !== null ? { ...state, contextMenuPlaylistId: null } : state))
 		},
 
-
 		// =========================================================================
 		// Scroll
 		// =========================================================================
@@ -245,6 +243,5 @@ export const queuePanelVisible = derived(uiLayoutStore, ($ui) => $ui.queuePanelV
 export const selectedTreeIds = derived(uiLayoutStore, ($ui) => $ui.selectedTreeIds)
 
 export const contextMenuPlaylistId = derived(uiLayoutStore, ($ui) => $ui.contextMenuPlaylistId)
-
 
 export const playlistScrollOffsets = derived(uiLayoutStore, ($ui) => $ui.playlistScrollOffsets)

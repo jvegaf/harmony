@@ -1,20 +1,9 @@
 import { writable, type Readable } from 'svelte/store'
 import type { QueueItem, Track, UpNextEntry } from '../../types'
 import { getStoredString, setStoredString } from '../../utils/storage'
-import {
-	isPlayablePick,
-	libraryGroupKey,
-	pickGroupKey,
-	pickKey,
-	type Pick,
-} from './playable'
+import { isPlayablePick, libraryGroupKey, pickGroupKey, pickKey, type Pick } from './playable'
 
-export {
-	isLibraryPlayable,
-	setLibraryPlayableFilter,
-	type LibraryPick,
-	type Pick,
-} from './playable'
+export { isLibraryPlayable, setLibraryPlayableFilter, type LibraryPick, type Pick } from './playable'
 
 /**
  * Two-tier playback queue (library-only) — "what plays next / previous / what's up next".
@@ -194,7 +183,9 @@ function contextSeed(): Pick | null {
 
 function drawShuffle(scope: 'off' | 'release' | 'context', anchor?: Pick): Pick | null {
 	const pool =
-		scope === 'release' && anchor ? buildContextPool(shufflePlayed, pickGroupKey(anchor)) : buildContextPool(shufflePlayed)
+		scope === 'release' && anchor
+			? buildContextPool(shufflePlayed, pickGroupKey(anchor))
+			: buildContextPool(shufflePlayed)
 	if (pool.length === 0) return null
 	const choice = pool[Math.floor(Math.random() * pool.length)]
 	shufflePlayed.add(pickKey(choice))

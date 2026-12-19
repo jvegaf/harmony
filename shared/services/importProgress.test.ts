@@ -86,9 +86,7 @@ describe('library import progress listening', () => {
 		emit(progress({ current: 3, imported_count: 2, duplicate_count: 1, finished: true }))
 
 		expect(toast.dismiss).toHaveBeenCalledWith('import-toast-1')
-		expect(toast.success).toHaveBeenCalledWith(
-			'Import finished: 2 imported, 1 duplicates, 0 failed'
-		)
+		expect(toast.success).toHaveBeenCalledWith('Import finished: 2 imported, 1 duplicates, 0 failed')
 		expect(toast.warning).not.toHaveBeenCalled()
 		expect(get(importStore.libraryImportProgress)).toBeNull()
 	})
@@ -96,9 +94,7 @@ describe('library import progress listening', () => {
 	it('shows a warning summary when files failed, without a success toast', () => {
 		emit(progress({ current: 3, imported_count: 1, failed_count: 2, finished: true }))
 
-		expect(toast.warning).toHaveBeenCalledWith(
-			'Import finished: 1 imported, 0 duplicates, 2 failed'
-		)
+		expect(toast.warning).toHaveBeenCalledWith('Import finished: 1 imported, 0 duplicates, 2 failed')
 		expect(toast.success).not.toHaveBeenCalled()
 		expect(toast.dismiss).not.toHaveBeenCalled()
 	})

@@ -101,7 +101,9 @@
 				<div class="mb-3 flex flex-col">
 					{#each userEntries as entry (entry.key)}
 						<div
-							class="group flex items-center gap-2 rounded pr-1 {draggingId === entry.key ? 'bg-surface-2' : 'hover:bg-surface-2'}"
+							class="group flex items-center gap-2 rounded pr-1 {draggingId === entry.key
+								? 'bg-surface-2'
+								: 'hover:bg-surface-2'}"
 							style="height: {ROW_H}px"
 						>
 							<button

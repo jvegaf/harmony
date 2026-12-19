@@ -46,19 +46,25 @@
 
 <div class="pointer-events-none fixed z-50" style="left: {x + 12}px; top: {y + 12}px; transform: translate(0, 0);">
 	{#if data?.type === 'tracks' && track}
-		<div class="relative flex items-center gap-2.5 rounded bg-surface-2 px-2.5 py-2 shadow-lg ring-1 ring-stroke-subtle">
+		<div
+			class="relative flex items-center gap-2.5 rounded bg-surface-2 px-2.5 py-2 shadow-lg ring-1 ring-stroke-subtle"
+		>
 			<AlbumArt artworkPath={track.artwork_path} size="sm" />
 			<div class="flex flex-col gap-0.5">
 				<Text as="span" class="max-w-48 truncate text-sm font-medium text-text-primary">
 					{getTrackDisplayName(track)}
 				</Text>
 				<div class="flex items-center gap-2 text-xs text-text-secondary">
-					<Text as="span" variant="caption" color="secondary" truncate class="max-w-32">{getTrackDisplayArtist(track)}</Text>
+					<Text as="span" variant="caption" color="secondary" truncate class="max-w-32"
+						>{getTrackDisplayArtist(track)}</Text
+					>
 					<Text as="span" variant="caption" color="secondary" tabular>{formatDurationCompact(track.duration_ms)}</Text>
 				</div>
 			</div>
 			{#if additionalCount > 0}
-				<div class="absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-xs font-medium text-white">
+				<div
+					class="absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-xs font-medium text-white"
+				>
 					+{additionalCount}
 				</div>
 			{/if}
@@ -76,14 +82,19 @@
 			</span>
 			<Text as="span" class="max-w-48 truncate text-sm text-text-primary">{playlist.name}</Text>
 			{#if additionalCount > 0}
-				<div class="absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-xs font-medium text-white">
+				<div
+					class="absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-xs font-medium text-white"
+				>
 					+{additionalCount}
 				</div>
 			{/if}
 		</div>
 	{:else if data?.type === 'tag' && draggedTag}
 		{@const color = draggedTag.categoryColor || draggedTag.tag.color || '#6366f1'}
-		<div class="inline-flex items-center rounded px-2 py-1 text-xs font-medium shadow-lg" style="background-color: {color}20; color: {color}; border: 1px solid {color}40;">
+		<div
+			class="inline-flex items-center rounded px-2 py-1 text-xs font-medium shadow-lg"
+			style="background-color: {color}20; color: {color}; border: 1px solid {color}40;"
+		>
 			{draggedTag.tag.name}
 		</div>
 	{/if}

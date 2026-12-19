@@ -120,7 +120,6 @@ describe('libraryStore.deleteTracks', () => {
 	})
 })
 
-
 describe('libraryStore music folder', () => {
 	beforeEach(() => {
 		libraryStore.reset()
@@ -218,9 +217,7 @@ describe('libraryStore music folder', () => {
 		}
 		let releaseSet!: (folder: string) => void
 		dialogOpen.mockResolvedValue('/picked/music')
-		setMusicLibraryFolderApi.mockImplementation(
-			() => new Promise<string>((resolve) => (releaseSet = resolve))
-		)
+		setMusicLibraryFolderApi.mockImplementation(() => new Promise<string>((resolve) => (releaseSet = resolve)))
 		scanMusicLibraryFolderApi.mockResolvedValue(scanResult)
 		getTracksApi.mockResolvedValue([])
 
@@ -251,9 +248,7 @@ describe('libraryStore music folder', () => {
 			imported_track_ids: [],
 		}
 		dialogOpen.mockResolvedValue('/picked/music')
-		setMusicLibraryFolderApi
-			.mockRejectedValueOnce(new Error('set failed'))
-			.mockResolvedValueOnce('/picked/music')
+		setMusicLibraryFolderApi.mockRejectedValueOnce(new Error('set failed')).mockResolvedValueOnce('/picked/music')
 		scanMusicLibraryFolderApi.mockResolvedValue(scanResult)
 		getTracksApi.mockResolvedValue([])
 
