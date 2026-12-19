@@ -9,7 +9,7 @@ harmony-error = { path = "../harmony-error" }
 harmony-ports = { path = "../harmony-ports" }
 chrono = { version = "0.4.42", features = ["serde"] }
 log = "0.4.29"
-rusqlite = { version = "0.41.0", features = [
+rusqlite = { version = "0.42.0", features = [
   "bundled-sqlcipher-vendored-openssl",
 ] }
 serde_json = "1.0.145"
