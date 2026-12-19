@@ -17,6 +17,8 @@ mod scoring;
 mod tests;
 mod traxsource;
 
+// Reused by the read-only duplicate scan: same text metric as the tagger.
+pub(crate) use scoring::{levenshtein_similarity, normalize_string};
 use scoring::{rank_candidates, ScoringWeights, UnifiedScorer};
 use traxsource::TraxSourceProvider;
 

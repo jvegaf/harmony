@@ -1,6 +1,7 @@
 pub mod adapters;
 mod artwork;
 mod artwork_worker;
+mod duplicate_scan;
 mod duplicates;
 #[cfg(test)]
 mod fake_tests;

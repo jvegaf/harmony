@@ -57,3 +57,7 @@ L1 (user, verbatim): «necesitamos una nueva feature llamada duplicate finder, c
 L2 (user decisions, from a structured questionnaire): actions = list/review groups and delete files from disk; UI = a dedicated view inside the app; criteria = title+artist always, duration optional; the similarity threshold applies to the text and also to the duration.
 
 L3 (open question): how the tolerance and the threshold combine when duration is enabled. User answer: «Filtro duro sobre el texto» -> text must reach the threshold and the duration difference must stay within the tolerance.
+
+L4 (evidence): the configured explorer (`gentle-ai-explore`) could not run in this session (provider rejects its configured reasoning effort), so each writer reads the code it touches itself.
+
+L5 (evidence): T1/T4 landed in commit 654a19f, 513 authored lines including this document, past the ~400-line slice. The slice boundary is there; T2 starts a new commit.
