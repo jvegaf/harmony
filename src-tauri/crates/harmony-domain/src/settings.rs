@@ -439,6 +439,53 @@ impl std::str::FromStr for AutoFollowOnImport {
     }
 }
 
+/// Storage keys for the optional duplicate-matching criteria (S3-S5). Raw values live in
+/// the generic `settings` table, so validation lives alongside the DTO that exposes them.
+pub const DUPLICATE_DURATION_ENABLED_KEY: &str = "duplicate_duration_enabled";
+pub const DUPLICATE_DURATION_TOLERANCE_SECS_KEY: &str = "duplicate_duration_tolerance_secs";
+pub const DUPLICATE_SIMILARITY_THRESHOLD_KEY: &str = "duplicate_similarity_threshold";
+
+/// Parses a duration tolerance, rejecting anything outside 1..=10 seconds.
+pub fn parse_duplicate_duration_tolerance(raw: &str) -> std::result::Result<i64, String> {
+    let value: i64 = raw.parse().map_err(|_| {
+        format!("{DUPLICATE_DURATION_TOLERANCE_SECS_KEY} must be an integer between 1 and 10 seconds, got '{raw}'")
+    })?;
+    if !(1..=10).contains(&value) {
+        return Err(format!(
+            "{DUPLICATE_DURATION_TOLERANCE_SECS_KEY} must be between 1 and 10 seconds, got {value}"
+        ));
+    }
+    Ok(value)
+}
+
+/// Parses a similarity threshold, rejecting anything outside 50..=100 percent.
+pub fn parse_duplicate_similarity_threshold(raw: &str) -> std::result::Result<i64, String> {
+    let value: i64 = raw.parse().map_err(|_| {
+        format!("{DUPLICATE_SIMILARITY_THRESHOLD_KEY} must be an integer between 50 and 100 percent, got '{raw}'")
+    })?;
+    if !(50..=100).contains(&value) {
+        return Err(format!(
+            "{DUPLICATE_SIMILARITY_THRESHOLD_KEY} must be between 50 and 100 percent, got {value}"
+        ));
+    }
+    Ok(value)
+}
+
+/// Validates a raw settings-table value before it is persisted (S8). Unknown keys are
+/// left to the repository as before; a bounded key is never stored out of range.
+pub fn validate_setting(key: &str, value: &str) -> std::result::Result<(), String> {
+    match key {
+        DUPLICATE_DURATION_TOLERANCE_SECS_KEY => {
+            parse_duplicate_duration_tolerance(value)?;
+        }
+        DUPLICATE_SIMILARITY_THRESHOLD_KEY => {
+            parse_duplicate_similarity_threshold(value)?;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -496,6 +543,12 @@ pub struct AppSettings {
     pub tagger_auto_apply_threshold: f64,
     /// Whether auto-apply is enabled.
     pub tagger_auto_apply_enabled: bool,
+    /// Whether duration is used as a hard filter when finding duplicates (default: off).
+    pub duplicate_duration_enabled: bool,
+    /// Maximum absolute duration difference in seconds when duration is enabled (1..=10).
+    pub duplicate_duration_tolerance_secs: i64,
+    /// Minimum title/artist text similarity in percent for a duplicate pair (50..=100).
+    pub duplicate_similarity_threshold: i64,
     /// Device-local per-provider tagger enable map. A missing key or missing
     /// entry means the provider is enabled, so a fresh setting and any new
     /// provider id both default to on.
@@ -538,6 +591,9 @@ impl Default for AppSettings {
             tagger_weights: None,
             tagger_auto_apply_threshold: 0.95,
             tagger_auto_apply_enabled: true,
+            duplicate_duration_enabled: false,
+            duplicate_duration_tolerance_secs: 2,
+            duplicate_similarity_threshold: 85,
             tagger_providers_enabled: HashMap::new(),
         }
     }
@@ -578,6 +634,23 @@ mod tests {
             "Unknown library organization: techno"
         );
         assert!("genre ".parse::<LibraryOrganization>().is_err());
+    }
+
+    #[test]
+    fn duplicate_finder_settings_have_the_documented_defaults() {
+        let defaults = serde_json::to_value(AppSettings::default()).unwrap();
+        assert_eq!(
+            defaults["duplicateDurationEnabled"],
+            serde_json::json!(false)
+        );
+        assert_eq!(
+            defaults["duplicateDurationToleranceSecs"],
+            serde_json::json!(2)
+        );
+        assert_eq!(
+            defaults["duplicateSimilarityThreshold"],
+            serde_json::json!(85)
+        );
     }
 }
 

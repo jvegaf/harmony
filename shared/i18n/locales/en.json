@@ -68,7 +68,8 @@
 			"storage": "Storage",
 			"diagnostics": "Diagnostics",
 			"about": "About",
-			"tagger": "Tagger"
+			"tagger": "Tagger",
+			"duplicateFinder": "Duplicate Finder"
 		},
 		"general": {
 			"language": "Language",
@@ -134,6 +135,17 @@
 				"bandcamp": "Bandcamp"
 			},
 			"providersSaveFailed": "Failed to save provider setting"
+		},
+		"duplicateFinder": {
+			"criteria": "Duplicate Matching",
+			"description": "Title and artist are always compared. Adjust how strictly tracks are matched as duplicates.",
+			"similarityThreshold": "Similarity Threshold",
+			"similarityThresholdDescription": "Minimum title and artist similarity, from 50% to 100%. Default: 85%.",
+			"durationEnabled": "Use Duration",
+			"durationEnabledDescription": "When enabled, tracks must also have similar durations to count as duplicates. Disabled by default.",
+			"durationTolerance": "Duration Tolerance",
+			"durationToleranceDescription": "Maximum duration difference in seconds, from 1 to 10. Default: 2 seconds.",
+			"saveFailed": "Failed to save duplicate finder setting"
 		},
 		"library": {
 			"analysis": "Analysis",

@@ -17,6 +17,28 @@ export async function setSetting(key: string, value: string): Promise<void> {
 }
 
 /**
+ * Set whether duration is used as a hard filter when finding duplicates (S3).
+ */
+export async function setDuplicateDurationEnabled(enabled: boolean): Promise<void> {
+	return setSetting('duplicate_duration_enabled', enabled ? 'true' : 'false')
+}
+
+/**
+ * Set the duplicate duration tolerance in seconds (1-10, S4). The backend rejects
+ * out-of-range values with an explicit error instead of clamping them.
+ */
+export async function setDuplicateDurationTolerance(seconds: number): Promise<void> {
+	return setSetting('duplicate_duration_tolerance_secs', String(seconds))
+}
+
+/**
+ * Set the duplicate similarity threshold in percent (50-100, S5).
+ */
+export async function setDuplicateSimilarityThreshold(percent: number): Promise<void> {
+	return setSetting('duplicate_similarity_threshold', String(percent))
+}
+
+/**
  * Get available audio output devices
  */
 export async function getAudioDevices(): Promise<AudioDevice[]> {
