@@ -71,8 +71,12 @@ export type {
 	DiscoveryReleaseUpdate,
 	DiscoveryTrack,
 	DiscoveryTrackCreate,
+	DuplicateGroup,
 	DuplicateResolution,
+	DuplicateScanParams,
+	DuplicateScanResult,
 	DuplicateTrack,
+	DuplicateTrackRef,
 	EmbeddedArtwork,
 	EnumOperator,
 	ExportCheckpoint,
@@ -485,6 +489,7 @@ export type SettingsPage =
 	| 'about'
 	| 'tagger'
 	| 'traktor'
+	| 'duplicateFinder'
 
 // The Rust AppSettings DTO has no `exportFormat` (it is a frontend-only setting),
 // so this one stays hand-written until the backend stores it.
@@ -527,6 +532,12 @@ export interface AppSettings {
 	taggerAutoApplyEnabled: boolean
 	/** Device-local per-provider tagger toggles; a missing entry means enabled. */
 	taggerProvidersEnabled: Record<string, boolean>
+	/** Whether duration is a hard filter when finding duplicates. */
+	duplicateDurationEnabled: boolean
+	/** Duration tolerance in seconds (1-10). */
+	duplicateDurationToleranceSecs: number
+	/** Minimum title/artist text similarity in percent (50-100). */
+	duplicateSimilarityThreshold: number
 }
 
 // =============================================================================

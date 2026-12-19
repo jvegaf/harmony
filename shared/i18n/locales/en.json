@@ -54,8 +54,32 @@
 		"library": "Library",
 		"playlists": "Playlists",
 		"tags": "Tags",
+		"duplicateFinder": "Duplicate Finder",
 		"openMenu": "Open menu",
 		"openSettings": "Open settings"
+	},
+	"duplicateFinder": {
+		"title": "Duplicate Finder",
+		"description": "Review duplicate songs in your collection before deleting any files.",
+		"scan": "Scan for duplicates",
+		"scanning": "Scanning collection...",
+		"scanFailed": "Failed to scan for duplicates",
+		"deleteFailed": "Failed to delete the selected duplicates",
+		"notScanned": "Scan your collection to find duplicate tracks.",
+		"empty": "No duplicate tracks found in your collection.",
+		"groupTitle": "{title}",
+		"groupSize": "{count, plural, =1 {1 copy} other {{count} copies}}",
+		"kept": "Kept",
+		"toDelete": "To delete",
+		"keepHint": "At least one copy of each group is always kept.",
+		"deleteSelected": "{count, plural, =1 {Delete 1 track} other {Delete {count} tracks}}",
+		"confirm": {
+			"title": "Delete duplicate files",
+			"message": "{count, plural, =1 {Delete this track and permanently remove its file from disk?} other {Delete these {count} tracks and permanently remove their files from disk?}}",
+			"filesLabel": "Files that will be deleted:",
+			"warning": "This cannot be undone. The selected tracks will be removed from the library and all playlists, and their files permanently deleted from disk. At least one copy of each group is kept.",
+			"delete": "{count, plural, =1 {Delete 1 track} other {Delete {count} tracks}}"
+		}
 	},
 	"settings": {
 		"title": "Settings",
@@ -68,7 +92,8 @@
 			"storage": "Storage",
 			"diagnostics": "Diagnostics",
 			"about": "About",
-			"tagger": "Tagger"
+			"tagger": "Tagger",
+			"duplicateFinder": "Duplicate Finder"
 		},
 		"general": {
 			"language": "Language",
@@ -134,6 +159,17 @@
 				"bandcamp": "Bandcamp"
 			},
 			"providersSaveFailed": "Failed to save provider setting"
+		},
+		"duplicateFinder": {
+			"criteria": "Duplicate Matching",
+			"description": "Title and artist are always compared. Adjust how strictly tracks are matched as duplicates.",
+			"similarityThreshold": "Similarity Threshold",
+			"similarityThresholdDescription": "Minimum title and artist similarity, from 50% to 100%. Default: 85%.",
+			"durationEnabled": "Use Duration",
+			"durationEnabledDescription": "When enabled, tracks must also have similar durations to count as duplicates. Disabled by default.",
+			"durationTolerance": "Duration Tolerance",
+			"durationToleranceDescription": "Maximum duration difference in seconds, from 1 to 10. Default: 2 seconds.",
+			"saveFailed": "Failed to save duplicate finder setting"
 		},
 		"library": {
 			"analysis": "Analysis",

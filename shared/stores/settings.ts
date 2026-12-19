@@ -68,6 +68,12 @@ interface SettingsState {
 	taggerProvidersEnabled: Record<string, boolean>
 	/** Tagger scoring weights as JSON string. */
 	taggerWeights: string | null
+	/** Whether duration is a hard filter when finding duplicates. */
+	duplicateDurationEnabled: boolean
+	/** Duration tolerance in seconds (1-10). */
+	duplicateDurationToleranceSecs: number
+	/** Minimum title/artist text similarity in percent (50-100). */
+	duplicateSimilarityThreshold: number
 	loading: boolean
 	error: string | null
 }
@@ -108,6 +114,9 @@ const initialState: SettingsState = {
 	taggerAutoApplyEnabled: true,
 	taggerProvidersEnabled: {},
 	taggerWeights: null,
+	duplicateDurationEnabled: false,
+	duplicateDurationToleranceSecs: 2,
+	duplicateSimilarityThreshold: 85,
 	loading: false,
 	error: null,
 }
@@ -336,6 +345,9 @@ function createSettingsStore() {
 					taggerAutoApplyEnabled: settings.taggerAutoApplyEnabled ?? true,
 					taggerProvidersEnabled: settings.taggerProvidersEnabled ?? {},
 					taggerWeights: settings.taggerWeights ?? null,
+					duplicateDurationEnabled: settings.duplicateDurationEnabled ?? false,
+					duplicateDurationToleranceSecs: settings.duplicateDurationToleranceSecs ?? 2,
+					duplicateSimilarityThreshold: settings.duplicateSimilarityThreshold ?? 85,
 					resolvedTheme,
 					loading: false,
 				}))
@@ -835,6 +847,50 @@ function createSettingsStore() {
 		},
 
 		/**
+		 * Set whether duration filters duplicates (S3). A rejected write restores the
+		 * previous value so the UI never shows an unsaved setting.
+		 */
+		async setDuplicateDurationEnabled(enabled: boolean) {
+			const previous = get({ subscribe }).duplicateDurationEnabled
+			update((s) => ({ ...s, duplicateDurationEnabled: enabled }))
+			try {
+				await settingsApi.setDuplicateDurationEnabled(enabled)
+			} catch (error) {
+				update((s) => ({ ...s, duplicateDurationEnabled: previous }))
+				toastStore.error(errMsg(error, get(translate)('settings.duplicateFinder.saveFailed')))
+			}
+		},
+
+		/**
+		 * Set the duration tolerance in seconds (S4). No clamping: the backend rejects
+		 * values outside 1-10 with an explicit error.
+		 */
+		async setDuplicateDurationTolerance(seconds: number) {
+			const previous = get({ subscribe }).duplicateDurationToleranceSecs
+			update((s) => ({ ...s, duplicateDurationToleranceSecs: seconds }))
+			try {
+				await settingsApi.setDuplicateDurationTolerance(seconds)
+			} catch (error) {
+				update((s) => ({ ...s, duplicateDurationToleranceSecs: previous }))
+				toastStore.error(errMsg(error, get(translate)('settings.duplicateFinder.saveFailed')))
+			}
+		},
+
+		/**
+		 * Set the title/artist similarity threshold in percent (S5, 50-100).
+		 */
+		async setDuplicateSimilarityThreshold(percent: number) {
+			const previous = get({ subscribe }).duplicateSimilarityThreshold
+			update((s) => ({ ...s, duplicateSimilarityThreshold: percent }))
+			try {
+				await settingsApi.setDuplicateSimilarityThreshold(percent)
+			} catch (error) {
+				update((s) => ({ ...s, duplicateSimilarityThreshold: previous }))
+				toastStore.error(errMsg(error, get(translate)('settings.duplicateFinder.saveFailed')))
+			}
+		},
+
+		/**
 		 * Reset store to initial state
 		 */
 		reset() {
@@ -917,3 +973,9 @@ export const taggerAutoApplyEnabled = derived(settingsStore, ($s) => $s.taggerAu
 export const taggerProvidersEnabled = derived(settingsStore, ($s) => $s.taggerProvidersEnabled)
 
 export const taggerWeights = derived(settingsStore, ($s) => $s.taggerWeights)
+
+export const duplicateDurationEnabled = derived(settingsStore, ($s) => $s.duplicateDurationEnabled)
+
+export const duplicateDurationToleranceSecs = derived(settingsStore, ($s) => $s.duplicateDurationToleranceSecs)
+
+export const duplicateSimilarityThreshold = derived(settingsStore, ($s) => $s.duplicateSimilarityThreshold)

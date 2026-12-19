@@ -16,6 +16,7 @@
 		AboutTab,
 		TaggerTab,
 		TraktorTab,
+		DuplicateFinderTab,
 	} from './tabs'
 
 	type Props = {
@@ -36,6 +37,7 @@
 		{ page: 'traktor', icon: 'download' },
 		{ page: 'sound', icon: 'volume-full', fill: true },
 		{ page: 'tagger', icon: 'tag' },
+		{ page: 'duplicateFinder', icon: 'copy' },
 		{ page: 'diagnostics', icon: 'terminal' },
 		{ page: 'about', icon: 'info' },
 	]
@@ -111,6 +113,8 @@
 				<TaggerTab />
 			{:else if activePage === 'traktor'}
 				<TraktorTab />
+			{:else if activePage === 'duplicateFinder'}
+				<DuplicateFinderTab />
 			{/if}
 		</div>
 	</div>

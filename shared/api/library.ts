@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import type {
 	DuplicateResolution,
+	DuplicateScanResult,
 	FileMatchResult,
 	TrackMetadataPatch,
 	ImportResult,
@@ -168,6 +169,14 @@ export async function importTracksWithDuplicates(paths: string[]): Promise<Impor
  */
 export async function resolveDuplicate(resolution: DuplicateResolution): Promise<Track | null> {
 	return invoke<Track | null>('resolve_duplicate', { resolution })
+}
+
+/**
+ * Scan the whole collection for duplicate groups using the criteria from Settings.
+ * Read-only: the backend only reads settings and tracks (S1, S13).
+ */
+export async function findDuplicates(): Promise<DuplicateScanResult> {
+	return invoke<DuplicateScanResult>('find_duplicates')
 }
 
 /**

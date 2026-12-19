@@ -3,7 +3,12 @@ use std::sync::Arc;
 use harmony_ports::SettingsRepository;
 use serde_json;
 
-use crate::error::Result;
+use crate::error::{HarmonyError, Result};
+use crate::models::settings::{
+    parse_duplicate_duration_tolerance, parse_duplicate_similarity_threshold, validate_setting,
+    DUPLICATE_DURATION_ENABLED_KEY, DUPLICATE_DURATION_TOLERANCE_SECS_KEY,
+    DUPLICATE_SIMILARITY_THRESHOLD_KEY,
+};
 use crate::models::{AccentColor, AppSettings, Theme, TracklistColumnPref};
 use crate::services::ui_zoom;
 
@@ -236,6 +241,33 @@ impl SettingsService {
             .and_then(|v| serde_json::from_str(&v).ok())
             .unwrap_or_default();
 
+        let defaults = AppSettings::default();
+
+        let duplicate_duration_enabled = self
+            .repo
+            .read_setting(DUPLICATE_DURATION_ENABLED_KEY)?
+            .map(|v| v == "true")
+            .unwrap_or(defaults.duplicate_duration_enabled);
+
+        // A stored out-of-range value is an error, never silently clamped. `set_setting`
+        // rejects such values before they reach the table; a corrupt legacy row surfaces here.
+        let duplicate_duration_tolerance_secs = match self
+            .repo
+            .read_setting(DUPLICATE_DURATION_TOLERANCE_SECS_KEY)?
+        {
+            Some(raw) => {
+                parse_duplicate_duration_tolerance(&raw).map_err(HarmonyError::InvalidOperation)?
+            }
+            None => defaults.duplicate_duration_tolerance_secs,
+        };
+
+        let duplicate_similarity_threshold =
+            match self.repo.read_setting(DUPLICATE_SIMILARITY_THRESHOLD_KEY)? {
+                Some(raw) => parse_duplicate_similarity_threshold(&raw)
+                    .map_err(HarmonyError::InvalidOperation)?,
+                None => defaults.duplicate_similarity_threshold,
+            };
+
         Ok(AppSettings {
             theme,
             accent_color,
@@ -270,11 +302,15 @@ impl SettingsService {
             tagger_weights,
             tagger_auto_apply_threshold,
             tagger_auto_apply_enabled,
+            duplicate_duration_enabled,
+            duplicate_duration_tolerance_secs,
+            duplicate_similarity_threshold,
             tagger_providers_enabled,
         })
     }
 
     pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        validate_setting(key, value).map_err(HarmonyError::InvalidOperation)?;
         self.repo.write_setting(key, value)?;
         Ok(())
     }
@@ -288,7 +324,9 @@ mod tests {
     use harmony_ports::{Result as PortResult, SettingValue, SettingsRepository};
 
     use super::{parse_tracklist_columns, SettingsService};
-    use crate::models::{AccentColor, LibraryOrganization, Theme, TracklistColumnPref};
+    use crate::models::{
+        AccentColor, AppSettings, LibraryOrganization, Theme, TracklistColumnPref,
+    };
 
     #[derive(Default)]
     struct FakeSettingsRepository {
@@ -309,12 +347,22 @@ mod tests {
         }
     }
 
-    fn service_with(values: &[(&str, &str)]) -> SettingsService {
+    fn service_and_repo_with(
+        values: &[(&str, &str)],
+    ) -> (SettingsService, Arc<dyn SettingsRepository>) {
         let repo = Arc::new(FakeSettingsRepository::default()) as Arc<dyn SettingsRepository>;
         for (key, value) in values {
             repo.write_setting(key, value).unwrap();
         }
-        SettingsService::new(repo)
+        (SettingsService::new(repo.clone()), repo)
+    }
+
+    fn service_with(values: &[(&str, &str)]) -> SettingsService {
+        service_and_repo_with(values).0
+    }
+
+    fn setting_as_json(settings: &AppSettings, key: &str) -> serde_json::Value {
+        serde_json::to_value(settings).unwrap()[key].clone()
     }
 
     #[test]
@@ -383,6 +431,123 @@ mod tests {
         assert_eq!(
             service.get_settings().unwrap().library_organization,
             LibraryOrganization::Date
+        );
+    }
+
+    #[test]
+    fn duplicate_finder_settings_default_to_disabled_two_seconds_and_eighty_five_percent() {
+        let settings = service_with(&[]).get_settings().unwrap();
+        assert_eq!(
+            setting_as_json(&settings, "duplicateDurationEnabled"),
+            serde_json::json!(false)
+        );
+        assert_eq!(
+            setting_as_json(&settings, "duplicateDurationToleranceSecs"),
+            serde_json::json!(2)
+        );
+        assert_eq!(
+            setting_as_json(&settings, "duplicateSimilarityThreshold"),
+            serde_json::json!(85)
+        );
+    }
+
+    #[test]
+    fn duplicate_duration_tolerance_outside_one_to_ten_is_rejected_without_writing() {
+        let (service, repo) = service_and_repo_with(&[("duplicate_duration_tolerance_secs", "5")]);
+        for invalid in ["0", "11"] {
+            let error = service
+                .set_setting("duplicate_duration_tolerance_secs", invalid)
+                .unwrap_err();
+            assert!(
+                error.to_string().contains("1 and 10"),
+                "unexpected error for {invalid}: {error}"
+            );
+            assert_eq!(
+                repo.read_setting("duplicate_duration_tolerance_secs")
+                    .unwrap()
+                    .as_deref(),
+                Some("5")
+            );
+        }
+    }
+
+    #[test]
+    fn duplicate_similarity_threshold_outside_fifty_to_one_hundred_is_rejected_without_writing() {
+        let (service, repo) = service_and_repo_with(&[("duplicate_similarity_threshold", "85")]);
+        for invalid in ["49", "101"] {
+            let error = service
+                .set_setting("duplicate_similarity_threshold", invalid)
+                .unwrap_err();
+            assert!(
+                error.to_string().contains("50 and 100"),
+                "unexpected error for {invalid}: {error}"
+            );
+            assert_eq!(
+                repo.read_setting("duplicate_similarity_threshold")
+                    .unwrap()
+                    .as_deref(),
+                Some("85")
+            );
+        }
+    }
+
+    #[test]
+    fn duplicate_finder_range_boundaries_are_accepted() {
+        let service = service_with(&[]);
+        for value in ["1", "10"] {
+            service
+                .set_setting("duplicate_duration_tolerance_secs", value)
+                .unwrap();
+            let expected: i64 = value.parse().unwrap();
+            assert_eq!(
+                setting_as_json(
+                    &service.get_settings().unwrap(),
+                    "duplicateDurationToleranceSecs"
+                ),
+                serde_json::json!(expected)
+            );
+        }
+        for value in ["50", "100"] {
+            service
+                .set_setting("duplicate_similarity_threshold", value)
+                .unwrap();
+            let expected: i64 = value.parse().unwrap();
+            assert_eq!(
+                setting_as_json(
+                    &service.get_settings().unwrap(),
+                    "duplicateSimilarityThreshold"
+                ),
+                serde_json::json!(expected)
+            );
+        }
+    }
+
+    #[test]
+    fn duplicate_finder_settings_round_trip_across_service_instances() {
+        let (service, repo) = service_and_repo_with(&[]);
+        service
+            .set_setting("duplicate_duration_enabled", "true")
+            .unwrap();
+        service
+            .set_setting("duplicate_duration_tolerance_secs", "7")
+            .unwrap();
+        service
+            .set_setting("duplicate_similarity_threshold", "93")
+            .unwrap();
+
+        let reloaded = SettingsService::new(repo);
+        let settings = reloaded.get_settings().unwrap();
+        assert_eq!(
+            setting_as_json(&settings, "duplicateDurationEnabled"),
+            serde_json::json!(true)
+        );
+        assert_eq!(
+            setting_as_json(&settings, "duplicateDurationToleranceSecs"),
+            serde_json::json!(7)
+        );
+        assert_eq!(
+            setting_as_json(&settings, "duplicateSimilarityThreshold"),
+            serde_json::json!(93)
         );
     }
 }

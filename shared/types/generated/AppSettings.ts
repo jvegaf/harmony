@@ -69,6 +69,18 @@ export type AppSettings = {
 	 */
 	taggerAutoApplyEnabled: boolean
 	/**
+	 * Whether duration is used as a hard filter when finding duplicates (default: off).
+	 */
+	duplicateDurationEnabled: boolean
+	/**
+	 * Maximum absolute duration difference in seconds when duration is enabled (1..=10).
+	 */
+	duplicateDurationToleranceSecs: number
+	/**
+	 * Minimum title/artist text similarity in percent for a duplicate pair (50..=100).
+	 */
+	duplicateSimilarityThreshold: number
+	/**
 	 * Device-local per-provider tagger enable map. A missing key or missing
 	 * entry means the provider is enabled, so a fresh setting and any new
 	 * provider id both default to on.

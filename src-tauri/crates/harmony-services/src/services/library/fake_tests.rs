@@ -15,7 +15,21 @@ use harmony_ports::{
 
 use super::{LibraryPorts, LibraryService, TrackFilter, TrackMetadataPatch};
 
-type Store = Arc<Mutex<Vec<Track>>>;
+pub(super) type Store = Arc<Mutex<Vec<Track>>>;
+
+/// One track with just the fields the duplicate scan reads: identity, path,
+/// title, artist and duration. The rest stays at `Track::new` defaults.
+pub(super) fn track(id: &str, title: &str, artist: &str, duration_ms: i64) -> Track {
+    let mut track = Track::new(format!("/music/{id}.mp3"), "mp3".to_string(), duration_ms);
+    track.id = id.to_string();
+    track.title = Some(title.to_string());
+    track.artist = Some(artist.to_string());
+    track
+}
+
+pub(super) fn store(tracks: Vec<Track>) -> Store {
+    Arc::new(Mutex::new(tracks))
+}
 
 fn seeded(id: &str, hash: &str) -> Store {
     let mut track = Track::new(format!("/music/{id}.mp3"), "mp3".to_string(), 1000);
@@ -442,7 +456,7 @@ impl SettingsRepository for FakeSettings {
     }
 }
 
-fn service(tracks: Store) -> LibraryService {
+pub(super) fn service(tracks: Store) -> LibraryService {
     LibraryService::with_ports(LibraryPorts {
         tracks: Arc::new(FakeQuery {
             tracks: tracks.clone(),
