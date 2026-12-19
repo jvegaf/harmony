@@ -129,7 +129,7 @@ impl ScanProfile {
             elapsed,
             had_artwork,
         });
-        self.slowest.sort_by(|a, b| b.elapsed.cmp(&a.elapsed));
+        self.slowest.sort_by_key(|b| std::cmp::Reverse(b.elapsed));
         self.slowest.truncate(5);
     }
 
@@ -487,13 +487,13 @@ impl LibraryService {
                 // One transaction per chunk, owned by the import port. Lookup and insert
                 // below share it, so a duplicate within the chunk is still seen.
                 let mut work = |batch: &dyn TrackBatch| -> harmony_ports::Result<()> {
-                    for index in 0..chunk_files.len() {
+                    for file in &mut chunk_files {
                         let file_started = profile.enabled.then(Instant::now);
                         let mut had_artwork = false;
                         let mut build_elapsed: Option<Duration> = None;
-                        let hash_elapsed = chunk_files[index].hash_elapsed;
-                        if let Some(hash) = chunk_files[index].hash.take() {
-                            let path = &chunk_files[index].path;
+                        let hash_elapsed = file.hash_elapsed;
+                        if let Some(hash) = file.hash.take() {
+                            let path = &file.path;
                             // The transaction makes this run's own uncommitted inserts visible
                             // to this lookup, so a duplicate inside the chunk is still caught
                             // (and one straddling a chunk boundary is caught by the commit).
@@ -513,7 +513,7 @@ impl LibraryService {
                                     // A later copy whose first copy failed to import finds
                                     // no build left and builds inline, exactly like the old
                                     // per-file loop (same errors, same isolation).
-                                    let leader = chunk_files[index].leader;
+                                    let leader = file.leader;
                                     let (outcome, elapsed) = match built[leader].take() {
                                         Some(built_file) => {
                                             (built_file.outcome, built_file.elapsed)
@@ -569,7 +569,7 @@ impl LibraryService {
                         }
 
                         processed += 1;
-                        let path = &chunk_files[index].path;
+                        let path = &file.path;
                         timed!(
                             progress_emit,
                             on_progress(&LibraryScanProgress {
@@ -587,7 +587,7 @@ impl LibraryService {
 
                         if let Some(started) = file_started {
                             profile.record_slowest(
-                                chunk_files[index].path.to_string_lossy().into_owned(),
+                                file.path.to_string_lossy().into_owned(),
                                 hash_elapsed.unwrap_or_default()
                                     + build_elapsed.unwrap_or_default()
                                     + started.elapsed(),
