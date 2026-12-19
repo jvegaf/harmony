@@ -3,7 +3,7 @@
 	import { libraryStore } from '$lib/stores/library'
 	import { syncStore } from '$lib/stores/sync'
 	import { uiLayoutStore } from '$lib/stores/uiLayout'
-	import { computeBulkTrackInfo } from '$shared/utils'
+	import { computeBulkTrackInfo, hasRatingToClear } from '$shared/utils'
 	import * as libraryApi from '$shared/api/library'
 	import { assignTags, removeTags } from '$shared/api/tags'
 	import type { Track, TrackUpdate } from '$shared/types'
@@ -131,6 +131,11 @@
 				handleSave()
 			}
 		}
+	}
+
+	async function handleClearRating() {
+		if (!hasRatingToClear(selectedTracks)) return
+		await libraryStore.clearTrackRatings(selectedTracks.map((track) => track.id))
 	}
 
 	async function handleArtworkAdd(filePath: string) {
@@ -333,6 +338,16 @@
 					onsubmit={handleSave}
 					onblur={handleSave}
 				/>
+				<button
+					type="button"
+					title={$translate('editor.cleanRating')}
+					aria-label={$translate('editor.cleanRating')}
+					disabled={!hasRatingToClear(selectedTracks)}
+					onclick={handleClearRating}
+					class="inline-flex items-center justify-center rounded-md bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-text-primary transition-[background-color,color,filter,opacity] duration-150 hover:cursor-pointer hover:brightness-95 focus:ring-1 focus:ring-brand-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					{$translate('editor.cleanRating')}
+				</button>
 			</div>
 		</section>
 

@@ -4,6 +4,8 @@ import type { Track } from '$shared/types'
 
 const playlistTracks = vi.hoisted(() => ({ current: [] as Track[] }))
 const deleteTracksApi = vi.hoisted(() => vi.fn(async () => {}))
+const updateTrackApi = vi.hoisted(() => vi.fn())
+const updateTracksApi = vi.hoisted(() => vi.fn())
 const getMusicLibraryFolderApi = vi.hoisted(() => vi.fn())
 const setMusicLibraryFolderApi = vi.hoisted(() => vi.fn())
 const scanMusicLibraryFolderApi = vi.hoisted(() => vi.fn())
@@ -26,7 +28,13 @@ vi.mock('$shared/api/playlists', () => ({
 	getSmartPlaylistTracks: vi.fn(async () => []),
 }))
 
+vi.mock('$lib/stores/sync', () => ({
+	syncStore: { notifyTrackChanges: vi.fn() },
+}))
+
 vi.mock('$shared/api/library', () => ({
+	updateTrack: updateTrackApi,
+	updateTracks: updateTracksApi,
 	deleteTracks: deleteTracksApi,
 	getMusicLibraryFolder: getMusicLibraryFolderApi,
 	setMusicLibraryFolder: setMusicLibraryFolderApi,
@@ -42,6 +50,7 @@ vi.mock('$shared/api/settings', () => ({
 }))
 
 import { libraryStore, tracksMissingGenre } from '$lib/stores/library'
+import { syncStore } from '$lib/stores/sync'
 import { settingsStore } from '$shared/stores/settings'
 
 /** Minimal track fixture: the patch action only reads `id` and `artwork_path`. */
@@ -117,6 +126,78 @@ describe('libraryStore.deleteTracks', () => {
 		expect(state.tracks.map((t) => t.id)).toEqual(['t1'])
 		expect(state.playlistTracks.map((t) => t.id)).toEqual(['t1'])
 		expect(state.error).toBe('disk error')
+	})
+})
+
+describe('libraryStore.clearTrackRatings', () => {
+	function ratedTrack(id: string, rating: number): Track {
+		return { ...track(id, null), rating } as Track
+	}
+
+	beforeEach(() => {
+		libraryStore.reset()
+		updateTrackApi.mockReset()
+		updateTracksApi.mockReset()
+		vi.mocked(syncStore.notifyTrackChanges).mockReset()
+	})
+
+	it('clears one track through the existing single-track path', async () => {
+		libraryStore.addTracksToState([ratedTrack('t1', 4)])
+		updateTrackApi.mockResolvedValue({ id: 't1', rating: 0 })
+
+		await libraryStore.clearTrackRatings(['t1'])
+
+		expect(updateTrackApi).toHaveBeenCalledTimes(1)
+		expect(updateTrackApi).toHaveBeenCalledWith('t1', { rating: 0 })
+		expect(updateTracksApi).not.toHaveBeenCalled()
+		expect(get(libraryStore).tracks.map((t) => t.rating)).toEqual([0])
+		expect(syncStore.notifyTrackChanges).toHaveBeenCalledWith(['t1'])
+	})
+
+	it('clears several tracks with one bulk update and refreshes tracks and playlistTracks', async () => {
+		libraryStore.addTracksToState([ratedTrack('t1', 3), ratedTrack('t2', 5)])
+		playlistTracks.current = [ratedTrack('t1', 3), ratedTrack('t2', 5)]
+		await libraryStore.loadPlaylistTracks('playlist-1')
+		updateTracksApi.mockResolvedValue([ratedTrack('t1', 0), ratedTrack('t2', 0)])
+
+		await libraryStore.clearTrackRatings(['t1', 't2'])
+
+		expect(updateTracksApi).toHaveBeenCalledTimes(1)
+		expect(updateTracksApi).toHaveBeenCalledWith(['t1', 't2'], { rating: 0 })
+		expect(updateTrackApi).not.toHaveBeenCalled()
+		expect(get(libraryStore).tracks.map((t) => t.rating)).toEqual([0, 0])
+		expect(get(libraryStore).playlistTracks.map((t) => t.rating)).toEqual([0, 0])
+		expect(syncStore.notifyTrackChanges).toHaveBeenCalledWith(['t1', 't2'])
+	})
+
+	it('does not call the API for an empty selection', async () => {
+		await libraryStore.clearTrackRatings([])
+
+		expect(updateTrackApi).not.toHaveBeenCalled()
+		expect(updateTracksApi).not.toHaveBeenCalled()
+		expect(syncStore.notifyTrackChanges).not.toHaveBeenCalled()
+	})
+
+	it('keeps stored ratings unchanged when the bulk update fails', async () => {
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+		libraryStore.addTracksToState([ratedTrack('t1', 4)])
+		updateTracksApi.mockRejectedValue(new Error('bulk failed'))
+
+		await libraryStore.clearTrackRatings(['t1', 't2'])
+
+		expect(get(libraryStore).tracks.map((t) => t.rating)).toEqual([4])
+		expect(syncStore.notifyTrackChanges).not.toHaveBeenCalled()
+		errorSpy.mockRestore()
+	})
+
+	it('still clamps ratings on the existing setTrackRating path', async () => {
+		libraryStore.addTracksToState([ratedTrack('t1', 4)])
+		updateTrackApi.mockResolvedValue({ id: 't1', rating: 5 })
+
+		await libraryStore.setTrackRating('t1', 12)
+
+		expect(updateTrackApi).toHaveBeenCalledWith('t1', { rating: 5 })
+		expect(get(libraryStore).tracks[0].rating).toBe(5)
 	})
 })
 
