@@ -43,11 +43,11 @@ S14. New settings labels and view strings go through the existing i18n system (`
 
 ## Tasks
 
-T1 Settings for duplicate criteria (S3-S5, S8, S9) — route: gentle-ai-worker, commit: pending
-T2 Duplicate detection service with tests (S2, S6, S7, S13) — route: gentle-ai-worker, commit: pending
-T3 Tauri commands and frontend API wrappers (S1, S13) — route: gentle-ai-worker, commit: pending
-T4 Settings UI controls and i18n keys (S3-S5, S14) — route: gentle-ai-worker, commit: pending
-T5 Duplicate Finder view: groups, selection, confirmed disk deletion (S1, S10-S12, S14) — route: gentle-ai-worker, commit: pending
+T1 Settings for duplicate criteria (S3-S5, S8, S9) — route: gentle-ai-worker, commit: 654a19f
+T2 Duplicate detection service with tests (S2, S6, S7, S13) — route: gentle-ai-worker, commit: ffcb4e0
+T3 Tauri commands and frontend API wrappers (S1, S13) — route: gentle-ai-worker, commit: 517eaf7
+T4 Settings UI controls and i18n keys (S3-S5, S14) — route: gentle-ai-worker, commit: 654a19f
+T5 Duplicate Finder view: groups, selection, confirmed disk deletion (S1, S10-S12, S14) — route: gentle-ai-worker, commit: 81f6fa7
 T6 Full verification and review evidence (all) — route: gentle-ai-verify, commit: pending
 
 ## Log
@@ -61,3 +61,9 @@ L3 (open question): how the tolerance and the threshold combine when duration is
 L4 (evidence): the configured explorer (`gentle-ai-explore`) could not run in this session (provider rejects its configured reasoning effort), so each writer reads the code it touches itself.
 
 L5 (evidence): T1/T4 landed in commit 654a19f, 513 authored lines including this document, past the ~400-line slice. The slice boundary is there; T2 starts a new commit.
+
+L6 (native review of T5, lineage review-7ff1f03c5f8e0b88, high tier): two CRITICAL findings. R4-001: a failed rescan left stale groups and selection actionable. R4-002: leaving the view did not invalidate the scan state. Both were corrected in a bounded 66-line correction (scan-start invalidation + reset on leave, with regression tests) and the T5 commit was amended to 81f6fa7.
+
+L7 (provider stop): the correction validation capture cannot complete. STATUS stops with `managed_assets_outdated` and offers `gentle-ai sync --agent pi`; running the exact offered command reports all managed assets already up to date, and STATUS repeats the same stop. No other recovery is offered (repair unsupported). The lineage stays `correction_required`; the review is informational and never authorizes delivery.
+
+L8 (T6 evidence): cargo workspace tests, Vitest (23 files / 203 tests), svelte-check and ESLint pass. `pnpm format:check` fails only on `.atl/.skill-registry.cache.json`, an agent cache file outside the project content. `cargo clippy` is red on pre-existing lints in untouched files. The untracked `shared/types/generated/LibraryImportProgress.ts` is pre-existing generator output, not part of this feature.
