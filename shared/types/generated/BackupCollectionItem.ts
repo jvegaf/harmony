@@ -3,4 +3,17 @@
 /**
  * An owned collection item (synced). `_hlc` omitted (see `BackupFollowedSource`).
  */
-export type BackupCollectionItem = { id: string, account_id: string, source_type: string, item_type: string, url: string, external_id: string | null, artist: string | null, title: string | null, artwork_url: string | null, purchased_at: string | null, date_added: string, date_modified: string, };
+export type BackupCollectionItem = {
+	id: string
+	account_id: string
+	source_type: string
+	item_type: string
+	url: string
+	external_id: string | null
+	artist: string | null
+	title: string | null
+	artwork_url: string | null
+	purchased_at: string | null
+	date_added: string
+	date_modified: string
+}

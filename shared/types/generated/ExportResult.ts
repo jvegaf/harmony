@@ -3,4 +3,4 @@
 /**
  * Result of an export operation
  */
-export type ExportResult = { success: boolean, tracks_copied: number, tracks_skipped: number, errors: Array<string>, };
+export type ExportResult = { success: boolean; tracks_copied: number; tracks_skipped: number; errors: Array<string> }

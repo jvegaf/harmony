@@ -3,4 +3,9 @@
 /**
  * Track-level discovery playlist membership, like its release-level sibling above.
  */
-export type BackupPlaylistDiscoveryTrack = { playlist_id: string, track_id: string, position: number, date_added: string, };
+export type BackupPlaylistDiscoveryTrack = {
+	playlist_id: string
+	track_id: string
+	position: number
+	date_added: string
+}

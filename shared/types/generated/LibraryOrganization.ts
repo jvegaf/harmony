@@ -5,4 +5,4 @@
  *
  * The storage form (`date` / `genre`) is shared with the frontend settings store.
  */
-export type LibraryOrganization = "date" | "genre";
+export type LibraryOrganization = 'date' | 'genre'

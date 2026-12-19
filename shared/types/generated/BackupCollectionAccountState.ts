@@ -4,4 +4,12 @@
  * Per-device refresh bookkeeping for a collection account (local table). Captured so a
  * same-device restore preserves check health/backoff.
  */
-export type BackupCollectionAccountState = { account_id: string, last_checked_at: string | null, last_success_at: string | null, health: string, last_error: string | null, consecutive_failures: number, last_item_count: number | null, };
+export type BackupCollectionAccountState = {
+	account_id: string
+	last_checked_at: string | null
+	last_success_at: string | null
+	health: string
+	last_error: string | null
+	consecutive_failures: number
+	last_item_count: number | null
+}

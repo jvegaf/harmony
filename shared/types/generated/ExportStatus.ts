@@ -3,4 +3,4 @@
 /**
  * Status of an export operation
  */
-export type ExportStatus = "pending" | "copying" | "generating_database" | "completed" | "failed";
+export type ExportStatus = 'pending' | 'copying' | 'generating_database' | 'completed' | 'failed'

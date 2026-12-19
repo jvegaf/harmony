@@ -3,4 +3,4 @@
 /**
  * Per-source health for the watch loop (device-local; never synced).
  */
-export type FollowHealth = "unknown" | "ok" | "error" | "rate_limited";
+export type FollowHealth = 'unknown' | 'ok' | 'error' | 'rate_limited'

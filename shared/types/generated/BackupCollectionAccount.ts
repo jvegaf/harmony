@@ -3,4 +3,15 @@
 /**
  * A linked collection account (synced). `_hlc` omitted (see `BackupFollowedSource`).
  */
-export type BackupCollectionAccount = { id: string, url: string, source_type: string, external_id: string | null, username: string | null, name: string | null, avatar_url: string | null, enabled: boolean, date_added: string, date_modified: string, };
+export type BackupCollectionAccount = {
+	id: string
+	url: string
+	source_type: string
+	external_id: string | null
+	username: string | null
+	name: string | null
+	avatar_url: string | null
+	enabled: boolean
+	date_added: string
+	date_modified: string
+}

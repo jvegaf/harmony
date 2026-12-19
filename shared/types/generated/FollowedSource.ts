@@ -5,13 +5,27 @@
  * the synced `followed_sources` row; the trailing fields are joined from the local
  * `followed_source_state` and computed counts (defaulted when absent).
  */
-export type FollowedSource = { id: string, url: string, sourceType: string, followType: string, name: string | null, artworkUrl: string | null, artworkPath: string | null, enabled: boolean, dateAdded: string, dateModified: string, lastCheckedAt: string | null, health: string, lastError: string | null, 
-/**
- * Releases surfaced by this source that are still flagged "new".
- */
-newCount: number, 
-/**
- * Most recent `release_date` among this source's surfaced releases (for the
- * "Recently released" sort).
- */
-lastReleaseAt: string | null, };
+export type FollowedSource = {
+	id: string
+	url: string
+	sourceType: string
+	followType: string
+	name: string | null
+	artworkUrl: string | null
+	artworkPath: string | null
+	enabled: boolean
+	dateAdded: string
+	dateModified: string
+	lastCheckedAt: string | null
+	health: string
+	lastError: string | null
+	/**
+	 * Releases surfaced by this source that are still flagged "new".
+	 */
+	newCount: number
+	/**
+	 * Most recent `release_date` among this source's surfaced releases (for the
+	 * "Recently released" sort).
+	 */
+	lastReleaseAt: string | null
+}

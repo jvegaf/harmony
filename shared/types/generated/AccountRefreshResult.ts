@@ -3,4 +3,10 @@
 /**
  * Result of refreshing one linked account.
  */
-export type AccountRefreshResult = { accountId: string, name: string | null, newItems: number, health: string, error: string | null, };
+export type AccountRefreshResult = {
+	accountId: string
+	name: string | null
+	newItems: number
+	health: string
+	error: string | null
+}

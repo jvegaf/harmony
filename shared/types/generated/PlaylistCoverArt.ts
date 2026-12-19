@@ -5,8 +5,10 @@
  * 2x2 mosaic thumbnails in playlist lists without loading the full playlist contents.
  * Serialized snake_case to match the `DiscoveryRelease` field convention on the frontend.
  */
-export type PlaylistCoverArt = { playlist_id: string, 
-/**
- * Up to 4 distinct artwork URLs, ordered by the release's position in the playlist.
- */
-artwork_urls: Array<string>, };
+export type PlaylistCoverArt = {
+	playlist_id: string
+	/**
+	 * Up to 4 distinct artwork URLs, ordered by the release's position in the playlist.
+	 */
+	artwork_urls: Array<string>
+}

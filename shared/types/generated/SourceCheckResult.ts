@@ -3,4 +3,10 @@
 /**
  * Result of checking one followed source.
  */
-export type SourceCheckResult = { sourceId: string, name: string | null, newCount: number, health: string, error: string | null, };
+export type SourceCheckResult = {
+	sourceId: string
+	name: string | null
+	newCount: number
+	health: string
+	error: string | null
+}

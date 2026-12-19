@@ -5,4 +5,8 @@
  * URLs at read time (never stored). `owned_track_ids` holds only INDIVIDUALLY
  * purchased tracks — a track inside a fully-owned release is implied by its release.
  */
-export type CollectionOwnership = { fullyOwnedReleaseIds: Array<string>, partiallyOwnedReleaseIds: Array<string>, ownedTrackIds: Array<string>, };
+export type CollectionOwnership = {
+	fullyOwnedReleaseIds: Array<string>
+	partiallyOwnedReleaseIds: Array<string>
+	ownedTrackIds: Array<string>
+}

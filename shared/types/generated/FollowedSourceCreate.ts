@@ -5,4 +5,10 @@
  * to fill the rest); from a known release (the row popover) the caller supplies the
  * entity details so no fetch is needed.
  */
-export type FollowedSourceCreate = { url: string, sourceType: string | null, followType: string | null, name: string | null, artworkUrl: string | null, };
+export type FollowedSourceCreate = {
+	url: string
+	sourceType: string | null
+	followType: string | null
+	name: string | null
+	artworkUrl: string | null
+}

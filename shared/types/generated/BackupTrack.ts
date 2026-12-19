@@ -5,21 +5,49 @@
  * (too large; user re-analyzes after restore) and without the `tags` Vec
  * (tag associations are stored separately in `track_tags`).
  */
-export type BackupTrack = { id: string, file_path: string, file_hash: string | null, title: string | null, artist: string | null, album: string | null, year: number | null, genre: string | null, label: string | null, catalog_number: string | null, duration_ms: number, bpm: number | null, key: string | null, bitrate: number | null, sample_rate: number | null, format: string | null, rating: number, play_count: number, date_added: string, date_modified: string, last_played: string | null, rekordbox_id: string | null, artwork_path: string | null, artwork_source: string | null, color: string | null, 
-/**
- * Store page URL (ID3v2 WOAR). `Option` so older backups deserialize with `None`.
- */
-url: string | null, 
-/**
- * Imported beat grid: the `(bpm, anchor, source)` triple stored on `tracks`.
- *
- * The columns `BackupTrack` already omits (`waveform_data`, `analysis_source`,
- * `library_root_id`, `relative_path`) are device-local artifacts Harmony can recompute
- * or re-derive; a grid cannot. It is user data, exactly like cue points, so it must
- * survive a backup/restore cycle and sync between devices. `None` means "no grid" and
- * must round-trip as SQL `NULL`, never as a defaulted `0.0`/`0`.
- *
- * `#[serde(default)]` (like the `Track` mirror) so a payload written before these
- * columns existed still deserializes with no grid instead of failing.
- */
-grid_bpm: number | null, grid_anchor_ms: number | null, grid_source: string | null, };
+export type BackupTrack = {
+	id: string
+	file_path: string
+	file_hash: string | null
+	title: string | null
+	artist: string | null
+	album: string | null
+	year: number | null
+	genre: string | null
+	label: string | null
+	catalog_number: string | null
+	duration_ms: number
+	bpm: number | null
+	key: string | null
+	bitrate: number | null
+	sample_rate: number | null
+	format: string | null
+	rating: number
+	play_count: number
+	date_added: string
+	date_modified: string
+	last_played: string | null
+	rekordbox_id: string | null
+	artwork_path: string | null
+	artwork_source: string | null
+	color: string | null
+	/**
+	 * Store page URL (ID3v2 WOAR). `Option` so older backups deserialize with `None`.
+	 */
+	url: string | null
+	/**
+	 * Imported beat grid: the `(bpm, anchor, source)` triple stored on `tracks`.
+	 *
+	 * The columns `BackupTrack` already omits (`waveform_data`, `analysis_source`,
+	 * `library_root_id`, `relative_path`) are device-local artifacts Harmony can recompute
+	 * or re-derive; a grid cannot. It is user data, exactly like cue points, so it must
+	 * survive a backup/restore cycle and sync between devices. `None` means "no grid" and
+	 * must round-trip as SQL `NULL`, never as a defaulted `0.0`/`0`.
+	 *
+	 * `#[serde(default)]` (like the `Track` mirror) so a payload written before these
+	 * columns existed still deserializes with no grid instead of failing.
+	 */
+	grid_bpm: number | null
+	grid_anchor_ms: number | null
+	grid_source: string | null
+}

@@ -3,9 +3,12 @@
 /**
  * An artist credit on a recommendation.
  */
-export type BeatportArtist = { id: number | null, name: string | null, 
-/**
- * Credit role as Beatport reports it (wire key is `type`, e.g. main artist
- * versus remixer).
- */
-type: string | null, };
+export type BeatportArtist = {
+	id: number | null
+	name: string | null
+	/**
+	 * Credit role as Beatport reports it (wire key is `type`, e.g. main artist
+	 * versus remixer).
+	 */
+	type: string | null
+}

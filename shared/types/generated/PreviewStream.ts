@@ -5,4 +5,4 @@
  * `mime_type` is `None` today (the webview sniffs the type); kept as an option so
  * future direct-file serving can carry it out-of-band.
  */
-export type PreviewStream = { url: string, mimeType: string | null, };
+export type PreviewStream = { url: string; mimeType: string | null }

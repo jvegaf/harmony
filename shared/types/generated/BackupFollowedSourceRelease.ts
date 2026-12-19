@@ -4,4 +4,11 @@
  * Every release URL seen under a source, with its disposition (local table). Captured so
  * `dismissed` tombstones survive a restore (deleted releases stay dismissed).
  */
-export type BackupFollowedSourceRelease = { source_id: string, seen_url: string, status: string, release_id: string | null, release_day_notified: boolean, first_seen_at: string, };
+export type BackupFollowedSourceRelease = {
+	source_id: string
+	seen_url: string
+	status: string
+	release_id: string | null
+	release_day_notified: boolean
+	first_seen_at: string
+}

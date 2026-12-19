@@ -4,4 +4,4 @@
  * How often the follow watch loop checks each source. "Daily" (the default) means on
  * launch + every 24h; "On launch" is launch-only; "Manual" disables auto-checks.
  */
-export type FollowCheckCadence = "on-launch" | "hourly" | "daily" | "manual";
+export type FollowCheckCadence = 'on-launch' | 'hourly' | 'daily' | 'manual'

@@ -3,4 +3,4 @@
 /**
  * A provider that failed during a ranked search; the others still contributed.
  */
-export type ProviderError = { provider: string, error: string, };
+export type ProviderError = { provider: string; error: string }

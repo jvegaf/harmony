@@ -7,4 +7,23 @@
  * their search payload leave it as `None` (the deferred `extend` step would
  * enrich them per ID).
  */
-export type TagCandidate = { provider: string, title: string, version: string | null, artists: Array<string>, album: string | null, label: string | null, catalog_number: string | null, genre: string | null, release_date: string | null, bpm: number | null, key: string | null, duration_ms: number | null, isrc: string | null, track_number: number | null, artwork_url: string | null, url: string, provider_track_id: string | null, provider_release_id: string | null, };
+export type TagCandidate = {
+	provider: string
+	title: string
+	version: string | null
+	artists: Array<string>
+	album: string | null
+	label: string | null
+	catalog_number: string | null
+	genre: string | null
+	release_date: string | null
+	bpm: number | null
+	key: string | null
+	duration_ms: number | null
+	isrc: string | null
+	track_number: number | null
+	artwork_url: string | null
+	url: string
+	provider_track_id: string | null
+	provider_release_id: string | null
+}

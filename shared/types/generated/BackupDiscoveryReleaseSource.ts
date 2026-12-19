@@ -3,4 +3,4 @@
 /**
  * Release ⇄ source provenance (synced m2m). `_hlc` omitted (see `BackupFollowedSource`).
  */
-export type BackupDiscoveryReleaseSource = { release_id: string, source_id: string, };
+export type BackupDiscoveryReleaseSource = { release_id: string; source_id: string }

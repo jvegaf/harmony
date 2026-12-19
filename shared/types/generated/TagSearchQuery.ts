@@ -3,4 +3,4 @@
 /**
  * The free-text a tagger provider is searched with.
  */
-export type TagSearchQuery = { artist: string | null, title: string, };
+export type TagSearchQuery = { artist: string | null; title: string }

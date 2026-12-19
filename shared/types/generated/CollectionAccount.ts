@@ -4,8 +4,22 @@
  * A linked collection account, flattened for the frontend: the synced row plus the
  * device-local refresh state and an item count.
  */
-export type CollectionAccount = { id: string, url: string, sourceType: string, externalId: string | null, username: string | null, name: string | null, avatarUrl: string | null, enabled: boolean, dateAdded: string, dateModified: string, lastCheckedAt: string | null, health: string, lastError: string | null, 
-/**
- * Owned items currently stored for this account.
- */
-itemCount: number, };
+export type CollectionAccount = {
+	id: string
+	url: string
+	sourceType: string
+	externalId: string | null
+	username: string | null
+	name: string | null
+	avatarUrl: string | null
+	enabled: boolean
+	dateAdded: string
+	dateModified: string
+	lastCheckedAt: string | null
+	health: string
+	lastError: string | null
+	/**
+	 * Owned items currently stored for this account.
+	 */
+	itemCount: number
+}

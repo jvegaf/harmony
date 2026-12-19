@@ -4,4 +4,12 @@
  * Per-device watch bookkeeping for a followed source (local table). Captured so a
  * same-device restore preserves baseline + check health without re-flooding.
  */
-export type BackupFollowedSourceState = { source_id: string, last_checked_at: string | null, last_success_at: string | null, health: string, last_error: string | null, consecutive_failures: number, baseline_established: boolean, };
+export type BackupFollowedSourceState = {
+	source_id: string
+	last_checked_at: string | null
+	last_success_at: string | null
+	health: string
+	last_error: string | null
+	consecutive_failures: number
+	baseline_established: boolean
+}

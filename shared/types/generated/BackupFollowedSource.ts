@@ -4,4 +4,15 @@
  * A followed source (the follow list). `_hlc` is omitted — restore leaves stored
  * stamps untouched.
  */
-export type BackupFollowedSource = { id: string, url: string, source_type: string, follow_type: string, name: string | null, artwork_url: string | null, artwork_path: string | null, enabled: boolean, date_added: string, date_modified: string, };
+export type BackupFollowedSource = {
+	id: string
+	url: string
+	source_type: string
+	follow_type: string
+	name: string | null
+	artwork_url: string | null
+	artwork_path: string | null
+	enabled: boolean
+	date_added: string
+	date_modified: string
+}

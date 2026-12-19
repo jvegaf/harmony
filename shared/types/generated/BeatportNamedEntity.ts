@@ -4,4 +4,4 @@
  * A plain `{id, name}` reference — genre sub-category, genre category and label
  * all share this shape, so one struct covers them.
  */
-export type BeatportNamedEntity = { id: number | null, name: string | null, };
+export type BeatportNamedEntity = { id: number | null; name: string | null }

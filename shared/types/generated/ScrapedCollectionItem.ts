@@ -4,20 +4,24 @@
  * One owned item as produced by a source scraper (URL still raw — the service
  * normalizes at write time).
  */
-export type ScrapedCollectionItem = { 
-/**
- * `"album"` or `"track"`.
- */
-item_type: string, 
-/**
- * Raw item page URL — may be a `*.bandcamp.com` subdomain or a custom artist domain.
- */
-url: string, 
-/**
- * Source-native numeric item id, kept for future id-based matching.
- */
-external_id: string | null, artist: string | null, title: string | null, artwork_url: string | null, 
-/**
- * RFC 3339 purchase timestamp when the source's date parses; `None` otherwise.
- */
-purchased_at: string | null, };
+export type ScrapedCollectionItem = {
+	/**
+	 * `"album"` or `"track"`.
+	 */
+	item_type: string
+	/**
+	 * Raw item page URL — may be a `*.bandcamp.com` subdomain or a custom artist domain.
+	 */
+	url: string
+	/**
+	 * Source-native numeric item id, kept for future id-based matching.
+	 */
+	external_id: string | null
+	artist: string | null
+	title: string | null
+	artwork_url: string | null
+	/**
+	 * RFC 3339 purchase timestamp when the source's date parses; `None` otherwise.
+	 */
+	purchased_at: string | null
+}

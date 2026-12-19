@@ -3,4 +3,7 @@
 /**
  * Resolution action for a duplicate track
  */
-export type DuplicateResolution = { "action": "skip" } | { "action": "update_path", new_path: string, } | { "action": "replace", new_path: string, new_hash: string, };
+export type DuplicateResolution =
+	| { action: 'skip' }
+	| { action: 'update_path'; new_path: string }
+	| { action: 'replace'; new_path: string; new_hash: string }

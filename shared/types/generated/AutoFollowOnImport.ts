@@ -3,4 +3,4 @@
 /**
  * Default for the import-modal "Also follow" checkboxes.
  */
-export type AutoFollowOnImport = "off" | "artist" | "label" | "both";
+export type AutoFollowOnImport = 'off' | 'artist' | 'label' | 'both'

@@ -4,4 +4,17 @@
  * One owned item, for the Purchased view. `matched_release_id` is the discovery
  * release this purchase corresponds to (by URL identity), when one exists locally.
  */
-export type CollectionItem = { id: string, accountId: string, sourceType: string, itemType: string, url: string, externalId: string | null, artist: string | null, title: string | null, artworkUrl: string | null, purchasedAt: string | null, dateAdded: string, matchedReleaseId: string | null, };
+export type CollectionItem = {
+	id: string
+	accountId: string
+	sourceType: string
+	itemType: string
+	url: string
+	externalId: string | null
+	artist: string | null
+	title: string | null
+	artworkUrl: string | null
+	purchasedAt: string | null
+	dateAdded: string
+	matchedReleaseId: string | null
+}

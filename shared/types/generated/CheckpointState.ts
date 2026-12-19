@@ -3,4 +3,6 @@
 /**
  * State of an export checkpoint
  */
-export type CheckpointState = { "type": "copying", current_track_id: string | null, bytes_copied: number, } | { "type": "generating_pdb" };
+export type CheckpointState =
+	| { type: 'copying'; current_track_id: string | null; bytes_copied: number }
+	| { type: 'generating_pdb' }

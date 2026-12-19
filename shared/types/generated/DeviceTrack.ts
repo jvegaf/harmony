@@ -3,20 +3,24 @@
 /**
  * Record of a track copied to a device
  */
-export type DeviceTrack = { device_id: string, track_id: string, 
-/**
- * Path on USB relative to Contents/ directory
- */
-usb_path: string, 
-/**
- * Hash of the file at time of export
- */
-file_hash: string, 
-/**
- * Sequential ID assigned in PDB (for Rekordbox compatibility)
- */
-pdb_track_id: number | null, exported_at: string, 
-/**
- * Hash of metadata for detecting changes
- */
-metadata_hash: string | null, };
+export type DeviceTrack = {
+	device_id: string
+	track_id: string
+	/**
+	 * Path on USB relative to Contents/ directory
+	 */
+	usb_path: string
+	/**
+	 * Hash of the file at time of export
+	 */
+	file_hash: string
+	/**
+	 * Sequential ID assigned in PDB (for Rekordbox compatibility)
+	 */
+	pdb_track_id: number | null
+	exported_at: string
+	/**
+	 * Hash of metadata for detecting changes
+	 */
+	metadata_hash: string | null
+}

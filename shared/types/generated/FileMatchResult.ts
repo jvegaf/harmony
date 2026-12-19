@@ -3,20 +3,21 @@
 /**
  * Result of validating a replacement file for a missing track
  */
-export type FileMatchResult = { 
-/**
- * Whether the file content hash matches the original
- */
-matches: boolean, 
-/**
- * The original file's hash (if available)
- */
-original_hash: string | null, 
-/**
- * The new file's computed hash
- */
-new_hash: string, 
-/**
- * Whether the file format is valid/supported
- */
-format_valid: boolean, };
+export type FileMatchResult = {
+	/**
+	 * Whether the file content hash matches the original
+	 */
+	matches: boolean
+	/**
+	 * The original file's hash (if available)
+	 */
+	original_hash: string | null
+	/**
+	 * The new file's computed hash
+	 */
+	new_hash: string
+	/**
+	 * Whether the file format is valid/supported
+	 */
+	format_valid: boolean
+}

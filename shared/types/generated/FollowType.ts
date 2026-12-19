@@ -4,4 +4,4 @@
  * Whether a followed source is an artist or a label. Stored as a plain string in
  * the DB (`'artist'` / `'label'`), mirroring how `source_type` is handled.
  */
-export type FollowType = "artist" | "label";
+export type FollowType = 'artist' | 'label'

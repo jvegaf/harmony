@@ -3,4 +3,11 @@
 /**
  * Record of a playlist exported to a device
  */
-export type DeviceExport = { id: string, device_id: string, device_name: string, playlist_id: string, last_export_at: string, sync_enabled: boolean, };
+export type DeviceExport = {
+	id: string
+	device_id: string
+	device_name: string
+	playlist_id: string
+	last_export_at: string
+	sync_enabled: boolean
+}

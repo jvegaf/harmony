@@ -3,9 +3,28 @@
 /**
  * A candidate plus its similarity score against the local track.
  */
-export type ScoredTagCandidate = { 
-/**
- * Weighted similarity, 0.0..=1.0 (default weights: title 0.40, artist 0.25,
- * duration 0.10, genre 0.10, label 0.08, bpm 0.04, key 0.03).
- */
-similarity_score: number, provider: string, title: string, version: string | null, artists: Array<string>, album: string | null, label: string | null, catalog_number: string | null, genre: string | null, release_date: string | null, bpm: number | null, key: string | null, duration_ms: number | null, isrc: string | null, track_number: number | null, artwork_url: string | null, url: string, provider_track_id: string | null, provider_release_id: string | null, };
+export type ScoredTagCandidate = {
+	/**
+	 * Weighted similarity, 0.0..=1.0 (default weights: title 0.40, artist 0.25,
+	 * duration 0.10, genre 0.10, label 0.08, bpm 0.04, key 0.03).
+	 */
+	similarity_score: number
+	provider: string
+	title: string
+	version: string | null
+	artists: Array<string>
+	album: string | null
+	label: string | null
+	catalog_number: string | null
+	genre: string | null
+	release_date: string | null
+	bpm: number | null
+	key: string | null
+	duration_ms: number | null
+	isrc: string | null
+	track_number: number | null
+	artwork_url: string | null
+	url: string
+	provider_track_id: string | null
+	provider_release_id: string | null
+}
