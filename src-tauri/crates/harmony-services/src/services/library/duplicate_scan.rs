@@ -82,6 +82,9 @@ struct Candidate {
     title: Option<String>,
     artist: Option<String>,
     duration_ms: i64,
+    relative_path: Option<String>,
+    artwork_path: Option<String>,
+    bitrate: Option<i32>,
     norm_title: String,
     title_len: usize,
     norm_artist: String,
@@ -127,6 +130,9 @@ impl LibraryService {
                 title: track.title,
                 artist: track.artist,
                 duration_ms: track.duration_ms,
+                relative_path: track.relative_path,
+                artwork_path: track.artwork_path,
+                bitrate: track.bitrate,
             });
         }
         // Id order is the canonical order for members, roots and groups.
@@ -206,6 +212,9 @@ impl LibraryService {
                             title: track.title.clone(),
                             artist: track.artist.clone(),
                             duration_ms: track.duration_ms,
+                            relative_path: track.relative_path.clone(),
+                            artwork_path: track.artwork_path.clone(),
+                            bitrate: track.bitrate,
                         }
                     })
                     .collect();
@@ -416,5 +425,43 @@ mod tests {
         let result = library.find_duplicates(params(true, 2, 85)).unwrap();
         assert_eq!(group_ids(&result), vec![vec!["t1", "t2"]]);
         assert_eq!(snapshot(), before);
+    }
+
+    #[test]
+    fn scan_carries_relative_path_artwork_and_bitrate() {
+        let mut tagged = track("t1", "Song One", "Artist One", 180_000);
+        tagged.relative_path = Some("library/Song One.mp3".to_string());
+        tagged.artwork_path = Some("/artwork/t1.jpg".to_string());
+        tagged.bitrate = Some(320);
+        let untagged = track("t2", "Song One!", "Artist One", 180_000);
+
+        let result = service(store(vec![tagged, untagged]))
+            .find_duplicates(params(false, 2, 85))
+            .unwrap();
+        assert_eq!(group_ids(&result), vec![vec!["t1", "t2"]]);
+        let tracks = &result.groups[0].tracks;
+
+        assert_eq!(
+            tracks[0].relative_path.as_deref(),
+            Some("library/Song One.mp3")
+        );
+        assert_eq!(tracks[0].artwork_path.as_deref(), Some("/artwork/t1.jpg"));
+        assert_eq!(tracks[0].bitrate, Some(320));
+
+        // The fields existing consumers read are unchanged.
+        assert_eq!(tracks[0].file_path, "/music/t1.mp3");
+        assert_eq!(tracks[0].title.as_deref(), Some("Song One"));
+        assert_eq!(tracks[0].artist.as_deref(), Some("Artist One"));
+        assert_eq!(tracks[0].duration_ms, 180_000);
+
+        assert_eq!(tracks[1].relative_path, None);
+        assert_eq!(tracks[1].artwork_path, None);
+        assert_eq!(tracks[1].bitrate, None);
+
+        // Absent values serialize as JSON null, never as an error or an empty string.
+        let json = serde_json::to_value(&tracks[1]).unwrap();
+        assert!(json.get("relativePath").unwrap().is_null());
+        assert!(json.get("artworkPath").unwrap().is_null());
+        assert!(json.get("bitrate").unwrap().is_null());
     }
 }

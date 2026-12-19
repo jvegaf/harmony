@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { DuplicateGroup, DuplicateTrackRef } from '$shared/types'
 	import { translate } from '$shared/i18n'
-	import { Button, Icon, Spinner, Text } from '$lib/components/common'
+	import { formatBitrate, getDuplicateTrackDisplayPath } from '$shared/utils'
+	import { AlbumArt, Button, Icon, Spinner, Text } from '$lib/components/common'
 	import { duplicateFinder, isLastRemainingMember, pendingDeletionTracks } from '$lib/stores/duplicateFinder'
+	import { libraryStore } from '$lib/stores/library'
 	import DuplicateDeleteModal from './DuplicateDeleteModal.svelte'
 
 	const state = $derived($duplicateFinder)
@@ -90,16 +92,26 @@
 									disabled={isLastRemainingMember(group, track.trackId, state.selected[group.id] ?? [])}
 									onchange={() => duplicateFinder.toggleSelection(group.id, track.trackId)}
 								/>
+								<AlbumArt artworkPath={track.artworkPath} size="xs" />
 								<div class="min-w-0 flex-1 space-y-0.5">
 									<div class="flex items-center gap-2">
 										<Text truncate class="font-medium">{track.title ?? $translate('common.untitled')}</Text>
 										<Text variant="caption" truncate>{track.artist ?? $translate('common.unknownArtist')}</Text>
 									</div>
 									<code class="block truncate text-xs text-text-tertiary" title={track.filePath}>
-										{track.filePath}
+										{getDuplicateTrackDisplayPath(track.filePath, track.relativePath, $libraryStore.musicLibraryFolder)}
 									</code>
 								</div>
-								<Text variant="caption" class="font-mono">{formatDuration(track.durationMs)}</Text>
+								<div class="flex items-center gap-2">
+									<Text variant="caption" class="font-mono">{formatDuration(track.durationMs)}</Text>
+									<Text
+										variant="caption"
+										class="font-mono tabular-nums"
+										title={$translate('modals.trackMetadata.bitrate')}
+									>
+										{track.bitrate === null ? '—' : formatBitrate(track.bitrate)}
+									</Text>
+								</div>
 								<span
 									class="rounded px-2 py-0.5 text-xs font-medium {selected
 										? 'bg-danger/15 text-danger'

@@ -5,11 +5,13 @@ import type { DuplicateGroup, DuplicateTrackRef } from '$shared/types'
 const api = vi.hoisted(() => ({
 	findDuplicates: vi.fn(),
 	deleteTracks: vi.fn(async (_ids: string[], _deleteFiles: boolean) => {}),
+	getMusicLibraryFolder: vi.fn(),
 }))
 
 vi.mock('$shared/api/library', () => ({
 	findDuplicates: api.findDuplicates,
 	deleteTracks: api.deleteTracks,
+	getMusicLibraryFolder: api.getMusicLibraryFolder,
 }))
 
 vi.mock('$shared/i18n', async () => {
@@ -22,15 +24,20 @@ vi.mock('$shared/i18n', async () => {
 })
 
 import { duplicateFinder } from '$lib/stores/duplicateFinder'
+import { libraryStore } from '$lib/stores/library'
 import DuplicateFinderView from './DuplicateFinderView.svelte'
 
-function ref(id: string, title: string, artist: string): DuplicateTrackRef {
+function ref(id: string, title: string, artist: string, overrides: Partial<DuplicateTrackRef> = {}): DuplicateTrackRef {
 	return {
 		trackId: id,
 		filePath: `/music/${id}.mp3`,
 		title,
 		artist,
 		durationMs: 185_000,
+		relativePath: null,
+		artworkPath: null,
+		bitrate: null,
+		...overrides,
 	}
 }
 
@@ -41,11 +48,20 @@ const groups: DuplicateGroup[] = [
 	},
 ]
 
+async function scanAndRender(groups: DuplicateGroup[]) {
+	api.findDuplicates.mockResolvedValue({ groups })
+	render(DuplicateFinderView)
+	await fireEvent.click(screen.getByRole('button', { name: 'duplicateFinder.scan' }))
+	await screen.findAllByRole('checkbox')
+}
+
 describe('DuplicateFinderView', () => {
 	beforeEach(() => {
 		duplicateFinder.reset()
+		libraryStore.reset()
 		api.findDuplicates.mockReset()
 		api.deleteTracks.mockReset()
+		api.getMusicLibraryFolder.mockReset()
 		api.deleteTracks.mockResolvedValue(undefined)
 		HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
 			this.setAttribute('open', '')
@@ -55,6 +71,55 @@ describe('DuplicateFinderView', () => {
 		})
 		// jsdom has no Web Animations; Modal's scale transition calls element.animate.
 		Element.prototype.animate = vi.fn(() => ({ cancel: vi.fn(), onfinish: null }) as unknown as Animation)
+	})
+
+	it('shows the collection-relative path with the absolute path as tooltip and an artwork element per row', async () => {
+		api.getMusicLibraryFolder.mockResolvedValue('/music')
+		await libraryStore.loadMusicLibraryFolder()
+
+		await scanAndRender([
+			{
+				id: 'display',
+				tracks: [
+					ref('rel', 'Song One', 'Artist One', {
+						filePath: '/music/Artist One/Song One.mp3',
+						relativePath: 'Artist One/Song One.mp3',
+						artworkPath: 'artwork/one.webp',
+						bitrate: 320,
+					}),
+					ref('fallback', 'Song Two', 'Artist Two', {
+						filePath: '/music/Artist Two/Song Two.mp3',
+					}),
+				],
+			},
+		])
+
+		const storedPath = screen.getByText('Artist One/Song One.mp3')
+		expect(storedPath.getAttribute('title')).toBe('/music/Artist One/Song One.mp3')
+		const strippedPath = screen.getByText('Artist Two/Song Two.mp3')
+		expect(strippedPath.getAttribute('title')).toBe('/music/Artist Two/Song Two.mp3')
+
+		const rows = (screen.getAllByRole('checkbox') as HTMLInputElement[]).map((checkbox) => checkbox.closest('label')!)
+		expect(rows).toHaveLength(2)
+		for (const row of rows) {
+			expect(row.querySelector('img, svg')).not.toBeNull()
+		}
+	})
+
+	it('shows the bitrate in kbps next to the duration and an em dash when unknown', async () => {
+		await scanAndRender([
+			{
+				id: 'bitrate',
+				tracks: [
+					ref('known', 'Song One', 'Artist One', { bitrate: 320 }),
+					ref('unknown', 'Song Two', 'Artist Two', { bitrate: null }),
+				],
+			},
+		])
+
+		expect(screen.getByText('320 kbps')).toBeTruthy()
+		expect(screen.getByText('—')).toBeTruthy()
+		expect(screen.getAllByText('3:05')).toHaveLength(2)
 	})
 
 	it('shows an empty state before and after a scan with no duplicates', async () => {
