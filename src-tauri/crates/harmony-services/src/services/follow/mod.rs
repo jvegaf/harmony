@@ -11,9 +11,9 @@
 
 mod crud;
 pub mod diff;
-mod legacy_ports;
 #[cfg(test)]
 mod fake_tests;
+mod legacy_ports;
 pub mod watch;
 
 use std::path::{Path, PathBuf};

@@ -38,7 +38,9 @@ impl IntoLibraryPorts for Arc<Mutex<rusqlite::Connection>> {
             imports: repo.clone(),
             artwork_db: repo.clone(),
             roots: repo,
-            settings: Arc::new(db::settings_repo::SqliteSettingsRepository::new(self.clone())),
+            settings: Arc::new(db::settings_repo::SqliteSettingsRepository::new(
+                self.clone(),
+            )),
             files: Arc::new(RealFileSystem),
             audio_reader: Arc::new(RealAudioFileReader),
             audio_writer: Arc::new(RealAudioFileWriter::new(file_tags.clone())),
@@ -52,7 +54,9 @@ impl IntoLibraryPorts for Arc<Mutex<rusqlite::Connection>> {
 impl IntoAnalysisPorts for Arc<Mutex<rusqlite::Connection>> {
     fn into_analysis_ports(self) -> AnalysisPorts {
         AnalysisPorts {
-            repo: Arc::new(db::analysis_repo::SqliteAnalysisRepository::new(self.clone())),
+            repo: Arc::new(db::analysis_repo::SqliteAnalysisRepository::new(
+                self.clone(),
+            )),
             legacy: Some(self),
         }
     }

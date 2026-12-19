@@ -70,10 +70,7 @@ pub async fn fetch_metadata(url: &str) -> Result<FetchedMetadata> {
     fetch_metadata_with(&client, url).await
 }
 
-pub async fn fetch_metadata_with(
-    client: &dyn HttpClient,
-    url: &str,
-) -> Result<FetchedMetadata> {
+pub async fn fetch_metadata_with(client: &dyn HttpClient, url: &str) -> Result<FetchedMetadata> {
     let source_type = detect_source_type(url);
 
     let mut metadata = match source_type.as_str() {
@@ -97,18 +94,12 @@ pub async fn fetch_page_avatar(url: &str) -> Result<Option<String>> {
     fetch_page_avatar_with(&client, url).await
 }
 
-pub async fn fetch_page_avatar_with(
-    client: &dyn HttpClient,
-    url: &str,
-) -> Result<Option<String>> {
+pub async fn fetch_page_avatar_with(client: &dyn HttpClient, url: &str) -> Result<Option<String>> {
     let response = client
         .send(harmony_ports::HttpRequest::get(url))
         .await
         .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch page: {e}")))?;
-    Ok(common::extract_meta_content(
-        &response.text(),
-        "og:image",
-    ))
+    Ok(common::extract_meta_content(&response.text(), "og:image"))
 }
 
 pub async fn scan_page(
@@ -233,9 +224,9 @@ pub async fn scan_page_with(
 }
 
 // Re-exports for streams.rs, n_transform.rs, and commands/discovery.rs
+pub use youtube::jittered_delay;
 pub(crate) use youtube::{
     extract_playlist_videos, extract_query_param, fetch_yt_player_response_with_config,
     parse_youtube_url, parse_yt_initial_data, reset_yt_session_with, yt_session_with,
     YtClientConfig, YT_CLIENTS,
 };
-pub use youtube::jittered_delay;

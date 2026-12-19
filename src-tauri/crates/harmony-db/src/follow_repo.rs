@@ -148,8 +148,8 @@ impl FollowRepository for SqliteFollowRepository {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
         let sql = format!("{FOLLOW_SELECT} ORDER BY fs.date_added DESC");
         let mut stmt = db(conn.prepare(&sql))?;
-        let rows = db(stmt.query_map([], map_follow_row))?
-            .collect::<std::result::Result<Vec<_>, _>>();
+        let rows =
+            db(stmt.query_map([], map_follow_row))?.collect::<std::result::Result<Vec<_>, _>>();
         db(rows)
     }
 

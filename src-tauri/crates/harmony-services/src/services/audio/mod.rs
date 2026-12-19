@@ -25,8 +25,8 @@ use crate::error::{HarmonyError, Result};
 use crate::models::AudioDevice;
 
 use harmony_ports::{
-    AudioCommand, AudioOutputPort, AudioResponse, DeviceEvent, DeviceLostInfo, PortError,
-    PlaybackState as EngineState,
+    AudioCommand, AudioOutputPort, AudioResponse, DeviceEvent, DeviceLostInfo,
+    PlaybackState as EngineState, PortError,
 };
 
 use fade::{FadeOutEnding, FadeState, PauseFade};
@@ -375,8 +375,8 @@ impl AudioOutputPort for RealAudioOutput {
             path.display()
         );
 
-        let file = File::open(path)
-            .map_err(|e| PortError::Audio(format!("Failed to open: {e}")))?;
+        let file =
+            File::open(path).map_err(|e| PortError::Audio(format!("Failed to open: {e}")))?;
         let mss = MediaSourceStream::new(Box::new(file), Default::default());
 
         let mut hint = Hint::new();
@@ -1271,7 +1271,10 @@ mod fake_tests {
     fn engine_errors_keep_the_audio_wording() {
         let fake = Arc::new(FailingOutput);
         let service = AudioService::with_port(fake);
-        assert_eq!(service.pause().unwrap_err().to_string(), "Audio error: boom");
+        assert_eq!(
+            service.pause().unwrap_err().to_string(),
+            "Audio error: boom"
+        );
     }
 
     struct FailingOutput;

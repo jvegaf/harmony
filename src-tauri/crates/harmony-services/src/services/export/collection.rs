@@ -27,7 +27,9 @@ impl ExportService {
                 }
                 result.push((playlist, vec![]));
             } else if playlist.is_smart {
-                let tracks = self.repo.smart_playlist_tracks(playlist.smart_rules.as_deref())?;
+                let tracks = self
+                    .repo
+                    .smart_playlist_tracks(playlist.smart_rules.as_deref())?;
                 result.push((playlist, tracks));
             } else {
                 let tracks = self.repo.playlist_tracks(playlist_id)?;

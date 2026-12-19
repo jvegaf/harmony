@@ -63,7 +63,9 @@ impl TagService {
     }
 
     pub fn update_tag(&self, id: &str, name: Option<String>, color: Option<String>) -> Result<Tag> {
-        Ok(self.repo.update_tag(id, name.as_deref(), color.as_deref())?)
+        Ok(self
+            .repo
+            .update_tag(id, name.as_deref(), color.as_deref())?)
     }
 
     pub fn move_tag(&self, tag_id: &str, target_category_id: &str) -> Result<Tag> {
@@ -123,7 +125,9 @@ mod fake_tests {
             let category = TagCategory {
                 id: format!("cat-{}", categories.len() + 1),
                 name: name.to_string(),
-                color: color.map(str::to_string).or_else(|| Some("#6366f1".to_string())),
+                color: color
+                    .map(str::to_string)
+                    .or_else(|| Some("#6366f1".to_string())),
                 sort_order,
                 tags: Vec::new(),
             };
@@ -162,7 +166,13 @@ mod fake_tests {
                 .iter_mut()
                 .find(|c| c.id == category_id)
                 .ok_or_else(|| PortError::InvalidOperation("missing category".to_string()))?;
-            let sort_order = category.tags.iter().map(|t| t.sort_order).max().unwrap_or(-1) + 1;
+            let sort_order = category
+                .tags
+                .iter()
+                .map(|t| t.sort_order)
+                .max()
+                .unwrap_or(-1)
+                + 1;
             let tag = Tag {
                 id: format!("tag-{}-{name}", category.id),
                 category_id: category_id.to_string(),
@@ -199,7 +209,13 @@ mod fake_tests {
             if source.id == target_category_id {
                 return Ok(source.tags.iter().find(|t| t.id == tag_id).unwrap().clone());
             }
-            let name = source.tags.iter().find(|t| t.id == tag_id).unwrap().name.clone();
+            let name = source
+                .tags
+                .iter()
+                .find(|t| t.id == tag_id)
+                .unwrap()
+                .name
+                .clone();
             let target = categories
                 .iter()
                 .find(|c| c.id == target_category_id)
@@ -275,15 +291,43 @@ mod fake_tests {
     fn fake_backed_service_groups_tags_by_category() {
         let (service, _) = service();
         let alpha = service.create_category("Alpha".into(), None).unwrap();
-        let beta = service.create_category("Beta".into(), Some("#000000".into())).unwrap();
-        service.create_tag(alpha.id.clone(), "z".into(), None).unwrap();
-        service.create_tag(alpha.id.clone(), "a".into(), None).unwrap();
-        service.create_tag(beta.id.clone(), "only".into(), None).unwrap();
+        let beta = service
+            .create_category("Beta".into(), Some("#000000".into()))
+            .unwrap();
+        service
+            .create_tag(alpha.id.clone(), "z".into(), None)
+            .unwrap();
+        service
+            .create_tag(alpha.id.clone(), "a".into(), None)
+            .unwrap();
+        service
+            .create_tag(beta.id.clone(), "only".into(), None)
+            .unwrap();
 
         let categories = service.get_categories().unwrap();
-        assert_eq!(categories.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Alpha", "Beta"]);
-        assert_eq!(categories[0].tags.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["z", "a"]);
-        assert_eq!(categories[1].tags.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["only"]);
+        assert_eq!(
+            categories
+                .iter()
+                .map(|c| c.name.as_str())
+                .collect::<Vec<_>>(),
+            ["Alpha", "Beta"]
+        );
+        assert_eq!(
+            categories[0]
+                .tags
+                .iter()
+                .map(|t| t.name.as_str())
+                .collect::<Vec<_>>(),
+            ["z", "a"]
+        );
+        assert_eq!(
+            categories[1]
+                .tags
+                .iter()
+                .map(|t| t.name.as_str())
+                .collect::<Vec<_>>(),
+            ["only"]
+        );
         assert_eq!(categories[0].color.as_deref(), Some("#6366f1"));
         assert_eq!(categories[1].color.as_deref(), Some("#000000"));
     }
@@ -295,9 +339,16 @@ mod fake_tests {
             service.create_category(name.into(), None).unwrap();
         }
         let error = service.create_category("e".into(), None).unwrap_err();
-        assert_eq!(error.to_string(), "Invalid operation: Maximum of 4 tag categories allowed");
+        assert_eq!(
+            error.to_string(),
+            "Invalid operation: Maximum of 4 tag categories allowed"
+        );
         assert_eq!(fake.categories.lock().unwrap().len(), 4);
-        assert!(service.get_categories().unwrap().iter().all(|c| c.name != "e"));
+        assert!(service
+            .get_categories()
+            .unwrap()
+            .iter()
+            .all(|c| c.name != "e"));
     }
 
     #[test]
@@ -305,8 +356,12 @@ mod fake_tests {
         let (service, _) = service();
         let first = service.create_category("first".into(), None).unwrap();
         let second = service.create_category("second".into(), None).unwrap();
-        let tag = service.create_tag(first.id.clone(), "dupe".into(), None).unwrap();
-        service.create_tag(second.id.clone(), "dupe".into(), None).unwrap();
+        let tag = service
+            .create_tag(first.id.clone(), "dupe".into(), None)
+            .unwrap();
+        service
+            .create_tag(second.id.clone(), "dupe".into(), None)
+            .unwrap();
 
         let error = service.move_tag(&tag.id, &second.id).unwrap_err();
         assert_eq!(
@@ -326,7 +381,9 @@ mod fake_tests {
             .assign_tags(vec!["t1".into(), "t2".into()], vec!["tag-1".into()])
             .unwrap();
         assert_eq!(service.get_tracks_by_tag("tag-1").unwrap(), ["t1", "t2"]);
-        service.remove_tags(vec!["t1".into()], vec!["tag-1".into()]).unwrap();
+        service
+            .remove_tags(vec!["t1".into()], vec!["tag-1".into()])
+            .unwrap();
         assert_eq!(service.get_tracks_by_tag("tag-1").unwrap(), ["t2"]);
     }
 }

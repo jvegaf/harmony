@@ -1,4 +1,4 @@
-use harmony_ports::{HttpRequest, HttpClient};
+use harmony_ports::{HttpClient, HttpRequest};
 use serde_json::Value;
 
 use crate::error::{HarmonyError, Result};
@@ -29,23 +29,22 @@ impl TaggerService {
     /// not an array of recommendations yields an empty list (see
     /// [`parse_beatport_recommendations`]).
     pub async fn find_similar_tracks(&self, track_id: u64) -> Result<Vec<BeatportRecommendation>> {
-        let token = self.beatport_tokens.access_token(self.client.as_ref()).await?;
+        let token = self
+            .beatport_tokens
+            .access_token(self.client.as_ref())
+            .await?;
 
         let request = HttpRequest::get(API_RECOMMENDATIONS_URL)
             .query("id", track_id.to_string())
             .header("Authorization", format!("Bearer {token}"))
             .header("Accept", "application/json");
-        let response = self
-            .client
-            .send(request)
-            .await
-            .map_err(|e| {
-                request_error(
-                    "Beatport recommendations request failed",
-                    "Beatport recommendations response read failed",
-                    e,
-                )
-            })?;
+        let response = self.client.send(request).await.map_err(|e| {
+            request_error(
+                "Beatport recommendations request failed",
+                "Beatport recommendations response read failed",
+                e,
+            )
+        })?;
 
         if !response.is_success() {
             return Err(HarmonyError::Tagger(match response.status() {

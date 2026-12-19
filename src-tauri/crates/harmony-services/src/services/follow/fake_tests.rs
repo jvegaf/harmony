@@ -43,8 +43,14 @@ impl FollowRepository for FakeFollows {
         let source = FollowedSource {
             id: format!("src-{}", sources.len() + 1),
             url: create.url.clone(),
-            source_type: create.source_type.clone().unwrap_or_else(|| "bandcamp".into()),
-            follow_type: create.follow_type.clone().unwrap_or_else(|| "artist".into()),
+            source_type: create
+                .source_type
+                .clone()
+                .unwrap_or_else(|| "bandcamp".into()),
+            follow_type: create
+                .follow_type
+                .clone()
+                .unwrap_or_else(|| "artist".into()),
             name: create.name.clone(),
             artwork_url: create.artwork_url.clone(),
             artwork_path: None,
@@ -117,12 +123,14 @@ impl FollowRepository for FakeFollows {
             entry.insert(url.clone(), "baseline".to_string());
         }
         let mut gates = self.gates.lock().unwrap();
-        let gate = gates.entry(source_id.to_string()).or_insert(WatchGateState {
-            last_checked_at: None,
-            health: "unknown".into(),
-            last_error: None,
-            consecutive_failures: 0,
-        });
+        let gate = gates
+            .entry(source_id.to_string())
+            .or_insert(WatchGateState {
+                last_checked_at: None,
+                health: "unknown".into(),
+                last_error: None,
+                consecutive_failures: 0,
+            });
         gate.health = "ok".into();
         gate.last_checked_at = Some("2020-01-01".into());
         Ok(())
@@ -135,12 +143,14 @@ impl FollowRepository for FakeFollows {
         error: Option<&str>,
     ) -> Result<()> {
         let mut gates = self.gates.lock().unwrap();
-        let gate = gates.entry(source_id.to_string()).or_insert(WatchGateState {
-            last_checked_at: None,
-            health: "unknown".into(),
-            last_error: None,
-            consecutive_failures: 0,
-        });
+        let gate = gates
+            .entry(source_id.to_string())
+            .or_insert(WatchGateState {
+                last_checked_at: None,
+                health: "unknown".into(),
+                last_error: None,
+                consecutive_failures: 0,
+            });
         gate.last_checked_at = Some("2020-01-01".into());
         gate.health = health.to_string();
         gate.last_error = error.map(str::to_string);
@@ -230,7 +240,10 @@ impl FollowRepository for FakeFollows {
     }
 
     fn mark_release_day_notified(&self, release_id: &str) -> Result<()> {
-        self.due.lock().unwrap().retain(|i| i.release_id != release_id);
+        self.due
+            .lock()
+            .unwrap()
+            .retain(|i| i.release_id != release_id);
         Ok(())
     }
 }
@@ -265,14 +278,22 @@ fn fake_backed_service_lists_and_updates_follows_in_order() {
     let first = create(&service, "https://a.bandcamp.com");
     let second = create(&service, "https://b.bandcamp.com");
     assert_eq!(
-        service.list_follows().unwrap().iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+        service
+            .list_follows()
+            .unwrap()
+            .iter()
+            .map(|s| s.id.as_str())
+            .collect::<Vec<_>>(),
         [first.id.as_str(), second.id.as_str()]
     );
 
     service.set_enabled(&first.id, false).unwrap();
     service.set_name(&second.id, "B").unwrap();
     assert!(!service.get_follow(&first.id).unwrap().enabled);
-    assert_eq!(service.get_follow(&second.id).unwrap().name.as_deref(), Some("B"));
+    assert_eq!(
+        service.get_follow(&second.id).unwrap().name.as_deref(),
+        Some("B")
+    );
     assert_eq!(service.enabled_sources().unwrap().len(), 1);
 }
 
@@ -283,16 +304,27 @@ fn fake_backed_service_records_baseline_and_seen_urls() {
     let urls = vec!["https://a.bandcamp.com/album/x".to_string()];
     service.record_baseline(&source.id, &urls).unwrap();
     service
-        .record_seen(&source.id, "https://a.bandcamp.com/album/y", "surfaced", Some("rel"))
+        .record_seen(
+            &source.id,
+            "https://a.bandcamp.com/album/y",
+            "surfaced",
+            Some("rel"),
+        )
         .unwrap();
 
     let seen = service.get_seen_urls(&source.id).unwrap();
     assert_eq!(seen.get(&urls[0]).map(String::as_str), Some("baseline"));
     assert_eq!(
-        seen.get("https://a.bandcamp.com/album/y").map(String::as_str),
+        seen.get("https://a.bandcamp.com/album/y")
+            .map(String::as_str),
         Some("surfaced")
     );
-    assert!(service.source_to_check(&source.id).unwrap().baseline_established);
+    assert!(
+        service
+            .source_to_check(&source.id)
+            .unwrap()
+            .baseline_established
+    );
     assert_eq!(service.get_check_gate(&source.id).unwrap().health, "ok");
 
     service
@@ -309,7 +341,10 @@ fn fake_backed_service_reports_missing_source_without_mutating_state() {
     let (service, fake) = service();
     let source = create(&service, "https://a.bandcamp.com");
     let error = service.get_follow("missing").unwrap_err();
-    assert_eq!(error.to_string(), "Discovery error: Followed source not found: missing");
+    assert_eq!(
+        error.to_string(),
+        "Discovery error: Followed source not found: missing"
+    );
     assert_eq!(fake.sources.lock().unwrap().len(), 1);
     assert_eq!(service.get_follow(&source.id).unwrap().id, source.id);
 }

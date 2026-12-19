@@ -120,11 +120,17 @@ impl TraktorImportRepository for SqliteTraktorRepository {
         self.writer.apply_track_fields(id, fields)
     }
 
-    fn find_track_by_file_path(&self, path: &str) -> harmony_ports::Result<Option<harmony_domain::Track>> {
+    fn find_track_by_file_path(
+        &self,
+        path: &str,
+    ) -> harmony_ports::Result<Option<harmony_domain::Track>> {
         Ok(self.library.find_track_by_file_path(path)?)
     }
 
-    fn find_track_by_hash(&self, hash: &str) -> harmony_ports::Result<Option<harmony_domain::Track>> {
+    fn find_track_by_hash(
+        &self,
+        hash: &str,
+    ) -> harmony_ports::Result<Option<harmony_domain::Track>> {
         Ok(self.library.find_track_by_hash(hash)?)
     }
 
@@ -320,8 +326,7 @@ impl TraktorImportService {
                         None => outcome.unresolved_playlist_entries += 1,
                     }
                 }
-                outcome.playlist_tracks_written +=
-                    self.repo.replace_tracks(&playlist.id, ids)?;
+                outcome.playlist_tracks_written += self.repo.replace_tracks(&playlist.id, ids)?;
             }
 
             self.import_playlists(&node.children, Some(&playlist.id), outcome)?;
@@ -552,7 +557,10 @@ mod tests {
 
     // Assertions re-open the same ported services over the shared in-memory database;
     // the importer itself no longer carries them.
-    fn library_for_assertions(conn: &Arc<Mutex<Connection>>, tmp: &tempfile::TempDir) -> LibraryService {
+    fn library_for_assertions(
+        conn: &Arc<Mutex<Connection>>,
+        tmp: &tempfile::TempDir,
+    ) -> LibraryService {
         LibraryService::new(
             conn.clone(),
             tmp.path().join("appdata"),
@@ -830,7 +838,9 @@ mod tests {
         assert!(outcome.unmatched.is_empty());
         assert_eq!(outcome.dry_run.totals.tracks, 1);
 
-        let tracks = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap();
+        let tracks = library_for_assertions(&conn, &tmp)
+            .get_tracks(None)
+            .unwrap();
         assert_eq!(tracks.len(), 1);
         let track = &tracks[0];
         assert_eq!(track.key.as_deref(), Some("8B"));
@@ -853,7 +863,9 @@ mod tests {
             "the grid must not be written into tracks.bpm"
         );
 
-        let cues = cues_for_assertions(&conn).get_cues_for_track(&track.id).unwrap();
+        let cues = cues_for_assertions(&conn)
+            .get_cues_for_track(&track.id)
+            .unwrap();
         assert_eq!(cues.len(), 3);
         assert!(cues
             .iter()
@@ -884,7 +896,9 @@ mod tests {
         assert_eq!(outcome.cues_written, 3);
         assert_eq!(outcome.unmatched.len(), 0);
 
-        let tracks = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap();
+        let tracks = library_for_assertions(&conn, &tmp)
+            .get_tracks(None)
+            .unwrap();
         assert_eq!(tracks.len(), 1, "matching must not create a duplicate");
         assert_eq!(tracks[0].id, "existing-track");
         // Traktor wins over whatever Harmony read from the file.
@@ -914,7 +928,10 @@ mod tests {
         assert_eq!(outcome.unmatched[0].reason, "file-not-found");
         assert_eq!(outcome.unmatched[0].file_path, missing.to_string_lossy());
         assert_eq!(outcome.unmatched[0].title.as_deref(), Some("Missing"));
-        assert!(library_for_assertions(&conn, &tmp).get_tracks(None).unwrap().is_empty());
+        assert!(library_for_assertions(&conn, &tmp)
+            .get_tracks(None)
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -926,7 +943,11 @@ mod tests {
 
         let first = service.import(&nml_path).unwrap();
         assert_eq!(first.ingested, 1);
-        let id = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap()[0].id.clone();
+        let id = library_for_assertions(&conn, &tmp)
+            .get_tracks(None)
+            .unwrap()[0]
+            .id
+            .clone();
 
         let second = service.import(&nml_path).unwrap();
 
@@ -938,11 +959,16 @@ mod tests {
         assert_eq!(second.fields_written, first.fields_written);
         assert!(second.unmatched.is_empty());
 
-        let tracks = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap();
+        let tracks = library_for_assertions(&conn, &tmp)
+            .get_tracks(None)
+            .unwrap();
         assert_eq!(tracks.len(), 1, "no duplicate track");
         assert_eq!(tracks[0].id, id, "the persisted id is stable");
         assert_eq!(
-            cues_for_assertions(&conn).get_cues_for_track(&id).unwrap().len(),
+            cues_for_assertions(&conn)
+                .get_cues_for_track(&id)
+                .unwrap()
+                .len(),
             3,
             "no duplicate cues"
         );
@@ -982,7 +1008,9 @@ mod tests {
         assert_eq!(outcome.grids_written, 1);
         assert_eq!(outcome.cues_written, 3);
 
-        let tracks = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap();
+        let tracks = library_for_assertions(&conn, &tmp)
+            .get_tracks(None)
+            .unwrap();
         assert_eq!(
             tracks.len(),
             1,
@@ -1023,7 +1051,9 @@ mod tests {
         assert_eq!(outcome.ingested, 0);
         assert!(outcome.unmatched.is_empty());
 
-        let tracks = library_for_assertions(&conn, &tmp).get_tracks(None).unwrap();
+        let tracks = library_for_assertions(&conn, &tmp)
+            .get_tracks(None)
+            .unwrap();
         assert_eq!(
             tracks.len(),
             1,
@@ -1034,7 +1064,10 @@ mod tests {
         assert_eq!(tracks[0].grid_source.as_deref(), Some("traktor"));
         assert_eq!(tracks[0].grid_anchor_ms, Some(1000));
         assert_eq!(
-            cues_for_assertions(&conn).get_cues_for_track("hash-match").unwrap().len(),
+            cues_for_assertions(&conn)
+                .get_cues_for_track("hash-match")
+                .unwrap()
+                .len(),
             3
         );
     }
@@ -1068,7 +1101,9 @@ mod tests {
         assert_eq!(outcome.playlist_tracks_written, 1);
         assert!(outcome.skipped_internal_playlists.is_empty());
 
-        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn)
+            .get_playlists("library")
+            .unwrap();
         let folder_row = rows
             .iter()
             .find(|p| p.name == "Crates")
@@ -1076,7 +1111,9 @@ mod tests {
         assert!(folder_row.is_folder);
         assert_eq!(folder_row.parent_id, None, "the folder stays at the root");
 
-        let children = playlists_for_assertions(&conn).get_children(&folder_row.id).unwrap();
+        let children = playlists_for_assertions(&conn)
+            .get_children(&folder_row.id)
+            .unwrap();
         assert_eq!(children.len(), 1, "the playlist must not be flattened");
         let night = &children[0];
         assert_eq!(night.name, "Night");
@@ -1129,7 +1166,9 @@ mod tests {
             "skipped nodes and their subtree create no row"
         );
 
-        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn)
+            .get_playlists("library")
+            .unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].name, "Keep");
     }
@@ -1154,7 +1193,9 @@ mod tests {
         assert_eq!(outcome.playlists_imported, 1);
         assert_eq!(outcome.playlist_tracks_written, 1);
 
-        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn)
+            .get_playlists("library")
+            .unwrap();
         let smart = rows
             .iter()
             .find(|p| p.name == "Top rated")
@@ -1205,7 +1246,9 @@ mod tests {
             track_id(&conn, &tmp, &b),
             track_id(&conn, &tmp, &c),
         );
-        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn)
+            .get_playlists("library")
+            .unwrap();
         let ordered = rows.iter().find(|p| p.name == "Ordered").unwrap();
         let members: Vec<(String, i32)> = {
             let guard = conn.lock().unwrap();
@@ -1247,9 +1290,13 @@ mod tests {
         assert_eq!(outcome.unresolved_playlist_entries, 1);
         assert_eq!(outcome.playlist_tracks_written, 1);
 
-        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn)
+            .get_playlists("library")
+            .unwrap();
         let mixed = rows.iter().find(|p| p.name == "Mixed").unwrap();
-        let members = playlists_for_assertions(&conn).get_playlist_tracks(&mixed.id).unwrap();
+        let members = playlists_for_assertions(&conn)
+            .get_playlist_tracks(&mixed.id)
+            .unwrap();
         assert_eq!(members.len(), 1, "the unresolved entry is omitted");
         assert_eq!(members[0].file_path, present.to_string_lossy());
     }
@@ -1286,7 +1333,9 @@ mod tests {
         assert_eq!(second.playlists_imported, first.playlists_imported);
         assert_eq!(second.playlist_tracks_written, 1);
 
-        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn)
+            .get_playlists("library")
+            .unwrap();
         assert_eq!(rows.len(), 2, "no duplicate playlists");
         let folder_row = rows.iter().find(|p| p.name == "Crates").unwrap();
         let (by_name, by_name_parent): (i64, i64) = {
@@ -1310,7 +1359,9 @@ mod tests {
         assert_eq!(by_name, 1, "no duplicate playlist by name");
         assert_eq!(by_name_parent, 1, "no duplicate playlist by name+parent");
 
-        let children = playlists_for_assertions(&conn).get_children(&folder_row.id).unwrap();
+        let children = playlists_for_assertions(&conn)
+            .get_children(&folder_row.id)
+            .unwrap();
         assert_eq!(children.len(), 1);
         assert_eq!(
             playlists_for_assertions(&conn)
@@ -1333,10 +1384,15 @@ mod tests {
         let nml_path = write_nml(&tmp, &nml_with_playlists(&entries, &seeded));
         service.import(&nml_path).unwrap();
 
-        let rows = playlists_for_assertions(&conn).get_playlists("library").unwrap();
+        let rows = playlists_for_assertions(&conn)
+            .get_playlists("library")
+            .unwrap();
         let night = rows.iter().find(|p| p.name == "Night").unwrap().id.clone();
         assert_eq!(
-            playlists_for_assertions(&conn).get_playlist_tracks(&night).unwrap().len(),
+            playlists_for_assertions(&conn)
+                .get_playlist_tracks(&night)
+                .unwrap()
+                .len(),
             1
         );
 
@@ -1347,7 +1403,10 @@ mod tests {
 
         assert_eq!(outcome.playlist_tracks_written, 0);
         assert_eq!(
-            playlists_for_assertions(&conn).get_playlist_tracks(&night).unwrap().len(),
+            playlists_for_assertions(&conn)
+                .get_playlist_tracks(&night)
+                .unwrap()
+                .len(),
             1,
             "an empty NML node is not an assertion that the playlist is empty"
         );

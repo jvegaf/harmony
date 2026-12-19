@@ -6,7 +6,6 @@ use harmony_domain::{Cue, CueType};
 use harmony_ports::{CueRepository, PortError, Result};
 use rusqlite::Connection;
 
-
 /// Adapts the app's shared SQLite connection to the cue port.
 pub struct SqliteCueRepository {
     conn: Arc<Mutex<Connection>>,
@@ -47,7 +46,9 @@ impl CueRepository for SqliteCueRepository {
 
         let mut cues = Vec::with_capacity(rows.len());
         for (id, track_id, position_ms, type_str, loop_end_ms, hot_cue_index, name, color) in rows {
-            let cue_type = type_str.parse::<CueType>().map_err(PortError::InvalidOperation)?;
+            let cue_type = type_str
+                .parse::<CueType>()
+                .map_err(PortError::InvalidOperation)?;
             cues.push(Cue {
                 id,
                 track_id,
@@ -90,7 +91,8 @@ impl CueRepository for SqliteCueRepository {
             )
             .map_err(|e| PortError::Database(e.to_string()))?;
         }
-        tx.commit().map_err(|e| PortError::Database(e.to_string()))?;
+        tx.commit()
+            .map_err(|e| PortError::Database(e.to_string()))?;
         Ok(())
     }
 
@@ -102,7 +104,8 @@ impl CueRepository for SqliteCueRepository {
 
         tx.execute("DELETE FROM cues WHERE track_id = ?1", [track_id])
             .map_err(|e| PortError::Database(e.to_string()))?;
-        tx.commit().map_err(|e| PortError::Database(e.to_string()))?;
+        tx.commit()
+            .map_err(|e| PortError::Database(e.to_string()))?;
         Ok(())
     }
 
@@ -114,7 +117,8 @@ impl CueRepository for SqliteCueRepository {
 
         tx.execute("DELETE FROM cues WHERE id = ?1", [id])
             .map_err(|e| PortError::Database(e.to_string()))?;
-        tx.commit().map_err(|e| PortError::Database(e.to_string()))?;
+        tx.commit()
+            .map_err(|e| PortError::Database(e.to_string()))?;
         Ok(())
     }
 }

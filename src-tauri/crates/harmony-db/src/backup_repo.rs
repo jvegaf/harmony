@@ -8,16 +8,14 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use harmony_domain::{
-    BackupCollectionAccount, BackupCollectionAccountState, BackupCollectionItem,
-    BackupCounts, BackupData, BackupDiscoveryReleaseSource, BackupDiscoveryReleaseTag,
-    BackupDiscoveryTrackTag, BackupFollowedSource, BackupFollowedSourceRelease,
-    BackupFollowedSourceState, BackupPlaylistDiscoveryRelease, BackupPlaylistDiscoveryTrack,
-    BackupTrack, BackupTrackTag, Cue, DiscoveryRelease, DiscoveryTrack, Playlist,
-    PlaylistTrack, Tag, TagCategory,
+    BackupCollectionAccount, BackupCollectionAccountState, BackupCollectionItem, BackupCounts,
+    BackupData, BackupDiscoveryReleaseSource, BackupDiscoveryReleaseTag, BackupDiscoveryTrackTag,
+    BackupFollowedSource, BackupFollowedSourceRelease, BackupFollowedSourceState,
+    BackupPlaylistDiscoveryRelease, BackupPlaylistDiscoveryTrack, BackupTrack, BackupTrackTag, Cue,
+    DiscoveryRelease, DiscoveryTrack, Playlist, PlaylistTrack, Tag, TagCategory,
 };
 use harmony_ports::{BackupArtworkPaths, BackupRepository, PortError, Result};
 use rusqlite::{params, Connection};
-
 
 /// Adapts the app's shared SQLite connection to the backup port.
 pub struct SqliteBackupRepository {
@@ -52,36 +50,32 @@ impl BackupRepository for SqliteBackupRepository {
         let mut stmt = db(conn.prepare(
             "SELECT id, name, color, sort_order FROM tag_categories ORDER BY sort_order",
         ))?;
-        let tag_categories = db(
-            db(stmt.query_map([], |row| {
-                Ok(TagCategory {
-                    id: row.get(0)?,
-                    name: row.get(1)?,
-                    color: row.get(2)?,
-                    sort_order: row.get(3)?,
-                    tags: Vec::new(),
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let tag_categories = db(db(stmt.query_map([], |row| {
+            Ok(TagCategory {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                color: row.get(2)?,
+                sort_order: row.get(3)?,
+                tags: Vec::new(),
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Tags
         let mut stmt = db(conn.prepare(
             "SELECT id, category_id, name, color, sort_order FROM tags ORDER BY sort_order",
         ))?;
-        let tags = db(
-            db(stmt.query_map([], |row| {
-                Ok(Tag {
-                    id: row.get(0)?,
-                    category_id: row.get(1)?,
-                    name: row.get(2)?,
-                    color: row.get(3)?,
-                    sort_order: row.get(4)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let tags = db(db(stmt.query_map([], |row| {
+            Ok(Tag {
+                id: row.get(0)?,
+                category_id: row.get(1)?,
+                name: row.get(2)?,
+                color: row.get(3)?,
+                sort_order: row.get(4)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Tracks (WITHOUT waveform_data — too large, user re-analyzes after restore)
@@ -93,84 +87,78 @@ impl BackupRepository for SqliteBackupRepository {
                     grid_bpm, grid_anchor_ms, grid_source
              FROM tracks",
         ))?;
-        let tracks = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupTrack {
-                    id: row.get(0)?,
-                    file_path: row.get(1)?,
-                    file_hash: row.get(2)?,
-                    title: row.get(3)?,
-                    artist: row.get(4)?,
-                    album: row.get(5)?,
-                    year: row.get(6)?,
-                    genre: row.get(7)?,
-                    label: row.get(8)?,
-                    catalog_number: row.get(9)?,
-                    duration_ms: row.get(10)?,
-                    bpm: row.get(11)?,
-                    key: row.get(12)?,
-                    bitrate: row.get(13)?,
-                    sample_rate: row.get(14)?,
-                    format: row.get(15)?,
-                    rating: row.get(16)?,
-                    play_count: row.get(17)?,
-                    date_added: row.get(18)?,
-                    date_modified: row.get(19)?,
-                    last_played: row.get(20)?,
-                    rekordbox_id: row.get(21)?,
-                    artwork_path: row.get(22)?,
-                    artwork_source: row.get(23)?,
-                    color: row.get(24)?,
-                    url: row.get(25)?,
-                    grid_bpm: row.get(26)?,
-                    grid_anchor_ms: row.get(27)?,
-                    grid_source: row.get(28)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let tracks = db(db(stmt.query_map([], |row| {
+            Ok(BackupTrack {
+                id: row.get(0)?,
+                file_path: row.get(1)?,
+                file_hash: row.get(2)?,
+                title: row.get(3)?,
+                artist: row.get(4)?,
+                album: row.get(5)?,
+                year: row.get(6)?,
+                genre: row.get(7)?,
+                label: row.get(8)?,
+                catalog_number: row.get(9)?,
+                duration_ms: row.get(10)?,
+                bpm: row.get(11)?,
+                key: row.get(12)?,
+                bitrate: row.get(13)?,
+                sample_rate: row.get(14)?,
+                format: row.get(15)?,
+                rating: row.get(16)?,
+                play_count: row.get(17)?,
+                date_added: row.get(18)?,
+                date_modified: row.get(19)?,
+                last_played: row.get(20)?,
+                rekordbox_id: row.get(21)?,
+                artwork_path: row.get(22)?,
+                artwork_source: row.get(23)?,
+                color: row.get(24)?,
+                url: row.get(25)?,
+                grid_bpm: row.get(26)?,
+                grid_anchor_ms: row.get(27)?,
+                grid_source: row.get(28)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Cues
         let mut stmt = db(conn.prepare(
             "SELECT id, track_id, position_ms, type, loop_end_ms, hot_cue_index, name, color FROM cues",
         ))?;
-        let cues = db(
-            db(stmt.query_map([], |row| {
-                let cue_type_str: String = row.get(3)?;
-                let cue_type = cue_type_str.parse().map_err(|e: String| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        3,
-                        rusqlite::types::Type::Text,
-                        Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, e)),
-                    )
-                })?;
-                Ok(Cue {
-                    id: row.get(0)?,
-                    track_id: row.get(1)?,
-                    position_ms: row.get(2)?,
-                    cue_type,
-                    loop_end_ms: row.get(4)?,
-                    hot_cue_index: row.get(5)?,
-                    name: row.get(6)?,
-                    color: row.get(7)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let cues = db(db(stmt.query_map([], |row| {
+            let cue_type_str: String = row.get(3)?;
+            let cue_type = cue_type_str.parse().map_err(|e: String| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    3,
+                    rusqlite::types::Type::Text,
+                    Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, e)),
+                )
+            })?;
+            Ok(Cue {
+                id: row.get(0)?,
+                track_id: row.get(1)?,
+                position_ms: row.get(2)?,
+                cue_type,
+                loop_end_ms: row.get(4)?,
+                hot_cue_index: row.get(5)?,
+                name: row.get(6)?,
+                color: row.get(7)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Track tags
         let mut stmt = db(conn.prepare("SELECT track_id, tag_id FROM track_tags"))?;
-        let track_tags = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupTrackTag {
-                    track_id: row.get(0)?,
-                    tag_id: row.get(1)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let track_tags = db(db(stmt.query_map([], |row| {
+            Ok(BackupTrackTag {
+                track_id: row.get(0)?,
+                tag_id: row.get(1)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Playlists
@@ -179,45 +167,41 @@ impl BackupRepository for SqliteBackupRepository {
                     date_created, date_modified, context
              FROM playlists ORDER BY sort_order",
         ))?;
-        let playlists = db(
-            db(stmt.query_map([], |row| {
-                let is_folder: i32 = row.get(3)?;
-                let is_smart: i32 = row.get(4)?;
-                Ok(Playlist {
-                    id: row.get(0)?,
-                    name: row.get(1)?,
-                    parent_id: row.get(2)?,
-                    is_folder: is_folder != 0,
-                    is_smart: is_smart != 0,
-                    smart_rules: row.get(5)?,
-                    sort_order: row.get(6)?,
-                    date_created: row.get(7)?,
-                    date_modified: row.get(8)?,
-                    track_count: 0,
-                    context: row
-                        .get::<_, Option<String>>(9)?
-                        .unwrap_or_else(|| "library".to_string()),
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let playlists = db(db(stmt.query_map([], |row| {
+            let is_folder: i32 = row.get(3)?;
+            let is_smart: i32 = row.get(4)?;
+            Ok(Playlist {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                parent_id: row.get(2)?,
+                is_folder: is_folder != 0,
+                is_smart: is_smart != 0,
+                smart_rules: row.get(5)?,
+                sort_order: row.get(6)?,
+                date_created: row.get(7)?,
+                date_modified: row.get(8)?,
+                track_count: 0,
+                context: row
+                    .get::<_, Option<String>>(9)?
+                    .unwrap_or_else(|| "library".to_string()),
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Playlist tracks
         let mut stmt = db(
-            conn.prepare("SELECT playlist_id, track_id, position, date_added FROM playlist_tracks"),
+            conn.prepare("SELECT playlist_id, track_id, position, date_added FROM playlist_tracks")
         )?;
-        let playlist_tracks = db(
-            db(stmt.query_map([], |row| {
-                Ok(PlaylistTrack {
-                    playlist_id: row.get(0)?,
-                    track_id: row.get(1)?,
-                    position: row.get(2)?,
-                    date_added: row.get(3)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let playlist_tracks = db(db(stmt.query_map([], |row| {
+            Ok(PlaylistTrack {
+                playlist_id: row.get(0)?,
+                track_id: row.get(1)?,
+                position: row.get(2)?,
+                date_added: row.get(3)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Discovery releases
@@ -227,118 +211,106 @@ impl BackupRepository for SqliteBackupRepository {
                     is_new, surfaced_at
              FROM discovery_releases",
         ))?;
-        let discovery_releases = db(
-            db(stmt.query_map([], |row| {
-                Ok(DiscoveryRelease {
-                    id: row.get(0)?,
-                    url: row.get(1)?,
-                    source_type: row.get(2)?,
-                    artist: row.get(3)?,
-                    title: row.get(4)?,
-                    label: row.get(5)?,
-                    release_date: row.get(6)?,
-                    artwork_url: row.get(7)?,
-                    artwork_path: row.get(8)?,
-                    artwork_cache_path: None,
-                    notes: row.get(9)?,
-                    parent_url: row.get(10)?,
-                    source_page_url: row.get(11)?,
-                    date_added: row.get(12)?,
-                    date_modified: row.get(13)?,
-                    is_new: row.get(14)?,
-                    surfaced_at: row.get(15)?,
-                    source_ids: Vec::new(),
-                    tracks: Vec::new(),
-                    tags: Vec::new(),
-                    total_track_count: None,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let discovery_releases = db(db(stmt.query_map([], |row| {
+            Ok(DiscoveryRelease {
+                id: row.get(0)?,
+                url: row.get(1)?,
+                source_type: row.get(2)?,
+                artist: row.get(3)?,
+                title: row.get(4)?,
+                label: row.get(5)?,
+                release_date: row.get(6)?,
+                artwork_url: row.get(7)?,
+                artwork_path: row.get(8)?,
+                artwork_cache_path: None,
+                notes: row.get(9)?,
+                parent_url: row.get(10)?,
+                source_page_url: row.get(11)?,
+                date_added: row.get(12)?,
+                date_modified: row.get(13)?,
+                is_new: row.get(14)?,
+                surfaced_at: row.get(15)?,
+                source_ids: Vec::new(),
+                tracks: Vec::new(),
+                tags: Vec::new(),
+                total_track_count: None,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Discovery tracks
         let mut stmt = db(conn.prepare(
             "SELECT id, release_id, name, position, duration_ms, video_id, url, is_liked, liked_at FROM discovery_tracks",
         ))?;
-        let discovery_tracks = db(
-            db(stmt.query_map([], |row| {
-                Ok(DiscoveryTrack {
-                    id: row.get(0)?,
-                    release_id: row.get(1)?,
-                    name: row.get(2)?,
-                    position: row.get(3)?,
-                    duration_ms: row.get(4)?,
-                    video_id: row.get(5)?,
-                    url: row.get(6)?,
-                    is_liked: row.get(7)?,
-                    liked_at: row.get(8)?,
-                    preview_unavailable: false,
-                    tags: Vec::new(),
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let discovery_tracks = db(db(stmt.query_map([], |row| {
+            Ok(DiscoveryTrack {
+                id: row.get(0)?,
+                release_id: row.get(1)?,
+                name: row.get(2)?,
+                position: row.get(3)?,
+                duration_ms: row.get(4)?,
+                video_id: row.get(5)?,
+                url: row.get(6)?,
+                is_liked: row.get(7)?,
+                liked_at: row.get(8)?,
+                preview_unavailable: false,
+                tags: Vec::new(),
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Discovery release tags
         let mut stmt = db(conn.prepare("SELECT release_id, tag_id FROM discovery_release_tags"))?;
-        let discovery_release_tags = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupDiscoveryReleaseTag {
-                    release_id: row.get(0)?,
-                    tag_id: row.get(1)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let discovery_release_tags = db(db(stmt.query_map([], |row| {
+            Ok(BackupDiscoveryReleaseTag {
+                release_id: row.get(0)?,
+                tag_id: row.get(1)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Playlist discovery releases
         let mut stmt = db(conn.prepare(
             "SELECT playlist_id, release_id, position, date_added FROM playlist_discovery_releases",
         ))?;
-        let playlist_discovery_releases = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupPlaylistDiscoveryRelease {
-                    playlist_id: row.get(0)?,
-                    release_id: row.get(1)?,
-                    position: row.get::<_, Option<i32>>(2)?.unwrap_or(0),
-                    date_added: row.get::<_, Option<String>>(3)?.unwrap_or_default(),
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let playlist_discovery_releases = db(db(stmt.query_map([], |row| {
+            Ok(BackupPlaylistDiscoveryRelease {
+                playlist_id: row.get(0)?,
+                release_id: row.get(1)?,
+                position: row.get::<_, Option<i32>>(2)?.unwrap_or(0),
+                date_added: row.get::<_, Option<String>>(3)?.unwrap_or_default(),
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Playlist discovery tracks (track-level membership)
         let mut stmt = db(conn.prepare(
             "SELECT playlist_id, track_id, position, date_added FROM playlist_discovery_tracks",
         ))?;
-        let playlist_discovery_tracks = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupPlaylistDiscoveryTrack {
-                    playlist_id: row.get(0)?,
-                    track_id: row.get(1)?,
-                    position: row.get(2)?,
-                    date_added: row.get(3)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let playlist_discovery_tracks = db(db(stmt.query_map([], |row| {
+            Ok(BackupPlaylistDiscoveryTrack {
+                playlist_id: row.get(0)?,
+                track_id: row.get(1)?,
+                position: row.get(2)?,
+                date_added: row.get(3)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Discovery track tags
         let mut stmt = db(conn.prepare("SELECT track_id, tag_id FROM discovery_track_tags"))?;
-        let discovery_track_tags = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupDiscoveryTrackTag {
-                    track_id: row.get(0)?,
-                    tag_id: row.get(1)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let discovery_track_tags = db(db(stmt.query_map([], |row| {
+            Ok(BackupDiscoveryTrackTag {
+                track_id: row.get(0)?,
+                tag_id: row.get(1)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Followed sources (synced follow list)
@@ -347,23 +319,21 @@ impl BackupRepository for SqliteBackupRepository {
                     enabled, date_added, date_modified
              FROM followed_sources",
         ))?;
-        let followed_sources = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupFollowedSource {
-                    id: row.get(0)?,
-                    url: row.get(1)?,
-                    source_type: row.get(2)?,
-                    follow_type: row.get(3)?,
-                    name: row.get(4)?,
-                    artwork_url: row.get(5)?,
-                    artwork_path: row.get(6)?,
-                    enabled: row.get(7)?,
-                    date_added: row.get(8)?,
-                    date_modified: row.get(9)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let followed_sources = db(db(stmt.query_map([], |row| {
+            Ok(BackupFollowedSource {
+                id: row.get(0)?,
+                url: row.get(1)?,
+                source_type: row.get(2)?,
+                follow_type: row.get(3)?,
+                name: row.get(4)?,
+                artwork_url: row.get(5)?,
+                artwork_path: row.get(6)?,
+                enabled: row.get(7)?,
+                date_added: row.get(8)?,
+                date_modified: row.get(9)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Followed source state (per-device watch bookkeeping)
@@ -372,20 +342,18 @@ impl BackupRepository for SqliteBackupRepository {
                     consecutive_failures, baseline_established
              FROM followed_source_state",
         ))?;
-        let followed_source_state = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupFollowedSourceState {
-                    source_id: row.get(0)?,
-                    last_checked_at: row.get(1)?,
-                    last_success_at: row.get(2)?,
-                    health: row.get(3)?,
-                    last_error: row.get(4)?,
-                    consecutive_failures: row.get(5)?,
-                    baseline_established: row.get(6)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let followed_source_state = db(db(stmt.query_map([], |row| {
+            Ok(BackupFollowedSourceState {
+                source_id: row.get(0)?,
+                last_checked_at: row.get(1)?,
+                last_success_at: row.get(2)?,
+                health: row.get(3)?,
+                last_error: row.get(4)?,
+                consecutive_failures: row.get(5)?,
+                baseline_established: row.get(6)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Followed source releases (seen URLs + dismissal tombstones)
@@ -393,33 +361,29 @@ impl BackupRepository for SqliteBackupRepository {
             "SELECT source_id, seen_url, status, release_id, release_day_notified, first_seen_at
              FROM followed_source_releases",
         ))?;
-        let followed_source_releases = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupFollowedSourceRelease {
-                    source_id: row.get(0)?,
-                    seen_url: row.get(1)?,
-                    status: row.get(2)?,
-                    release_id: row.get(3)?,
-                    release_day_notified: row.get(4)?,
-                    first_seen_at: row.get(5)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let followed_source_releases = db(db(stmt.query_map([], |row| {
+            Ok(BackupFollowedSourceRelease {
+                source_id: row.get(0)?,
+                seen_url: row.get(1)?,
+                status: row.get(2)?,
+                release_id: row.get(3)?,
+                release_day_notified: row.get(4)?,
+                first_seen_at: row.get(5)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Discovery release sources (provenance m2m)
         let mut stmt =
             db(conn.prepare("SELECT release_id, source_id FROM discovery_release_sources"))?;
-        let discovery_release_sources = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupDiscoveryReleaseSource {
-                    release_id: row.get(0)?,
-                    source_id: row.get(1)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let discovery_release_sources = db(db(stmt.query_map([], |row| {
+            Ok(BackupDiscoveryReleaseSource {
+                release_id: row.get(0)?,
+                source_id: row.get(1)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Collection accounts (synced linked fan pages)
@@ -428,23 +392,21 @@ impl BackupRepository for SqliteBackupRepository {
                     enabled, date_added, date_modified
              FROM collection_accounts",
         ))?;
-        let collection_accounts = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupCollectionAccount {
-                    id: row.get(0)?,
-                    url: row.get(1)?,
-                    source_type: row.get(2)?,
-                    external_id: row.get(3)?,
-                    username: row.get(4)?,
-                    name: row.get(5)?,
-                    avatar_url: row.get(6)?,
-                    enabled: row.get(7)?,
-                    date_added: row.get(8)?,
-                    date_modified: row.get(9)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let collection_accounts = db(db(stmt.query_map([], |row| {
+            Ok(BackupCollectionAccount {
+                id: row.get(0)?,
+                url: row.get(1)?,
+                source_type: row.get(2)?,
+                external_id: row.get(3)?,
+                username: row.get(4)?,
+                name: row.get(5)?,
+                avatar_url: row.get(6)?,
+                enabled: row.get(7)?,
+                date_added: row.get(8)?,
+                date_modified: row.get(9)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Collection items (synced owned items)
@@ -453,25 +415,23 @@ impl BackupRepository for SqliteBackupRepository {
                     artwork_url, purchased_at, date_added, date_modified
              FROM collection_items",
         ))?;
-        let collection_items = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupCollectionItem {
-                    id: row.get(0)?,
-                    account_id: row.get(1)?,
-                    source_type: row.get(2)?,
-                    item_type: row.get(3)?,
-                    url: row.get(4)?,
-                    external_id: row.get(5)?,
-                    artist: row.get(6)?,
-                    title: row.get(7)?,
-                    artwork_url: row.get(8)?,
-                    purchased_at: row.get(9)?,
-                    date_added: row.get(10)?,
-                    date_modified: row.get(11)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let collection_items = db(db(stmt.query_map([], |row| {
+            Ok(BackupCollectionItem {
+                id: row.get(0)?,
+                account_id: row.get(1)?,
+                source_type: row.get(2)?,
+                item_type: row.get(3)?,
+                url: row.get(4)?,
+                external_id: row.get(5)?,
+                artist: row.get(6)?,
+                title: row.get(7)?,
+                artwork_url: row.get(8)?,
+                purchased_at: row.get(9)?,
+                date_added: row.get(10)?,
+                date_modified: row.get(11)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         // Collection account state (per-device refresh bookkeeping)
@@ -480,20 +440,18 @@ impl BackupRepository for SqliteBackupRepository {
                     consecutive_failures, last_item_count
              FROM collection_account_state",
         ))?;
-        let collection_account_state = db(
-            db(stmt.query_map([], |row| {
-                Ok(BackupCollectionAccountState {
-                    account_id: row.get(0)?,
-                    last_checked_at: row.get(1)?,
-                    last_success_at: row.get(2)?,
-                    health: row.get(3)?,
-                    last_error: row.get(4)?,
-                    consecutive_failures: row.get(5)?,
-                    last_item_count: row.get(6)?,
-                })
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let collection_account_state = db(db(stmt.query_map([], |row| {
+            Ok(BackupCollectionAccountState {
+                account_id: row.get(0)?,
+                last_checked_at: row.get(1)?,
+                last_success_at: row.get(2)?,
+                health: row.get(3)?,
+                last_error: row.get(4)?,
+                consecutive_failures: row.get(5)?,
+                last_item_count: row.get(6)?,
+            })
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
 
         let counts = BackupCounts {
@@ -810,8 +768,9 @@ impl BackupRepository for SqliteBackupRepository {
                         pdt.date_added,
                     ]))?;
                 }
-                let mut stmt =
-                    db(tx.prepare("INSERT INTO discovery_track_tags (track_id, tag_id) VALUES (?1, ?2)"))?;
+                let mut stmt = db(tx.prepare(
+                    "INSERT INTO discovery_track_tags (track_id, tag_id) VALUES (?1, ?2)",
+                ))?;
                 for dtt in &data.discovery_track_tags {
                     db(stmt.execute(params![dtt.track_id, dtt.tag_id]))?;
                 }
@@ -1039,26 +998,20 @@ impl BackupRepository for SqliteBackupRepository {
 
         let mut stmt =
             db(conn.prepare("SELECT id, artwork_path FROM tracks WHERE artwork_path IS NOT NULL"))?;
-        let rows = db(
-            db(stmt.query_map([], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let rows = db(db(stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
         paths.tracks = rows;
 
-        let mut stmt = db(
-            conn.prepare(
-                "SELECT id, artwork_path FROM discovery_releases WHERE artwork_path IS NOT NULL",
-            ),
-        )?;
-        let rows = db(
-            db(stmt.query_map([], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let mut stmt = db(conn.prepare(
+            "SELECT id, artwork_path FROM discovery_releases WHERE artwork_path IS NOT NULL",
+        ))?;
+        let rows = db(db(stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         drop(stmt);
         paths.releases = rows;
 
@@ -1078,9 +1031,9 @@ impl BackupRepository for SqliteBackupRepository {
         }
 
         if !release_ids.is_empty() {
-            let mut update = db(conn.prepare(
-                "UPDATE discovery_releases SET artwork_path = NULL WHERE id = ?1",
-            ))?;
+            let mut update = db(
+                conn.prepare("UPDATE discovery_releases SET artwork_path = NULL WHERE id = ?1")
+            )?;
             for id in release_ids {
                 db(update.execute(params![id]))?;
             }

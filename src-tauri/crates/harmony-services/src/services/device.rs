@@ -476,81 +476,77 @@ fn reformat_device_validated(mount_point: &str, volume_name: &str) -> harmony_po
 
 #[cfg(target_os = "macos")]
 fn reformat_device_macos(mount_point: &str, volume_name: &str) -> harmony_ports::Result<()> {
-        // Get disk identifier from mount point
-        let disk_id = get_disk_identifier_macos(mount_point).map_err(PortError::from)?;
+    // Get disk identifier from mount point
+    let disk_id = get_disk_identifier_macos(mount_point).map_err(PortError::from)?;
 
-        log::info!("Requesting authorization to reformat {disk_id}");
+    log::info!("Requesting authorization to reformat {disk_id}");
 
-        // Use osascript with administrator privileges - this shows the modern Touch ID dialog
-        // because AppleScript is Apple-signed. MBR partition scheme is used for maximum
-        // compatibility with DJ equipment.
-        let script = format!(
-            r#"do shell script "/usr/sbin/diskutil eraseDisk FAT32 '{volume_name}' MBR {disk_id}" with administrator privileges"#
-        );
+    // Use osascript with administrator privileges - this shows the modern Touch ID dialog
+    // because AppleScript is Apple-signed. MBR partition scheme is used for maximum
+    // compatibility with DJ equipment.
+    let script = format!(
+        r#"do shell script "/usr/sbin/diskutil eraseDisk FAT32 '{volume_name}' MBR {disk_id}" with administrator privileges"#
+    );
 
-        let output = Command::new("osascript")
-            .arg("-e")
-            .arg(&script)
-            .output()
-            .map_err(|e| PortError::Device(format!("Failed to execute osascript: {e}")))?;
+    let output = Command::new("osascript")
+        .arg("-e")
+        .arg(&script)
+        .output()
+        .map_err(|e| PortError::Device(format!("Failed to execute osascript: {e}")))?;
 
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
 
-            // User cancellation returns error -128
-            if stderr.contains("-128") || stderr.contains("User canceled") {
-                return Err(PortError::Device(
-                    "Operation cancelled by user".to_string(),
-                ));
-            }
-
-            return Err(PortError::Device(format!(
-                "Failed to reformat device: {}",
-                stderr.trim()
-            )));
+        // User cancellation returns error -128
+        if stderr.contains("-128") || stderr.contains("User canceled") {
+            return Err(PortError::Device("Operation cancelled by user".to_string()));
         }
 
-        log::info!("Successfully reformatted device at: {mount_point}");
-        Ok(())
+        return Err(PortError::Device(format!(
+            "Failed to reformat device: {}",
+            stderr.trim()
+        )));
     }
+
+    log::info!("Successfully reformatted device at: {mount_point}");
+    Ok(())
+}
 
 #[cfg(target_os = "linux")]
 fn reformat_device_linux(mount_point: &str, volume_name: &str) -> harmony_ports::Result<()> {
-        // Get device path from mount point
-        let device_path = get_device_path_linux(mount_point).map_err(PortError::from)?;
+    // Get device path from mount point
+    let device_path = get_device_path_linux(mount_point).map_err(PortError::from)?;
 
-        // Unmount the device first
-        let unmount_output = Command::new("umount")
-            .arg(mount_point)
-            .output()
-            .map_err(|e| PortError::Device(format!("Failed to unmount: {e}")))?;
+    // Unmount the device first
+    let unmount_output = Command::new("umount")
+        .arg(mount_point)
+        .output()
+        .map_err(|e| PortError::Device(format!("Failed to unmount: {e}")))?;
 
-        if !unmount_output.status.success() {
-            let stderr = String::from_utf8_lossy(&unmount_output.stderr);
-            if stderr.contains("busy") {
-                return Err(PortError::Device(
-                    "Device is busy. Close any applications using it and try again.".to_string(),
-                ));
-            }
-            return Err(PortError::Device(format!("Failed to unmount: {stderr}")));
+    if !unmount_output.status.success() {
+        let stderr = String::from_utf8_lossy(&unmount_output.stderr);
+        if stderr.contains("busy") {
+            return Err(PortError::Device(
+                "Device is busy. Close any applications using it and try again.".to_string(),
+            ));
         }
+        return Err(PortError::Device(format!("Failed to unmount: {stderr}")));
+    }
 
-        // Format with mkfs.vfat using pkexec for privilege elevation
-        let output = Command::new("pkexec")
-            .args(["mkfs.vfat", "-F", "32", "-n", volume_name, &device_path])
-            .output()
-            .map_err(|e| PortError::Device(format!("Failed to run mkfs.vfat: {e}")))?;
+    // Format with mkfs.vfat using pkexec for privilege elevation
+    let output = Command::new("pkexec")
+        .args(["mkfs.vfat", "-F", "32", "-n", volume_name, &device_path])
+        .output()
+        .map_err(|e| PortError::Device(format!("Failed to run mkfs.vfat: {e}")))?;
 
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            // Check for user cancellation
-            if stderr.contains("dismissed") || stderr.contains("Not authorized") {
-                return Err(PortError::Device(
-                    "Operation cancelled by user".to_string(),
-                ));
-            }
-            return Err(PortError::Device(format!("Failed to reformat: {stderr}")));
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        // Check for user cancellation
+        if stderr.contains("dismissed") || stderr.contains("Not authorized") {
+            return Err(PortError::Device("Operation cancelled by user".to_string()));
         }
+        return Err(PortError::Device(format!("Failed to reformat: {stderr}")));
+    }
 
     log::info!("Successfully reformatted device at: {mount_point}");
     Ok(())
@@ -617,7 +613,11 @@ mod fake_tests {
         let port = FakeDevicePort::with_devices(vec![device("a"), device("b")]);
         let service = DeviceService::with_port(port);
 
-        let ids: Vec<_> = service.get_removable_devices().iter().map(|d| d.id.clone()).collect();
+        let ids: Vec<_> = service
+            .get_removable_devices()
+            .iter()
+            .map(|d| d.id.clone())
+            .collect();
         assert_eq!(ids, ["a", "b"]);
     }
 
@@ -645,7 +645,10 @@ mod fake_tests {
         );
 
         let error = service.reformat_device("/media/a", "!!!").unwrap_err();
-        assert_eq!(error.to_string(), "Device error: Volume name contains no valid characters");
+        assert_eq!(
+            error.to_string(),
+            "Device error: Volume name contains no valid characters"
+        );
         assert_eq!(port.reformatted.lock().unwrap().len(), 1);
     }
 }

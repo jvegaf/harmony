@@ -207,10 +207,7 @@ mod tests {
             ["r2-t0", "r1-t0", "r1-t1"],
             "release order, then track order"
         );
-        assert_eq!(
-            rows.iter().map(|(_, p)| *p).collect::<Vec<_>>(),
-            [0, 1, 2]
-        );
+        assert_eq!(rows.iter().map(|(_, p)| *p).collect::<Vec<_>>(), [0, 1, 2]);
         assert_eq!(ledger_count(&conn), 0);
     }
 

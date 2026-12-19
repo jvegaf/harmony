@@ -75,8 +75,10 @@ impl TaggerProvider for TraxSourceProvider {
 /// fetched first into a cookie jar, otherwise the search endpoint returns `403`
 /// because the Cloudflare session cookie is missing.
 async fn fetch_search_html(term: &str) -> Result<String> {
-    let jar =
-        std::env::temp_dir().join(format!("harmony-traxsource-{}.cookies", uuid::Uuid::new_v4()));
+    let jar = std::env::temp_dir().join(format!(
+        "harmony-traxsource-{}.cookies",
+        uuid::Uuid::new_v4()
+    ));
 
     // Warm-up: capture the Cloudflare session cookie into the jar. The body is
     // discarded; only the exit status matters.

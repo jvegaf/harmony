@@ -9,10 +9,14 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
-use harmony_domain::{DiscoveryFilter, DiscoveryRelease, DiscoveryReleaseCreate, DiscoveryReleaseUpdate, DiscoveryTrackCreate};
+use harmony_domain::{
+    DiscoveryFilter, DiscoveryRelease, DiscoveryReleaseCreate, DiscoveryReleaseUpdate,
+    DiscoveryTrackCreate,
+};
 use harmony_ports::{
     CachedStream, DiscoveryFetchedTrack, DiscoveryFileSystem, DiscoveryRepository, HttpClient,
-    HttpRequest, HttpResponse, PortError, Result, SettingValue, SettingsRepository, StreamCacheEntry,
+    HttpRequest, HttpResponse, PortError, Result, SettingValue, SettingsRepository,
+    StreamCacheEntry,
 };
 
 use super::streams::extract_bandcamp_streams_with;
@@ -57,7 +61,9 @@ impl HttpClient for FakeHttpClient {
                 .unwrap()
                 .get(&request.url)
                 .cloned()
-                .ok_or_else(|| PortError::Discovery(format!("no fake response for {}", request.url)))
+                .ok_or_else(|| {
+                    PortError::Discovery(format!("no fake response for {}", request.url))
+                })
         })
     }
 }
@@ -97,10 +103,17 @@ impl DiscoveryFileSystem for FakeFileSystem {
         Ok(())
     }
     fn metadata_len(&self, path: &Path) -> Option<u64> {
-        self.files.lock().unwrap().get(path).map(|bytes| bytes.len() as u64)
+        self.files
+            .lock()
+            .unwrap()
+            .get(path)
+            .map(|bytes| bytes.len() as u64)
     }
     fn write(&self, path: &Path, bytes: &[u8]) -> Result<()> {
-        self.files.lock().unwrap().insert(path.to_path_buf(), bytes.to_vec());
+        self.files
+            .lock()
+            .unwrap()
+            .insert(path.to_path_buf(), bytes.to_vec());
         Ok(())
     }
     fn read(&self, path: &Path) -> Option<Vec<u8>> {
@@ -186,9 +199,19 @@ impl DiscoveryRepository for FakeRepository {
         clear_artwork_cache() -> Result<()>;
     }
 
-    fn cached_stream(&self, release_id: &str, position: i32, _now: &str) -> Result<Option<CachedStream>> {
+    fn cached_stream(
+        &self,
+        release_id: &str,
+        position: i32,
+        _now: &str,
+    ) -> Result<Option<CachedStream>> {
         self.calls.lock().unwrap().push("cached_stream".to_string());
-        Ok(self.cached.lock().unwrap().get(&(release_id.to_string(), position)).cloned())
+        Ok(self
+            .cached
+            .lock()
+            .unwrap()
+            .get(&(release_id.to_string(), position))
+            .cloned())
     }
 
     fn cache_streams(&self, release_id: &str, streams: &[StreamCacheEntry]) -> Result<()> {
@@ -207,13 +230,22 @@ impl DiscoveryRepository for FakeRepository {
     }
 
     fn invalidate_stream_cache(&self, release_id: &str) -> Result<()> {
-        self.calls.lock().unwrap().push("invalidate_stream_cache".to_string());
-        self.cached.lock().unwrap().retain(|(id, _), _| id != release_id);
+        self.calls
+            .lock()
+            .unwrap()
+            .push("invalidate_stream_cache".to_string());
+        self.cached
+            .lock()
+            .unwrap()
+            .retain(|(id, _), _| id != release_id);
         Ok(())
     }
 
     fn delete_audio_cache_entries_for_release(&self, release_id: &str) -> Result<()> {
-        self.calls.lock().unwrap().push("delete_audio_cache_entries_for_release".to_string());
+        self.calls
+            .lock()
+            .unwrap()
+            .push("delete_audio_cache_entries_for_release".to_string());
         let _ = release_id;
         Ok(())
     }
@@ -261,10 +293,17 @@ fn stream_cache_purge_uses_the_fake_filesystem_and_repository() {
     let cache_dir = PathBuf::from("/fake/app-data/discovery/streams");
     files.write(&cache_dir.join("rel_1"), b"audio").unwrap();
 
-    let service = service_with_fakes(repo.clone(), files.clone(), Arc::new(FakeHttpClient::default()));
+    let service = service_with_fakes(
+        repo.clone(),
+        files.clone(),
+        Arc::new(FakeHttpClient::default()),
+    );
     service.delete_cached_audio_files("rel").unwrap();
 
-    assert!(!files.exists(&cache_dir.join("rel_1")), "the fake cache file was removed");
+    assert!(
+        !files.exists(&cache_dir.join("rel_1")),
+        "the fake cache file was removed"
+    );
     assert!(
         repo.calls
             .lock()
@@ -303,5 +342,9 @@ fn repository_fake_round_trips_cached_streams_without_a_database() {
 
     assert_eq!(cached.stream_url, "https://cdn.example.com/x");
     assert_eq!(cached.proxy_ua.as_deref(), Some("agent"));
-    assert!(repo.calls.lock().unwrap().contains(&"cached_stream".to_string()));
+    assert!(repo
+        .calls
+        .lock()
+        .unwrap()
+        .contains(&"cached_stream".to_string()));
 }

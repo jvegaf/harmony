@@ -714,7 +714,10 @@ mod tests {
         assert!(dir.join("harmony.db").exists(), "main file adopted");
         assert!(dir.join("harmony.db-wal").exists(), "WAL sidecar adopted");
         assert!(dir.join("harmony.db-shm").exists(), "SHM sidecar adopted");
-        assert!(!dir.join("crate.db").exists(), "legacy main moved, not copied");
+        assert!(
+            !dir.join("crate.db").exists(),
+            "legacy main moved, not copied"
+        );
         assert!(!dir.join("crate.db-wal").exists());
         assert!(!dir.join("crate.db-shm").exists());
         assert_eq!(

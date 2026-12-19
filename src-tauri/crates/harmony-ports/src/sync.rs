@@ -52,7 +52,8 @@ impl SyncRepository for Arc<dyn SyncRepository> {
         playlist_ids: &[String],
         now: &str,
     ) -> Result<()> {
-        self.as_ref().update_last_sync_at(device_id, playlist_ids, now)
+        self.as_ref()
+            .update_last_sync_at(device_id, playlist_ids, now)
     }
 
     fn get_playlists_containing_track(&self, track_id: &str) -> Result<Vec<String>> {

@@ -67,7 +67,10 @@ mod fake_tests {
         }
 
         fn set_playback(&self, status: PlaybackStatus, progress: Option<Duration>) {
-            self.calls.lock().unwrap().push(format!("play:{status:?}:{progress:?}"));
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("play:{status:?}:{progress:?}"));
         }
 
         fn clear(&self) {
@@ -91,7 +94,10 @@ mod fake_tests {
 
         let calls = calls.lock().unwrap();
         assert_eq!(calls.len(), 3);
-        assert_eq!(calls[0], "meta:Some(\"Track\"):Some(\"file:///cover.webp\")");
+        assert_eq!(
+            calls[0],
+            "meta:Some(\"Track\"):Some(\"file:///cover.webp\")"
+        );
         assert!(calls[1].starts_with("play:Playing:Some(1.5s)"));
         assert_eq!(calls[2], "clear");
     }

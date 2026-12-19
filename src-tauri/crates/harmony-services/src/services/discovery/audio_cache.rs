@@ -146,15 +146,14 @@ impl DiscoveryService {
                 .is_some_and(|name| name.starts_with(&prefix));
             if is_match {
                 if let Err(e) = self.files.remove_file(&path) {
-                    log::warn!(
-                        "Failed to delete cached audio file {}: {e}",
-                        path.display()
-                    );
+                    log::warn!("Failed to delete cached audio file {}: {e}", path.display());
                 }
             }
         }
 
-        Ok(self.repo.delete_audio_cache_entries_for_release(release_id)?)
+        Ok(self
+            .repo
+            .delete_audio_cache_entries_for_release(release_id)?)
     }
 
     /// Per-release cache state for the "downloaded for offline" indicator:
@@ -192,10 +191,7 @@ impl DiscoveryService {
         for path in self.files.read_dir_files(&cache_dir) {
             if self.files.is_file(&path) {
                 if let Err(e) = self.files.remove_file(&path) {
-                    log::warn!(
-                        "Failed to delete cached audio file {}: {e}",
-                        path.display()
-                    );
+                    log::warn!("Failed to delete cached audio file {}: {e}", path.display());
                 }
             }
         }

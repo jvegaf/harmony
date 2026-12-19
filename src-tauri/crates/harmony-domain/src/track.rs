@@ -53,7 +53,12 @@ pub struct Track {
 
     // Track color (Rekordbox-compatible). Stored as text in Rust; the frontend's
     // closed palette is preserved in the generated contract.
-    #[cfg_attr(feature = "ts", ts(type = "'pink' | 'red' | 'orange' | 'yellow' | 'green' | 'aqua' | 'blue' | 'purple' | null"))]
+    #[cfg_attr(
+        feature = "ts",
+        ts(
+            type = "'pink' | 'red' | 'orange' | 'yellow' | 'green' | 'aqua' | 'blue' | 'purple' | null"
+        )
+    )]
     pub color: Option<String>,
 
     // Cloud sync: library root association

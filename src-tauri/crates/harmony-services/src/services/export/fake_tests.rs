@@ -295,12 +295,7 @@ fn failed_copy_commits_no_device_track() {
     let track = track_with_unsafe_names("1");
 
     let steps = service
-        .plan_copy(
-            "/mnt/usb",
-            &[track],
-            "usb-1",
-            "2024-01-01T00:00:00Z",
-        )
+        .plan_copy("/mnt/usb", &[track], "usb-1", "2024-01-01T00:00:00Z")
         .unwrap();
     let mut progress = ExportProgress::new(1, 1_024);
     let copied = service

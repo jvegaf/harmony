@@ -59,8 +59,9 @@ impl CheckpointService {
     }
 
     fn to_row(checkpoint: &ExportCheckpoint) -> Result<CheckpointRow> {
-        let state_json = serde_json::to_string(&checkpoint.state)
-            .map_err(|e| crate::error::HarmonyError::Export(format!("Failed to serialize state: {e}")))?;
+        let state_json = serde_json::to_string(&checkpoint.state).map_err(|e| {
+            crate::error::HarmonyError::Export(format!("Failed to serialize state: {e}"))
+        })?;
         let playlist_ids_json = serde_json::to_string(&checkpoint.playlist_ids).map_err(|e| {
             crate::error::HarmonyError::Export(format!("Failed to serialize playlist_ids: {e}"))
         })?;
@@ -91,17 +92,16 @@ impl CheckpointService {
         let state: CheckpointState = serde_json::from_str(&row.state_json).map_err(|e| {
             crate::error::HarmonyError::Export(format!("Failed to parse state: {e}"))
         })?;
-        let playlist_ids: Vec<String> = serde_json::from_str(&row.playlist_ids_json).map_err(|e| {
-            crate::error::HarmonyError::Export(format!("Failed to parse playlist_ids: {e}"))
-        })?;
-        let tracks_completed: Vec<String> =
-            serde_json::from_str(&row.tracks_completed_json).map_err(|e| {
-                crate::error::HarmonyError::Export(format!(
-                    "Failed to parse tracks_completed: {e}"
-                ))
+        let playlist_ids: Vec<String> =
+            serde_json::from_str(&row.playlist_ids_json).map_err(|e| {
+                crate::error::HarmonyError::Export(format!("Failed to parse playlist_ids: {e}"))
             })?;
-        let tracks_failed: Vec<(String, String)> =
-            serde_json::from_str(&row.tracks_failed_json).map_err(|e| {
+        let tracks_completed: Vec<String> = serde_json::from_str(&row.tracks_completed_json)
+            .map_err(|e| {
+                crate::error::HarmonyError::Export(format!("Failed to parse tracks_completed: {e}"))
+            })?;
+        let tracks_failed: Vec<(String, String)> = serde_json::from_str(&row.tracks_failed_json)
+            .map_err(|e| {
                 crate::error::HarmonyError::Export(format!("Failed to parse tracks_failed: {e}"))
             })?;
 
@@ -139,9 +139,9 @@ impl CheckpointService {
 
     /// Mark a track as completed in a checkpoint
     pub fn mark_track_completed(&self, checkpoint_id: &str, track_id: &str) -> Result<()> {
-        let mut checkpoint = self
-            .get_checkpoint_by_id(checkpoint_id)?
-            .ok_or_else(|| crate::error::HarmonyError::Export("Checkpoint not found".to_string()))?;
+        let mut checkpoint = self.get_checkpoint_by_id(checkpoint_id)?.ok_or_else(|| {
+            crate::error::HarmonyError::Export("Checkpoint not found".to_string())
+        })?;
 
         if !checkpoint.tracks_completed.contains(&track_id.to_string()) {
             checkpoint.tracks_completed.push(track_id.to_string());
@@ -158,9 +158,9 @@ impl CheckpointService {
         track_id: &str,
         error: &str,
     ) -> Result<()> {
-        let mut checkpoint = self
-            .get_checkpoint_by_id(checkpoint_id)?
-            .ok_or_else(|| crate::error::HarmonyError::Export("Checkpoint not found".to_string()))?;
+        let mut checkpoint = self.get_checkpoint_by_id(checkpoint_id)?.ok_or_else(|| {
+            crate::error::HarmonyError::Export("Checkpoint not found".to_string())
+        })?;
 
         checkpoint
             .tracks_failed
@@ -172,9 +172,9 @@ impl CheckpointService {
 
     /// Update the checkpoint state
     pub fn update_state(&self, checkpoint_id: &str, state: CheckpointState) -> Result<()> {
-        let mut checkpoint = self
-            .get_checkpoint_by_id(checkpoint_id)?
-            .ok_or_else(|| crate::error::HarmonyError::Export("Checkpoint not found".to_string()))?;
+        let mut checkpoint = self.get_checkpoint_by_id(checkpoint_id)?.ok_or_else(|| {
+            crate::error::HarmonyError::Export("Checkpoint not found".to_string())
+        })?;
 
         checkpoint.state = state;
         checkpoint.last_updated_at = Utc::now().to_rfc3339();

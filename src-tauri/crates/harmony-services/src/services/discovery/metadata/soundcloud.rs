@@ -265,10 +265,7 @@ pub(super) async fn fetch_soundcloud(
     fetch_soundcloud_oembed(client, url).await
 }
 
-async fn fetch_soundcloud_oembed(
-    client: &dyn HttpClient,
-    url: &str,
-) -> Result<FetchedMetadata> {
+async fn fetch_soundcloud_oembed(client: &dyn HttpClient, url: &str) -> Result<FetchedMetadata> {
     let oembed_url = format!("https://soundcloud.com/oembed?url={url}&format=json");
     let response = client
         .send(HttpRequest::get(oembed_url))
@@ -379,7 +376,9 @@ pub(super) async fn scan_soundcloud_page(
                 .query("client_id", &client_id),
         )
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to resolve SoundCloud profile: {e}")))?;
+        .map_err(|e| {
+            HarmonyError::Discovery(format!("Failed to resolve SoundCloud profile: {e}"))
+        })?;
     if resolve_resp.status() == 429 {
         return Err(HarmonyError::Discovery(
             "SoundCloud rate limit exceeded (429)".into(),

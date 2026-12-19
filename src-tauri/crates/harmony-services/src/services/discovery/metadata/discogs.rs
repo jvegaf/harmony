@@ -123,8 +123,9 @@ async fn discogs_api_get(client: &dyn HttpClient, url: &str) -> Result<serde_jso
         )));
     }
 
-    let body: serde_json::Value = serde_json::from_slice(&response.body)
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to parse Discogs API response: {e}")))?;
+    let body: serde_json::Value = serde_json::from_slice(&response.body).map_err(|e| {
+        HarmonyError::Discovery(format!("Failed to parse Discogs API response: {e}"))
+    })?;
 
     if let Some(msg) = body.get("message").and_then(|m| m.as_str()) {
         return Err(HarmonyError::Discovery(format!("Discogs API error: {msg}")));
@@ -234,7 +235,9 @@ pub(super) async fn fetch_discogs(client: &dyn HttpClient, url: &str) -> Result<
 
             resp.get("main_release")
                 .and_then(|v| v.as_u64())
-                .ok_or_else(|| HarmonyError::Discovery("Discogs master has no main_release".into()))?
+                .ok_or_else(|| {
+                    HarmonyError::Discovery("Discogs master has no main_release".into())
+                })?
         }
     };
 

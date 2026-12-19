@@ -41,7 +41,9 @@ pub enum AudioCommand {
     SetSpeed(f32),
     SetDevice(Option<String>),
     /// The output device backing stream generation `epoch` disappeared.
-    HandleDeviceLost { epoch: u64 },
+    HandleDeviceLost {
+        epoch: u64,
+    },
     /// The system default output device changed while following it.
     DefaultDeviceChanged,
     GetState,

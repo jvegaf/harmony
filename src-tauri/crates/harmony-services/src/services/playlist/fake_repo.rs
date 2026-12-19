@@ -25,11 +25,18 @@ impl FakePlaylistRepository {
     }
 
     pub(super) fn service(tracks: Vec<Track>) -> PlaylistService {
-        PlaylistService::new(std::sync::Arc::new(Self::with_tracks(tracks)) as std::sync::Arc<dyn PlaylistRepository>)
+        PlaylistService::new(std::sync::Arc::new(Self::with_tracks(tracks))
+            as std::sync::Arc<dyn PlaylistRepository>)
     }
 
     fn stored(&self, id: &str) -> Option<Playlist> {
-        let mut playlist = self.playlists.lock().unwrap().iter().find(|p| p.id == id).cloned()?;
+        let mut playlist = self
+            .playlists
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|p| p.id == id)
+            .cloned()?;
         playlist.track_count = self
             .members
             .lock()
@@ -58,7 +65,11 @@ impl PlaylistRepository for FakePlaylistRepository {
                 .filter(|(pid, _, _)| pid == &playlist.id)
                 .count() as i32;
         }
-        rows.sort_by(|a, b| a.sort_order.cmp(&b.sort_order).then_with(|| a.name.cmp(&b.name)));
+        rows.sort_by(|a, b| {
+            a.sort_order
+                .cmp(&b.sort_order)
+                .then_with(|| a.name.cmp(&b.name))
+        });
         Ok(rows)
     }
 
@@ -74,9 +85,10 @@ impl PlaylistRepository for FakePlaylistRepository {
     }
 
     fn get_playlist(&self, id: &str) -> PortResult<Playlist> {
-        self.stored(id).ok_or(harmony_ports::PortError::InvalidOperation(format!(
-            "missing playlist {id}"
-        )))
+        self.stored(id)
+            .ok_or(harmony_ports::PortError::InvalidOperation(format!(
+                "missing playlist {id}"
+            )))
     }
 
     fn find_conflict(
@@ -90,9 +102,7 @@ impl PlaylistRepository for FakePlaylistRepository {
             .lock()
             .unwrap()
             .iter()
-            .find(|p| {
-                p.name == name && p.parent_id.as_deref() == parent_id && p.id != exclude_id
-            })
+            .find(|p| p.name == name && p.parent_id.as_deref() == parent_id && p.id != exclude_id)
             .cloned())
     }
 
@@ -135,9 +145,11 @@ impl PlaylistRepository for FakePlaylistRepository {
         is_folder: bool,
         context: &str,
     ) -> PortResult<Playlist> {
-        if let Some(existing) = self.playlists.lock().unwrap().iter().find(|p| {
-            p.name == name && p.parent_id.as_deref() == parent_id && p.context == context
-        }) {
+        if let Some(existing) =
+            self.playlists.lock().unwrap().iter().find(|p| {
+                p.name == name && p.parent_id.as_deref() == parent_id && p.context == context
+            })
+        {
             return Ok(existing.clone());
         }
         self.create_playlist(name, parent_id, is_folder, context)

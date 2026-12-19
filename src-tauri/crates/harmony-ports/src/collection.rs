@@ -6,9 +6,7 @@
 
 use std::collections::HashSet;
 
-use harmony_domain::{
-    CollectionAccount, CollectionItem, FollowHealth, ScrapedCollectionItem,
-};
+use harmony_domain::{CollectionAccount, CollectionItem, FollowHealth, ScrapedCollectionItem};
 
 use crate::error::Result;
 use crate::follow::WatchGateState;

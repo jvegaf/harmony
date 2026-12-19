@@ -12,8 +12,8 @@ use harmony_domain::{
     FollowHealth, ScrapedCollectionItem,
 };
 use harmony_ports::{
-    AccountToRefresh, CollectionRepository, ItemRows, LibraryTrackRow, OwnedItemRow,
-    OwnershipRows, PortError, Result, TrackMatchRow, WatchGateState,
+    AccountToRefresh, CollectionRepository, ItemRows, LibraryTrackRow, OwnedItemRow, OwnershipRows,
+    PortError, Result, TrackMatchRow, WatchGateState,
 };
 use rusqlite::{Connection, OptionalExtension};
 
@@ -166,8 +166,8 @@ impl CollectionRepository for SqliteCollectionRepository {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
         let sql = format!("{ACCOUNT_SELECT} ORDER BY ca.date_added");
         let mut stmt = db(conn.prepare(&sql))?;
-        let rows = db(stmt.query_map([], map_account_row))?
-            .collect::<std::result::Result<Vec<_>, _>>();
+        let rows =
+            db(stmt.query_map([], map_account_row))?.collect::<std::result::Result<Vec<_>, _>>();
         db(rows)
     }
 
@@ -279,11 +279,11 @@ impl CollectionRepository for SqliteCollectionRepository {
             "SELECT dt.id, dt.release_id, dt.name, dt.url, dr.url \
              FROM discovery_tracks dt JOIN discovery_releases dr ON dr.id = dt.release_id",
         ))?;
-        let track_rows = db(tracks.query_map([], map_track_row))?
-            .collect::<std::result::Result<Vec<_>, _>>();
+        let track_rows =
+            db(tracks.query_map([], map_track_row))?.collect::<std::result::Result<Vec<_>, _>>();
         let mut items = db(conn.prepare(ITEM_SELECT))?;
-        let item_rows = db(items.query_map([], map_item_row))?
-            .collect::<std::result::Result<Vec<_>, _>>();
+        let item_rows =
+            db(items.query_map([], map_item_row))?.collect::<std::result::Result<Vec<_>, _>>();
         Ok(ItemRows {
             items: db(item_rows)?,
             tracks: db(track_rows)?,

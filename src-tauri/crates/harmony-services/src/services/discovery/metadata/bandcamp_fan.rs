@@ -181,9 +181,10 @@ struct CollectionItemsRequest<'a> {
 
 /// Fetch a fan page and parse its profile + first collection batch.
 pub async fn fetch_fan_page(client: &dyn HttpClient, url: &str) -> Result<FanPage> {
-    let response = client.send(HttpRequest::get(url)).await.map_err(|e| {
-        HarmonyError::Discovery(format!("Failed to fetch Bandcamp fan page: {e}"))
-    })?;
+    let response = client
+        .send(HttpRequest::get(url))
+        .await
+        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch Bandcamp fan page: {e}")))?;
 
     if response.status() == 429 {
         return Err(HarmonyError::Discovery(
@@ -200,7 +201,9 @@ pub async fn fetch_fan_page(client: &dyn HttpClient, url: &str) -> Result<FanPag
     let html = response.text();
 
     let blob = extract_pagedata_blob(&html).ok_or_else(|| {
-        HarmonyError::Discovery("No collection data found — is this a Bandcamp fan page URL?".into())
+        HarmonyError::Discovery(
+            "No collection data found — is this a Bandcamp fan page URL?".into(),
+        )
     })?;
     let page = parse_fan_pagedata(&blob)?;
 
@@ -228,7 +231,9 @@ pub async fn fetch_collection_batch(
     let response = client
         .send(HttpRequest::post(FAN_COLLECTION_API_URL, body))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch Bandcamp collection: {e}")))?;
+        .map_err(|e| {
+            HarmonyError::Discovery(format!("Failed to fetch Bandcamp collection: {e}"))
+        })?;
 
     if response.status() == 429 {
         return Err(HarmonyError::Discovery(

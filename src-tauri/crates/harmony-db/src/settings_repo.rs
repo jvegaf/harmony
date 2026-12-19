@@ -5,7 +5,6 @@ use std::sync::{Arc, Mutex};
 use harmony_ports::{PortError, Result, SettingValue, SettingsRepository};
 use rusqlite::{Connection, OptionalExtension};
 
-
 /// Adapts the app's shared SQLite connection to the settings port.
 pub struct SqliteSettingsRepository {
     conn: Arc<Mutex<Connection>>,
@@ -21,7 +20,9 @@ impl SettingsRepository for SqliteSettingsRepository {
     fn read_setting(&self, key: &str) -> Result<Option<SettingValue>> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
         let value = conn
-            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| row.get(0))
+            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
+                row.get(0)
+            })
             .optional()
             .map_err(|e| PortError::Database(e.to_string()))?;
         if value.is_some() {

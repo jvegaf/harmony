@@ -8,11 +8,11 @@ pub mod device_library_plus;
 pub mod sync_diff;
 
 pub mod adapters;
-#[cfg(test)]
-mod fake_tests;
 mod cleanup;
 mod collection;
 mod copy;
+#[cfg(test)]
+mod fake_tests;
 mod generation;
 mod helpers;
 mod orchestration;

@@ -467,7 +467,10 @@ async fn sample_http_handler_inner(
 ) -> Result<axum::http::Response<axum::body::Body>> {
     // Resolve the registered URL first - an unknown key is a 404, not a proxy attempt.
     let remote_url = {
-        let samples = state.samples.lock().map_err(|_| HarmonyError::LockPoisoned)?;
+        let samples = state
+            .samples
+            .lock()
+            .map_err(|_| HarmonyError::LockPoisoned)?;
         samples.get(key).cloned()
     };
     let Some(remote_url) = remote_url else {

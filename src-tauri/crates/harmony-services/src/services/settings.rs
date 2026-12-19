@@ -36,45 +36,51 @@ impl SettingsService {
     }
 
     pub fn get_settings(&self) -> Result<AppSettings> {
-
         let theme_default = Theme::default();
 
         let theme = self
-            .repo.read_setting("theme")?
+            .repo
+            .read_setting("theme")?
             .and_then(|v| v.parse().ok())
             .unwrap_or(theme_default);
 
         let accent_default = AccentColor::default();
 
         let accent_color = self
-            .repo.read_setting("accent_color")?
+            .repo
+            .read_setting("accent_color")?
             .and_then(|v| v.parse().ok())
             .unwrap_or(accent_default);
 
         let font = self
-            .repo.read_setting("font")?
+            .repo
+            .read_setting("font")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let audio_device = self.repo.read_setting("audio_device")?;
 
         let language = self
-            .repo.read_setting("language")?
+            .repo
+            .read_setting("language")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let key_notation_format = self
-            .repo.read_setting("key_notation_format")?
+            .repo
+            .read_setting("key_notation_format")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let library_organization = self
-            .repo.read_setting("library_organization")?
+            .repo
+            .read_setting("library_organization")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let date_format = self
-            .repo.read_setting("date_format")?
+            .repo
+            .read_setting("date_format")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
@@ -83,76 +89,90 @@ impl SettingsService {
 
         // Default to true if not set (enabled by default)
         let auto_analyze_on_import = self
-            .repo.read_setting("auto_analyze_on_import")?
+            .repo
+            .read_setting("auto_analyze_on_import")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         // Default to false if not set (disabled by default)
         let auto_sync_on_connect = self
-            .repo.read_setting("auto_sync_on_connect")?
+            .repo
+            .read_setting("auto_sync_on_connect")?
             .map(|v| v == "true")
             .unwrap_or(false);
 
         let auto_sync_on_change = self
-            .repo.read_setting("auto_sync_on_change")?
+            .repo
+            .read_setting("auto_sync_on_change")?
             .map(|v| v == "true")
             .unwrap_or(false);
 
         let continuous_playback = self
-            .repo.read_setting("continuous_playback")?
+            .repo
+            .read_setting("continuous_playback")?
             .map(|v| v == "true")
             .unwrap_or(true);
 
         let auto_fetch_metadata = self
-            .repo.read_setting("auto_fetch_metadata")?
+            .repo
+            .read_setting("auto_fetch_metadata")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         let transfer_tags_on_import = self
-            .repo.read_setting("transfer_tags_on_import")?
+            .repo
+            .read_setting("transfer_tags_on_import")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         let remove_release_after_import = self
-            .repo.read_setting("remove_release_after_import")?
+            .repo
+            .read_setting("remove_release_after_import")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         let follow_check_cadence = self
-            .repo.read_setting("follow_check_cadence")?
+            .repo
+            .read_setting("follow_check_cadence")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let collection_refresh_cadence = self
-            .repo.read_setting("collection_refresh_cadence")?
+            .repo
+            .read_setting("collection_refresh_cadence")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let auto_follow_on_import = self
-            .repo.read_setting("auto_follow_on_import")?
+            .repo
+            .read_setting("auto_follow_on_import")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
         let release_day_reminders = self
-            .repo.read_setting("release_day_reminders")?
+            .repo
+            .read_setting("release_day_reminders")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         let new_releases_summary = self
-            .repo.read_setting("new_releases_summary")?
+            .repo
+            .read_setting("new_releases_summary")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
         // Parse ignored device IDs from JSON array, default to empty
         let ignored_device_ids = self
-            .repo.read_setting("ignored_device_ids")?
+            .repo
+            .read_setting("ignored_device_ids")?
             .and_then(|v| serde_json::from_str(&v).ok())
             .unwrap_or_default();
 
         let last_backup_at = self.repo.read_setting("last_backup_at")?;
 
         let backup_frequency = self
-            .repo.read_setting("backup_frequency")?
+            .repo
+            .read_setting("backup_frequency")?
             .and_then(|v| v.parse().ok())
             .unwrap_or_default();
 
@@ -175,13 +195,15 @@ impl SettingsService {
         // Device-local cache-size caps (MB) for the discovery audio + artwork caches. Read
         // directly by the cache LRU sweeps; surfaced here so the settings UI shows the value.
         let discovery_audio_cache_limit_mb = self
-            .repo.read_setting("discovery_audio_cache_limit_mb")?
+            .repo
+            .read_setting("discovery_audio_cache_limit_mb")?
             .and_then(|v| v.parse().ok())
             .filter(|mb: &i64| *mb > 0)
             .unwrap_or(500);
 
         let discovery_artwork_cache_limit_mb = self
-            .repo.read_setting("discovery_artwork_cache_limit_mb")?
+            .repo
+            .read_setting("discovery_artwork_cache_limit_mb")?
             .and_then(|v| v.parse().ok())
             .filter(|mb: &i64| *mb > 0)
             .unwrap_or(250);
@@ -192,13 +214,15 @@ impl SettingsService {
         let tagger_weights = self.repo.read_setting("tagger_weights")?;
 
         let tagger_auto_apply_threshold = self
-            .repo.read_setting("tagger_auto_apply_threshold")?
+            .repo
+            .read_setting("tagger_auto_apply_threshold")?
             .and_then(|v| v.parse::<f64>().ok())
             .filter(|v| *v >= 0.0 && *v <= 1.0)
             .unwrap_or(0.95);
 
         let tagger_auto_apply_enabled = self
-            .repo.read_setting("tagger_auto_apply_enabled")?
+            .repo
+            .read_setting("tagger_auto_apply_enabled")?
             .map(|v| v != "false")
             .unwrap_or(true);
 
@@ -207,7 +231,8 @@ impl SettingsService {
         // value falls back to an empty map, which the command layer reads as
         // "every provider enabled".
         let tagger_providers_enabled = self
-            .repo.read_setting("tagger_providers_enabled")?
+            .repo
+            .read_setting("tagger_providers_enabled")?
             .and_then(|v| serde_json::from_str(&v).ok())
             .unwrap_or_default();
 
@@ -263,9 +288,7 @@ mod tests {
     use harmony_ports::{Result as PortResult, SettingValue, SettingsRepository};
 
     use super::{parse_tracklist_columns, SettingsService};
-    use crate::models::{
-        AccentColor, LibraryOrganization, Theme, TracklistColumnPref,
-    };
+    use crate::models::{AccentColor, LibraryOrganization, Theme, TracklistColumnPref};
 
     #[derive(Default)]
     struct FakeSettingsRepository {

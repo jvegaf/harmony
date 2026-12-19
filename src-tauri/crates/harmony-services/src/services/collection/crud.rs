@@ -3,9 +3,7 @@
 
 use std::collections::HashSet;
 
-use harmony_domain::{
-    CollectionAccount, CollectionItem, FollowHealth, ScrapedCollectionItem,
-};
+use harmony_domain::{CollectionAccount, CollectionItem, FollowHealth, ScrapedCollectionItem};
 
 use super::{AccountToRefresh, CollectionService};
 use crate::error::Result;
@@ -23,14 +21,9 @@ impl CollectionService {
         name: Option<&str>,
         avatar_url: Option<&str>,
     ) -> Result<CollectionAccount> {
-        Ok(self.repo.link_account(
-            url,
-            source_type,
-            external_id,
-            username,
-            name,
-            avatar_url,
-        )?)
+        Ok(self
+            .repo
+            .link_account(url, source_type, external_id, username, name, avatar_url)?)
     }
 
     pub fn get_account(&self, id: &str) -> Result<CollectionAccount> {
@@ -109,13 +102,9 @@ impl CollectionService {
         item_count: Option<i64>,
         walk_complete: Option<bool>,
     ) -> Result<()> {
-        Ok(self.repo.mark_checked(
-            account_id,
-            &health,
-            error,
-            item_count,
-            walk_complete,
-        )?)
+        Ok(self
+            .repo
+            .mark_checked(account_id, &health, error, item_count, walk_complete)?)
     }
 
     /// Whether this account's last collection walk covered everything.

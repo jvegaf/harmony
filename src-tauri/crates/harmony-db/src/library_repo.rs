@@ -15,7 +15,6 @@ use harmony_ports::{
 };
 use rusqlite::{Connection, OptionalExtension};
 
-
 /// Adapts the app's shared SQLite connection to the library ports.
 pub struct SqliteLibraryRepository {
     conn: Arc<Mutex<Connection>>,

@@ -144,7 +144,6 @@ impl DiagnosticsService {
             entries: self.get_entries(),
         }
     }
-
 }
 
 #[cfg(test)]
@@ -195,10 +194,7 @@ mod fake_tests {
         assert_eq!(report.entries[0].category, "import");
         assert_eq!(report.entries[0].details.as_deref(), Some("detail"));
         assert_eq!(report.entries[1].level, DiagnosticLevel::Warning);
-        assert_eq!(
-            report.system_info.data_dir_size_bytes,
-            Some(4096)
-        );
+        assert_eq!(report.system_info.data_dir_size_bytes, Some(4096));
         assert_eq!(report.system_info.database_size_bytes, Some(1024));
         assert_eq!(
             files.queried_dir.lock().unwrap().as_deref(),
@@ -226,7 +222,12 @@ mod fake_tests {
             app_data_dir: PathBuf::from("/fake/harmony"),
         });
         for i in 0..101 {
-            service.log(DiagnosticLevel::Warning, "test", &format!("entry-{i}"), None);
+            service.log(
+                DiagnosticLevel::Warning,
+                "test",
+                &format!("entry-{i}"),
+                None,
+            );
         }
         let entries = service.get_entries();
         assert_eq!(entries.len(), 100);

@@ -192,9 +192,9 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
             })
         }))?;
 
-        let mut stmt = db(conn.prepare(
-            "SELECT source_id FROM discovery_release_sources WHERE release_id = ?1",
-        ))?;
+        let mut stmt =
+            db(conn
+                .prepare("SELECT source_id FROM discovery_release_sources WHERE release_id = ?1"))?;
         release.source_ids = collect(stmt.query_map([id], |row| row.get::<_, String>(0)))?;
 
         release.artwork_cache_path = conn
@@ -287,15 +287,20 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         let param_refs: Vec<&dyn rusqlite::types::ToSql> =
             params.iter().map(|p| p.as_ref()).collect();
         let mut stmt = db(conn.prepare(&sql))?;
-        let mut releases: Vec<DiscoveryRelease> = db(stmt.query_map(param_refs.as_slice(), map_release))?
-            .collect::<std::result::Result<Vec<_>, _>>()
-            .map_err(dbe)?;
+        let mut releases: Vec<DiscoveryRelease> =
+            db(stmt.query_map(param_refs.as_slice(), map_release))?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(dbe)?;
         if releases.is_empty() {
             return Ok(releases);
         }
 
         let release_ids: Vec<String> = releases.iter().map(|r| r.id.clone()).collect();
-        let placeholders = release_ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ");
+        let placeholders = release_ids
+            .iter()
+            .map(|_| "?")
+            .collect::<Vec<_>>()
+            .join(", ");
         let track_params: Vec<&dyn rusqlite::types::ToSql> = release_ids
             .iter()
             .map(|id| id as &dyn rusqlite::types::ToSql)
@@ -304,9 +309,10 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         let mut stmt = db(conn.prepare(&format!(
             "SELECT {TRACK_COLUMNS} FROM discovery_tracks WHERE release_id IN ({placeholders}) ORDER BY position"
         )))?;
-        let mut all_tracks: Vec<DiscoveryTrack> = db(stmt.query_map(track_params.as_slice(), map_track))?
-            .collect::<std::result::Result<Vec<_>, _>>()
-            .map_err(dbe)?;
+        let mut all_tracks: Vec<DiscoveryTrack> =
+            db(stmt.query_map(track_params.as_slice(), map_track))?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(dbe)?;
         attach_track_tags(&conn, &mut all_tracks)?;
 
         let mut stmt = db(conn.prepare(&format!(
@@ -334,18 +340,20 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         let mut stmt = db(conn.prepare(&format!(
             "SELECT release_id, source_id FROM discovery_release_sources WHERE release_id IN ({placeholders})"
         )))?;
-        let all_sources: Vec<(String, String)> = db(stmt.query_map(track_params.as_slice(), |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        }))?
+        let all_sources: Vec<(String, String)> = db(stmt
+            .query_map(track_params.as_slice(), |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            }))?
         .collect::<std::result::Result<Vec<_>, _>>()
         .map_err(dbe)?;
 
         let mut stmt = db(conn.prepare(&format!(
             "SELECT release_id, ext FROM discovery_artwork_cache WHERE release_id IN ({placeholders})"
         )))?;
-        let all_artwork: Vec<(String, String)> = db(stmt.query_map(track_params.as_slice(), |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        }))?
+        let all_artwork: Vec<(String, String)> = db(stmt
+            .query_map(track_params.as_slice(), |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            }))?
         .collect::<std::result::Result<Vec<_>, _>>()
         .map_err(dbe)?;
 
@@ -516,7 +524,9 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
             let mut stmt = db(conn.prepare(
                 "SELECT id FROM discovery_releases WHERE LOWER(artist) = LOWER(?1) AND LOWER(title) = LOWER(?2)",
             ))?;
-            matched_ids.extend(collect(stmt.query_map(rusqlite::params![a, t], |row| row.get(0)))?);
+            matched_ids.extend(collect(
+                stmt.query_map(rusqlite::params![a, t], |row| row.get(0)),
+            )?);
         }
         matched_ids.sort();
         matched_ids.dedup();
@@ -646,7 +656,7 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
             }
 
             let mut stmt = db(
-                conn.prepare("SELECT tag_id FROM discovery_release_tags WHERE release_id = ?1"),
+                conn.prepare("SELECT tag_id FROM discovery_release_tags WHERE release_id = ?1")
             )?;
             let tag_ids: Vec<String> = db(stmt.query_map([source_id.as_str()], |row| row.get(0)))?
                 .collect::<std::result::Result<Vec<_>, _>>()
@@ -708,11 +718,10 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         let mut stmt = db(conn.prepare(
             "SELECT id, name FROM discovery_tracks WHERE release_id = ?1 AND duration_ms IS NULL",
         ))?;
-        let null_tracks: Vec<(String, String)> = db(stmt.query_map([release_id], |row| {
-            Ok((row.get(0)?, row.get(1)?))
-        }))?
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(dbe)?;
+        let null_tracks: Vec<(String, String)> =
+            db(stmt.query_map([release_id], |row| Ok((row.get(0)?, row.get(1)?))))?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(dbe)?;
         for (track_id, track_name) in &null_tracks {
             if let Some(found) = fetched
                 .iter()
@@ -741,11 +750,10 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         let mut stmt = db(conn.prepare(
             "SELECT id, position FROM discovery_tracks WHERE release_id = ?1 AND video_id IS NULL",
         ))?;
-        let null_tracks: Vec<(String, i32)> = db(stmt.query_map([release_id], |row| {
-            Ok((row.get(0)?, row.get(1)?))
-        }))?
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(dbe)?;
+        let null_tracks: Vec<(String, i32)> =
+            db(stmt.query_map([release_id], |row| Ok((row.get(0)?, row.get(1)?))))?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(dbe)?;
         for (track_id, position) in &null_tracks {
             if let Some(found) = fetched.iter().find(|ft| ft.position == *position) {
                 if let Some(vid) = &found.video_id {
@@ -759,11 +767,7 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         Ok(())
     }
 
-    fn update_track_urls(
-        &self,
-        release_id: &str,
-        fetched: &[DiscoveryFetchedTrack],
-    ) -> Result<()> {
+    fn update_track_urls(&self, release_id: &str, fetched: &[DiscoveryFetchedTrack]) -> Result<()> {
         if fetched.is_empty() {
             return Ok(());
         }
@@ -771,11 +775,10 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         let mut stmt = db(conn.prepare(
             "SELECT id, position FROM discovery_tracks WHERE release_id = ?1 AND url IS NULL",
         ))?;
-        let null_tracks: Vec<(String, i32)> = db(stmt.query_map([release_id], |row| {
-            Ok((row.get(0)?, row.get(1)?))
-        }))?
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(dbe)?;
+        let null_tracks: Vec<(String, i32)> =
+            db(stmt.query_map([release_id], |row| Ok((row.get(0)?, row.get(1)?))))?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(dbe)?;
         for (track_id, position) in &null_tracks {
             if let Some(found) = fetched.iter().find(|ft| ft.position == *position) {
                 if let Some(url) = &found.url {
@@ -811,12 +814,13 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
              WHERE id = ?1",
             rusqlite::params![track_id, now],
         ))?;
-        let is_liked: Option<bool> = db(conn.query_row(
-            "SELECT is_liked FROM discovery_tracks WHERE id = ?1",
-            [track_id],
-            |row| row.get::<_, i32>(0).map(|v| v != 0),
-        )
-        .optional())?;
+        let is_liked: Option<bool> = db(conn
+            .query_row(
+                "SELECT is_liked FROM discovery_tracks WHERE id = ?1",
+                [track_id],
+                |row| row.get::<_, i32>(0).map(|v| v != 0),
+            )
+            .optional())?;
         Ok(is_liked)
     }
 
@@ -879,18 +883,19 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         now: &str,
     ) -> Result<Option<CachedStream>> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
-        db(conn.query_row(
-            "SELECT stream_url, proxy_ua FROM discovery_stream_cache
+        db(conn
+            .query_row(
+                "SELECT stream_url, proxy_ua FROM discovery_stream_cache
                  WHERE release_id = ?1 AND track_position = ?2 AND expires_at > ?3",
-            rusqlite::params![release_id, position, now],
-            |row| {
-                Ok(CachedStream {
-                    stream_url: row.get(0)?,
-                    proxy_ua: row.get(1)?,
-                })
-            },
-        )
-        .optional())
+                rusqlite::params![release_id, position, now],
+                |row| {
+                    Ok(CachedStream {
+                        stream_url: row.get(0)?,
+                        proxy_ua: row.get(1)?,
+                    })
+                },
+            )
+            .optional())
     }
 
     fn cache_streams(&self, release_id: &str, streams: &[StreamCacheEntry]) -> Result<()> {
@@ -965,13 +970,14 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
 
     fn cached_audio_meta(&self, release_id: &str, position: i32) -> Result<Option<(String, i64)>> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
-        db(conn.query_row(
-            "SELECT content_type, file_size FROM discovery_audio_cache
+        db(conn
+            .query_row(
+                "SELECT content_type, file_size FROM discovery_audio_cache
                  WHERE release_id = ?1 AND track_position = ?2",
-            rusqlite::params![release_id, position],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
-        )
-        .optional())
+                rusqlite::params![release_id, position],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
+            )
+            .optional())
     }
 
     fn save_audio_cache_entry(
@@ -1034,7 +1040,11 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
                  ORDER BY last_accessed_at ASC LIMIT 50",
         ))?;
         collect(stmt.query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, i32>(1)?, row.get::<_, i64>(2)?))
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i32>(1)?,
+                row.get::<_, i64>(2)?,
+            ))
         }))
     }
 
@@ -1104,12 +1114,13 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
 
     fn cached_artwork_meta(&self, release_id: &str) -> Result<Option<(String, i64)>> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
-        db(conn.query_row(
-            "SELECT ext, file_size FROM discovery_artwork_cache WHERE release_id = ?1",
-            [release_id],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
-        )
-        .optional())
+        db(conn
+            .query_row(
+                "SELECT ext, file_size FROM discovery_artwork_cache WHERE release_id = ?1",
+                [release_id],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
+            )
+            .optional())
     }
 
     fn save_artwork_cache_entry(
@@ -1154,7 +1165,11 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
                  ORDER BY last_accessed_at ASC LIMIT 50",
         ))?;
         collect(stmt.query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, i64>(2)?))
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+            ))
         }))
     }
 
@@ -1187,7 +1202,6 @@ impl DiscoveryRepository for SqliteDiscoveryRepository {
         Ok(())
     }
 }
-
 
 #[cfg(test)]
 mod tests {

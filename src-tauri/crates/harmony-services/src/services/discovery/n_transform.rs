@@ -281,9 +281,7 @@ async fn fetch_player_js(
         return files
             .read(&player_path)
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-            .ok_or_else(|| {
-                HarmonyError::Discovery("Failed to read cached player JS".to_string())
-            });
+            .ok_or_else(|| HarmonyError::Discovery("Failed to read cached player JS".to_string()));
     }
 
     files.create_dir_all(&cache_dir)?;
@@ -439,9 +437,9 @@ fn parse_solver_output(json_str: &str, n_value: &str) -> Result<(String, Option<
         .and_then(|r| r.as_array())
         .ok_or_else(|| HarmonyError::Discovery("No 'responses' in solver output".into()))?;
 
-    let n_response = responses
-        .first()
-        .ok_or_else(|| HarmonyError::Discovery("Empty 'responses' array in solver output".into()))?;
+    let n_response = responses.first().ok_or_else(|| {
+        HarmonyError::Discovery("Empty 'responses' array in solver output".into())
+    })?;
 
     let results = n_response
         .get("results")

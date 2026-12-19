@@ -89,9 +89,7 @@ impl FollowService {
         status: &str,
         release_id: Option<&str>,
     ) -> Result<()> {
-        Ok(self
-            .repo
-            .record_seen(source_id, url, status, release_id)?)
+        Ok(self.repo.record_seen(source_id, url, status, release_id)?)
     }
 
     pub fn add_provenance(&self, release_id: &str, source_id: &str) -> Result<()> {

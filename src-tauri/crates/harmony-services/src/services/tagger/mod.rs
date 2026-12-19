@@ -592,7 +592,8 @@ mod fake_tests {
         fn send<'a>(
             &'a self,
             request: HttpRequest,
-        ) -> Pin<Box<dyn Future<Output = harmony_ports::Result<HttpResponse>> + Send + 'a>> {
+        ) -> Pin<Box<dyn Future<Output = harmony_ports::Result<HttpResponse>> + Send + 'a>>
+        {
             self.requests.lock().unwrap().push(request);
             let status = self.status;
             let body = self.body.as_bytes().to_vec();
@@ -617,7 +618,9 @@ mod fake_tests {
 
     #[tokio::test]
     async fn bandcamp_search_uses_the_http_port_with_the_expected_request() {
-        let fake = Arc::new(FakeHttp::ok(r##"{"auto":{"results":[{"name":"Your Mind","band_name":"Adam Beyer","item_url_path":"/track/x","id":42}]}}"##));
+        let fake = Arc::new(FakeHttp::ok(
+            r##"{"auto":{"results":[{"name":"Your Mind","band_name":"Adam Beyer","item_url_path":"/track/x","id":42}]}}"##,
+        ));
         let service = TaggerService::with_client(fake.clone());
 
         let results = service
@@ -772,11 +775,19 @@ mod fake_tests {
             ..Default::default()
         };
         assert_eq!(
-            service.extend_candidate(&candidate).await.unwrap_err().to_string(),
+            service
+                .extend_candidate(&candidate)
+                .await
+                .unwrap_err()
+                .to_string(),
             "Tagger error: Bandcamp detail read failed: error decoding response body"
         );
         assert_eq!(
-            service.find_similar_tracks(1).await.unwrap_err().to_string(),
+            service
+                .find_similar_tracks(1)
+                .await
+                .unwrap_err()
+                .to_string(),
             "Tagger error: Failed to parse Beatport token response: error decoding response body"
         );
         assert_eq!(
@@ -808,7 +819,11 @@ mod fake_tests {
             ..Default::default()
         };
         assert_eq!(
-            service.extend_candidate(&candidate).await.unwrap_err().to_string(),
+            service
+                .extend_candidate(&candidate)
+                .await
+                .unwrap_err()
+                .to_string(),
             "Tagger error: Beatport detail read failed: error decoding response body"
         );
         assert_eq!(
@@ -822,7 +837,11 @@ mod fake_tests {
         let service = TaggerService::with_client(Arc::new(InvalidTokenJson));
 
         assert_eq!(
-            service.find_similar_tracks(42).await.unwrap_err().to_string(),
+            service
+                .find_similar_tracks(42)
+                .await
+                .unwrap_err()
+                .to_string(),
             "Tagger error: Failed to parse Beatport token response: error decoding response body"
         );
     }

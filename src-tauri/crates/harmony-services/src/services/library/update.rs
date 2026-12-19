@@ -195,7 +195,11 @@ mod tests {
             Ok(())
         }
 
-        fn write_patch(&self, path: &Path, patch: &TrackMetadataPatch) -> harmony_ports::Result<()> {
+        fn write_patch(
+            &self,
+            path: &Path,
+            patch: &TrackMetadataPatch,
+        ) -> harmony_ports::Result<()> {
             if *self.fail.lock().unwrap() {
                 return Err(PortError::FileTags("disc full".to_string()));
             }
@@ -377,13 +381,11 @@ mod tests {
         let lines = LOG_LINES.lock().unwrap();
         let path = audio.to_string_lossy();
         assert!(
-            lines
-                .iter()
-                .any(|line| {
-                    line.contains(&track.id)
-                        && line.contains(path.as_ref())
-                        && line.contains("disc full")
-                }),
+            lines.iter().any(|line| {
+                line.contains(&track.id)
+                    && line.contains(path.as_ref())
+                    && line.contains("disc full")
+            }),
             "file write error must be logged with track id and path, got {lines:?}"
         );
     }

@@ -26,8 +26,8 @@ use lofty::prelude::*;
 use lofty::probe::Probe;
 use lofty::tag::{ItemValue, Tag, TagItem};
 
-use harmony_ports::{AudioTagFilePort, PortError, TrackMetaFields};
 pub use harmony_ports::FileMetadata;
+use harmony_ports::{AudioTagFilePort, PortError, TrackMetaFields};
 
 use crate::error::Result;
 use crate::models::{EmbeddedArtwork, MetadataField, TrackMetadataPatch};
@@ -188,7 +188,11 @@ impl RealAudioTagFilePort {
     ///
     /// This method is intended for a staged copy. The caller replaces the original only after
     /// every requested embedded field has been written successfully.
-    pub fn write_metadata_patch(&self, path: &Path, patch: &TrackMetadataPatch) -> harmony_ports::Result<()> {
+    pub fn write_metadata_patch(
+        &self,
+        path: &Path,
+        patch: &TrackMetadataPatch,
+    ) -> harmony_ports::Result<()> {
         let mut tagged_file = lofty::read_from_path(path).map_err(|e| {
             PortError::FileTags(format!(
                 "Failed to read audio file for metadata update: {}: {e}",
@@ -279,7 +283,11 @@ impl RealAudioTagFilePort {
         Ok(())
     }
 
-    fn apply_text_field(tag: &mut Tag, key: ItemKey, field: &MetadataField<String>) -> harmony_ports::Result<()> {
+    fn apply_text_field(
+        tag: &mut Tag,
+        key: ItemKey,
+        field: &MetadataField<String>,
+    ) -> harmony_ports::Result<()> {
         match field {
             MetadataField::Unchanged => {}
             MetadataField::Set(value) => {
@@ -399,7 +407,10 @@ impl RealAudioTagFilePort {
     /// Verify the WOAR write through `url_item_value`, which also recognises
     /// `ItemValue::Locator` items — `Tag::get_string` used by `verify_text_field` matches
     /// only `Text` and would reject a correctly-written URL frame.
-    fn verify_url_field(tag: Option<&Tag>, field: &MetadataField<String>) -> harmony_ports::Result<()> {
+    fn verify_url_field(
+        tag: Option<&Tag>,
+        field: &MetadataField<String>,
+    ) -> harmony_ports::Result<()> {
         let expected = match field {
             MetadataField::Unchanged => return Ok(()),
             MetadataField::Set(value) => Some(value.as_str()),
@@ -415,7 +426,10 @@ impl RealAudioTagFilePort {
         Ok(())
     }
 
-    fn verify_year_field(tag: Option<&Tag>, field: &MetadataField<i32>) -> harmony_ports::Result<()> {
+    fn verify_year_field(
+        tag: Option<&Tag>,
+        field: &MetadataField<i32>,
+    ) -> harmony_ports::Result<()> {
         let expected = match field {
             MetadataField::Unchanged => return Ok(()),
             MetadataField::Set(value) => Some(*value),
@@ -430,7 +444,10 @@ impl RealAudioTagFilePort {
         Ok(())
     }
 
-    fn verify_bpm_field(tag: Option<&Tag>, field: &MetadataField<f64>) -> harmony_ports::Result<()> {
+    fn verify_bpm_field(
+        tag: Option<&Tag>,
+        field: &MetadataField<f64>,
+    ) -> harmony_ports::Result<()> {
         match field {
             MetadataField::Unchanged => Ok(()),
             MetadataField::Clear if Self::extract_bpm(tag).is_none() => Ok(()),
@@ -469,7 +486,10 @@ impl RealAudioTagFilePort {
         }
     }
 
-    fn apply_artwork_field(tag: &mut Tag, field: &MetadataField<EmbeddedArtwork>) -> harmony_ports::Result<()> {
+    fn apply_artwork_field(
+        tag: &mut Tag,
+        field: &MetadataField<EmbeddedArtwork>,
+    ) -> harmony_ports::Result<()> {
         match field {
             MetadataField::Unchanged => Ok(()),
             MetadataField::Clear => {
@@ -834,7 +854,9 @@ mod tests {
             rating: MetadataField::Set(5),
             ..Default::default()
         };
-        FileTagsService::new().write_metadata_patch(&path, &patch).unwrap();
+        FileTagsService::new()
+            .write_metadata_patch(&path, &patch)
+            .unwrap();
 
         let popms = read_popms(&path);
         assert_eq!(popms.len(), 2, "both POPM frames must survive");
@@ -863,7 +885,11 @@ mod fake_tests {
             self.read.lock().unwrap().clone()
         }
 
-        fn write_track_meta(&self, _path: &Path, fields: &TrackMetaFields) -> harmony_ports::Result<()> {
+        fn write_track_meta(
+            &self,
+            _path: &Path,
+            fields: &TrackMetaFields,
+        ) -> harmony_ports::Result<()> {
             if *self.fail.lock().unwrap() {
                 return Err(PortError::FileTags("disc full".to_string()));
             }
@@ -871,8 +897,15 @@ mod fake_tests {
             Ok(())
         }
 
-        fn write_patch(&self, _path: &Path, patch: &TrackMetadataPatch) -> harmony_ports::Result<()> {
-            self.patches.lock().unwrap().push(format!("{:?}", patch.bpm));
+        fn write_patch(
+            &self,
+            _path: &Path,
+            patch: &TrackMetadataPatch,
+        ) -> harmony_ports::Result<()> {
+            self.patches
+                .lock()
+                .unwrap()
+                .push(format!("{:?}", patch.bpm));
             Ok(())
         }
     }
@@ -918,9 +951,22 @@ mod fake_tests {
 
         *fake.fail.lock().unwrap() = true;
         let error = service
-            .write_track_meta(Path::new("staged.mp3"), Some("title"), None, None, None, None, None, None, None)
+            .write_track_meta(
+                Path::new("staged.mp3"),
+                Some("title"),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
             .unwrap_err();
         assert_eq!(error.to_string(), "File-tags error: disc full");
-        assert!(fake.writes.lock().unwrap().is_empty(), "rejected write left no state change");
+        assert!(
+            fake.writes.lock().unwrap().is_empty(),
+            "rejected write left no state change"
+        );
     }
 }

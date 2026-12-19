@@ -5,9 +5,8 @@ use std::sync::Arc;
 
 use harmony_ports::{
     AnalysisRepository, AudioOutputPort, BackupRepository, CollectionRepository, CueRepository,
-    DiscoveryRepository, ExportRepository, FollowRepository, HttpClient,
-    PlaylistRepository, SettingsRepository, SyncRepository, TagRepository,
-    TraktorImportRepository,
+    DiscoveryRepository, ExportRepository, FollowRepository, HttpClient, PlaylistRepository,
+    SettingsRepository, SyncRepository, TagRepository, TraktorImportRepository,
 };
 use tauri::Manager;
 
@@ -87,9 +86,11 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     );
     // Composition root for Traktor import: the service holds only the import port; the
     // SQLite adapter owns the two direct writes and delegates to the ported services.
-    let traktor_repository: Arc<dyn TraktorImportRepository> = Arc::new(
-        services::traktor_import::SqliteTraktorRepository::new(conn.clone(), library_service.clone()),
-    );
+    let traktor_repository: Arc<dyn TraktorImportRepository> =
+        Arc::new(services::traktor_import::SqliteTraktorRepository::new(
+            conn.clone(),
+            library_service.clone(),
+        ));
     let traktor_import_service =
         services::traktor_import::TraktorImportService::with_repo(traktor_repository);
     let tag_repository: Arc<dyn TagRepository> =
@@ -98,11 +99,13 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let cue_repository: Arc<dyn CueRepository> =
         Arc::new(db::cue_repo::SqliteCueRepository::new(conn.clone()));
     let cue_service = CueService::new(cue_repository);
-    let playlist_repository: Arc<dyn PlaylistRepository> =
-        Arc::new(db::playlist_repo::SqlitePlaylistRepository::new(conn.clone()));
+    let playlist_repository: Arc<dyn PlaylistRepository> = Arc::new(
+        db::playlist_repo::SqlitePlaylistRepository::new(conn.clone()),
+    );
     let playlist_service = PlaylistService::new(playlist_repository);
-    let settings_repository: Arc<dyn SettingsRepository> =
-        Arc::new(db::settings_repo::SqliteSettingsRepository::new(conn.clone()));
+    let settings_repository: Arc<dyn SettingsRepository> = Arc::new(
+        db::settings_repo::SqliteSettingsRepository::new(conn.clone()),
+    );
     let settings_service = SettingsService::new(settings_repository.clone());
     // Composition root for export: one SQLite repository plus the real source-file
     // and USB adapters. CheckpointService shares the repository.
@@ -137,8 +140,9 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     // Composition root for analysis: one SQLite repository; the connection is kept only
     // as the bridge for legacy callers.
-    let analysis_repository: Arc<dyn AnalysisRepository> =
-        Arc::new(db::analysis_repo::SqliteAnalysisRepository::new(conn.clone()));
+    let analysis_repository: Arc<dyn AnalysisRepository> = Arc::new(
+        db::analysis_repo::SqliteAnalysisRepository::new(conn.clone()),
+    );
     let analysis_service = AnalysisService::new(
         AnalysisPorts {
             repo: analysis_repository,
@@ -173,8 +177,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             db: db.handle(),
         }),
     };
-    let discovery_service =
-        DiscoveryService::with_ports(discovery_ports, app_data_dir.clone());
+    let discovery_service = DiscoveryService::with_ports(discovery_ports, app_data_dir.clone());
     let follow_repository: Arc<dyn FollowRepository> =
         Arc::new(db::follow_repo::SqliteFollowRepository::new(conn.clone()));
     let follow_service = FollowService::with_ports(
@@ -301,10 +304,9 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // Initialize the media session (Now Playing / hardware media keys via souvlaki).
     {
-        let session: Box<dyn harmony_ports::MediaSession> =
-            Box::new(crate::services::media_controls::souvlaki::SouvlakiMediaSession::new(
-                app.handle(),
-            ));
+        let session: Box<dyn harmony_ports::MediaSession> = Box::new(
+            crate::services::media_controls::souvlaki::SouvlakiMediaSession::new(app.handle()),
+        );
         app.manage(MediaControlsService::with_session(session));
     }
 

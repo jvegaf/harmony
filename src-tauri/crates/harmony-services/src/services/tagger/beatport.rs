@@ -71,16 +71,13 @@ impl BeatportTokenProvider {
         );
         let request = HttpRequest::post(OAUTH_TOKEN_URL, form.into_bytes())
             .header("Content-Type", "application/x-www-form-urlencoded");
-        let response = client
-            .send(request)
-            .await
-            .map_err(|e| {
-                request_error(
-                    "Beatport token request failed",
-                    "Failed to parse Beatport token response",
-                    e,
-                )
-            })?;
+        let response = client.send(request).await.map_err(|e| {
+            request_error(
+                "Beatport token request failed",
+                "Failed to parse Beatport token response",
+                e,
+            )
+        })?;
 
         if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
@@ -155,12 +152,13 @@ impl TaggerProvider for BeatportProvider {
             .query("per_page", limit.to_string())
             .header("Authorization", format!("Bearer {token}"))
             .header("Accept", "application/json");
-        let response = client
-            .send(request)
-            .await
-            .map_err(|e| {
-                request_error("Beatport request failed", "Beatport response read failed", e)
-            })?;
+        let response = client.send(request).await.map_err(|e| {
+            request_error(
+                "Beatport request failed",
+                "Beatport response read failed",
+                e,
+            )
+        })?;
 
         if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(
@@ -201,12 +199,13 @@ impl TaggerProvider for BeatportProvider {
         let request = HttpRequest::get(format!("{API_TRACK_URL}/{track_id}/"))
             .header("Authorization", format!("Bearer {token}"))
             .header("Accept", "application/json");
-        let response = client
-            .send(request)
-            .await
-            .map_err(|e| {
-                request_error("Beatport detail request failed", "Beatport detail read failed", e)
-            })?;
+        let response = client.send(request).await.map_err(|e| {
+            request_error(
+                "Beatport detail request failed",
+                "Beatport detail read failed",
+                e,
+            )
+        })?;
 
         if !response.is_success() {
             return Err(HarmonyError::Tagger(format!(

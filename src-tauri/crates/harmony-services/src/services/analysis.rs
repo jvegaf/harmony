@@ -1292,7 +1292,10 @@ mod fake_tests {
     }
 
     impl AnalysisRepository for FakeAnalysisRepo {
-        fn existing_analysis(&self, track_id: &str) -> harmony_ports::Result<Option<(f64, String)>> {
+        fn existing_analysis(
+            &self,
+            track_id: &str,
+        ) -> harmony_ports::Result<Option<(f64, String)>> {
             Ok(self.analysis.lock().unwrap().get(track_id).cloned())
         }
 
@@ -1316,15 +1319,18 @@ mod fake_tests {
             key: Option<&str>,
             _now: &str,
         ) -> harmony_ports::Result<()> {
-            self.updates.lock().unwrap().push((
-                track_id.to_string(),
-                bpm,
-                key.map(str::to_string),
-            ));
+            self.updates
+                .lock()
+                .unwrap()
+                .push((track_id.to_string(), bpm, key.map(str::to_string)));
             Ok(())
         }
 
-        fn key_batch(&self, limit: u32, offset: u32) -> harmony_ports::Result<Vec<(String, String)>> {
+        fn key_batch(
+            &self,
+            limit: u32,
+            offset: u32,
+        ) -> harmony_ports::Result<Vec<(String, String)>> {
             let keys = self.keys.lock().unwrap();
             let start = offset as usize;
             Ok(keys
@@ -1344,9 +1350,7 @@ mod fake_tests {
         }
     }
 
-    fn service(
-        repo: Arc<FakeAnalysisRepo>,
-    ) -> (AnalysisService, Arc<FakeAnalysisRepo>) {
+    fn service(repo: Arc<FakeAnalysisRepo>) -> (AnalysisService, Arc<FakeAnalysisRepo>) {
         let service = AnalysisService::new(
             AnalysisPorts {
                 repo: repo.clone(),

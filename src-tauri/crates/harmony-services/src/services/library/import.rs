@@ -990,10 +990,8 @@ mod tests {
     /// One live tick per processed file plus a single final summary carrying the outcome.
     #[test]
     fn import_tracks_with_progress_emits_live_ticks_and_final_summary() {
-        let tmp = std::env::temp_dir().join(format!(
-            "harmony-import-progress-{}",
-            uuid::Uuid::new_v4()
-        ));
+        let tmp =
+            std::env::temp_dir().join(format!("harmony-import-progress-{}", uuid::Uuid::new_v4()));
         let outside = tmp.join("outside");
         std::fs::create_dir_all(&outside).unwrap();
         let good = outside.join("good.wav");

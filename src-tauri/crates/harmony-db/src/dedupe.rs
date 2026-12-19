@@ -226,10 +226,7 @@ mod tests {
         assert_eq!(rows.len(), 1);
         let (id, liked, duration, liked_at) = &rows[0];
         assert_eq!(id, "aaaa", "smallest id survives");
-        assert!(
-            *liked,
-            "like OR-ed from a removed copy"
-        );
+        assert!(*liked, "like OR-ed from a removed copy");
         assert_eq!(*duration, Some(1000), "duration coalesced from the winner");
         assert_eq!(
             liked_at.as_deref(),

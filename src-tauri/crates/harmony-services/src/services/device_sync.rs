@@ -261,8 +261,14 @@ mod fake_tests {
     }
 
     impl SyncRepository for FakeSyncRepo {
-        fn get_pending_playlists_for_device(&self, device_id: &str) -> harmony_ports::Result<Vec<String>> {
-            self.pending_calls.lock().unwrap().push(device_id.to_string());
+        fn get_pending_playlists_for_device(
+            &self,
+            device_id: &str,
+        ) -> harmony_ports::Result<Vec<String>> {
+            self.pending_calls
+                .lock()
+                .unwrap()
+                .push(device_id.to_string());
             Ok(self.pending.clone())
         }
 
@@ -280,7 +286,10 @@ mod fake_tests {
             Ok(())
         }
 
-        fn get_playlists_containing_track(&self, track_id: &str) -> harmony_ports::Result<Vec<String>> {
+        fn get_playlists_containing_track(
+            &self,
+            track_id: &str,
+        ) -> harmony_ports::Result<Vec<String>> {
             self.track_queries
                 .lock()
                 .unwrap()
@@ -314,7 +323,10 @@ mod fake_tests {
             &self,
             playlist_ids: &[String],
         ) -> harmony_ports::Result<Vec<SyncDeviceInfo>> {
-            self.device_queries.lock().unwrap().push(playlist_ids.to_vec());
+            self.device_queries
+                .lock()
+                .unwrap()
+                .push(playlist_ids.to_vec());
             Ok(vec![
                 SyncDeviceInfo {
                     device_id: "dev-1".to_string(),
@@ -430,7 +442,10 @@ mod fake_tests {
         let repo = FakeSyncRepo::with_pending(Vec::new());
         let service = service(repo.clone());
 
-        assert!(service.get_playlists_containing_tracks(&[]).unwrap().is_empty());
+        assert!(service
+            .get_playlists_containing_tracks(&[])
+            .unwrap()
+            .is_empty());
         assert!(service.get_devices_for_playlists(&[]).unwrap().is_empty());
         assert!(!service.has_pending_changes("dev-1").unwrap());
         assert!(repo.track_queries.lock().unwrap().is_empty());
@@ -449,7 +464,10 @@ mod fake_tests {
         );
         let devices = service.get_devices_for_playlists(&ids).unwrap();
         assert_eq!(
-            devices.iter().map(|d| d.device_id.as_str()).collect::<Vec<_>>(),
+            devices
+                .iter()
+                .map(|d| d.device_id.as_str())
+                .collect::<Vec<_>>(),
             vec!["dev-1", "dev-2"]
         );
         let track_queries = repo.track_queries.lock().unwrap();

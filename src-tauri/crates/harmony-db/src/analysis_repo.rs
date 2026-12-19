@@ -9,7 +9,6 @@ use harmony_domain::{Tag, Track};
 use harmony_ports::{AnalysisRepository, PortError, Result};
 use rusqlite::{params, Connection};
 
-
 /// Adapts the app's shared SQLite connection to the analysis port.
 pub struct SqliteAnalysisRepository {
     conn: Arc<Mutex<Connection>>,
@@ -43,18 +42,16 @@ fn tags_for_track(conn: &Connection, track_id: &str) -> Result<Vec<Tag>> {
         WHERE tt.track_id = ?1
         "#,
     ))?;
-    let tags: Vec<Tag> = db(
-        db(stmt.query_map([track_id], |row| {
-            Ok(Tag {
-                id: row.get(0)?,
-                category_id: row.get(1)?,
-                name: row.get(2)?,
-                color: row.get(3)?,
-                sort_order: row.get(4)?,
-            })
-        }))?
-        .collect::<std::result::Result<Vec<_>, _>>(),
-    )?;
+    let tags: Vec<Tag> = db(db(stmt.query_map([track_id], |row| {
+        Ok(Tag {
+            id: row.get(0)?,
+            category_id: row.get(1)?,
+            name: row.get(2)?,
+            color: row.get(3)?,
+            sort_order: row.get(4)?,
+        })
+    }))?
+    .collect::<std::result::Result<Vec<_>, _>>())?;
     Ok(tags)
 }
 
@@ -167,21 +164,19 @@ impl AnalysisRepository for SqliteAnalysisRepository {
             .collect();
 
         let mut stmt = db(conn.prepare(&sql))?;
-        let rows: Vec<(String, Tag)> = db(
-            db(stmt.query_map(params_refs.as_slice(), |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    Tag {
-                        id: row.get(1)?,
-                        category_id: row.get(2)?,
-                        name: row.get(3)?,
-                        color: row.get(4)?,
-                        sort_order: row.get(5)?,
-                    },
-                ))
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let rows: Vec<(String, Tag)> = db(db(stmt.query_map(params_refs.as_slice(), |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                Tag {
+                    id: row.get(1)?,
+                    category_id: row.get(2)?,
+                    name: row.get(3)?,
+                    color: row.get(4)?,
+                    sort_order: row.get(5)?,
+                },
+            ))
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         Ok(rows)
     }
 
@@ -205,12 +200,10 @@ impl AnalysisRepository for SqliteAnalysisRepository {
         let mut stmt = db(conn.prepare(
             "SELECT id, key FROM tracks WHERE key IS NOT NULL ORDER BY rowid LIMIT ?1 OFFSET ?2",
         ))?;
-        let rows: Vec<(String, String)> = db(
-            db(stmt.query_map(params![limit, offset], |row| {
-                Ok((row.get(0)?, row.get(1)?))
-            }))?
-            .collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let rows: Vec<(String, String)> = db(db(
+            stmt.query_map(params![limit, offset], |row| Ok((row.get(0)?, row.get(1)?)))
+        )?
+        .collect::<std::result::Result<Vec<_>, _>>())?;
         Ok(rows)
     }
 

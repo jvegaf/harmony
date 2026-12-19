@@ -141,7 +141,9 @@ pub async fn resolve_sc_client_id(client: &dyn HttpClient) -> Result<String> {
     let response = client
         .send(HttpRequest::get("https://soundcloud.com"))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch SoundCloud homepage: {e}")))?;
+        .map_err(|e| {
+            HarmonyError::Discovery(format!("Failed to fetch SoundCloud homepage: {e}"))
+        })?;
     let html = response.text();
 
     // Find <script crossorigin src="..."> tags pointing to JS bundles
@@ -501,11 +503,11 @@ pub async fn extract_youtube_streams(url: &str) -> Result<Vec<StreamInfo>> {
         let client = build_client()?;
         let playlist_url = format!("https://www.youtube.com/playlist?list={playlist_id}");
         let response = client
-            .send(
-                HttpRequest::get(&playlist_url).header("Cookie", YT_CONSENT_COOKIE),
-            )
+            .send(HttpRequest::get(&playlist_url).header("Cookie", YT_CONSENT_COOKIE))
             .await
-            .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube playlist: {e}")))?;
+            .map_err(|e| {
+                HarmonyError::Discovery(format!("Failed to fetch YouTube playlist: {e}"))
+            })?;
         let html = response.text();
 
         let yt_data = metadata::parse_yt_initial_data(&html).ok_or_else(|| {

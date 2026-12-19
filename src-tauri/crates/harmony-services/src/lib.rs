@@ -5,7 +5,7 @@
 
 // Historical names, kept so moved modules and their callers resolve unchanged.
 pub use harmony_db as db;
-pub use harmony_error as error;
 pub use harmony_domain as models;
+pub use harmony_error as error;
 
 pub mod services;

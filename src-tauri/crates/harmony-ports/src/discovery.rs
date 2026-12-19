@@ -243,11 +243,7 @@ pub trait DiscoveryRepository: Send + Sync {
         release_id: &str,
         fetched: &[DiscoveryFetchedTrack],
     ) -> Result<()>;
-    fn update_track_urls(
-        &self,
-        release_id: &str,
-        fetched: &[DiscoveryFetchedTrack],
-    ) -> Result<()>;
+    fn update_track_urls(&self, release_id: &str, fetched: &[DiscoveryFetchedTrack]) -> Result<()>;
     fn video_id_for_track(&self, release_id: &str, position: i32) -> Result<Option<String>>;
     /// `None` means the track row is gone (the service renders the same not-found text).
     fn toggle_track_liked(&self, track_id: &str, now: &str) -> Result<Option<bool>>;

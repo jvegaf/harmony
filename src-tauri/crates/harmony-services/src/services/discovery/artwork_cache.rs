@@ -129,7 +129,9 @@ impl DiscoveryService {
             if let Err(e) = self.files.remove_file(&path) {
                 log::warn!("Failed to evict cached artwork {}: {e}", path.display());
             }
-            let _ = self.files.remove_file(&self.artwork_thumb_path(&release_id));
+            let _ = self
+                .files
+                .remove_file(&self.artwork_thumb_path(&release_id));
             let _ = self.repo.delete_artwork_cache_entry(&release_id);
             total -= file_size;
         }

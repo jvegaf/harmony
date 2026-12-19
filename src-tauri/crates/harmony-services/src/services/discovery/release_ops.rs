@@ -10,7 +10,9 @@ impl DiscoveryService {
         title: Option<&str>,
         parent_url: Option<&str>,
     ) -> Result<Vec<DiscoveryRelease>> {
-        let matched_ids = self.repo.find_matching_release_ids(url, artist, title, parent_url)?;
+        let matched_ids = self
+            .repo
+            .find_matching_release_ids(url, artist, title, parent_url)?;
 
         // Fetch full release objects
         matched_ids.iter().map(|id| self.get_release(id)).collect()

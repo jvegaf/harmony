@@ -27,13 +27,9 @@ impl AudioHashReader for RealAudioHashReader {
         let mut reader = BufReader::new(file);
 
         // Try to skip past common metadata headers to get to audio data
-        let audio_start =
-            find_audio_data_start(&mut reader, path).map_err(PortError::from)?;
+        let audio_start = find_audio_data_start(&mut reader, path).map_err(PortError::from)?;
         reader.seek(SeekFrom::Start(audio_start)).map_err(|_e| {
-            PortError::Io(format!(
-                "Failed to seek to audio data: {}",
-                path.display()
-            ))
+            PortError::Io(format!("Failed to seek to audio data: {}", path.display()))
         })?;
 
         // Read up to HASH_CHUNK_SIZE bytes of audio content
@@ -294,7 +290,9 @@ mod tests {
         };
         let service = HashService::with_reader(Arc::new(reader));
         assert_eq!(
-            service.compute_audio_hash(Path::new("never-opened.mp3")).unwrap(),
+            service
+                .compute_audio_hash(Path::new("never-opened.mp3"))
+                .unwrap(),
             expected.finalize().to_hex().to_string()
         );
     }
@@ -306,7 +304,9 @@ mod tests {
             error: Some("disk offline".to_string()),
         };
         let service = HashService::with_reader(Arc::new(reader));
-        let error = service.compute_audio_hash(Path::new("missing.mp3")).unwrap_err();
+        let error = service
+            .compute_audio_hash(Path::new("missing.mp3"))
+            .unwrap_err();
         assert_eq!(error.to_string(), "IO error: disk offline");
     }
 }

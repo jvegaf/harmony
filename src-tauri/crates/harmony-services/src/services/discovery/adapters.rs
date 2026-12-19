@@ -32,7 +32,6 @@ impl RealHttpClient {
             .map_err(|e| PortError::Discovery(format!("Failed to create HTTP client: {e}")))?;
         Ok(Self { client })
     }
-
 }
 
 impl Default for RealHttpClient {
@@ -64,7 +63,9 @@ impl HttpClient for RealHttpClient {
                 builder = builder.query(&request.query);
             }
             if !request.body.is_empty() {
-                builder = builder.header("Content-Type", "application/json").body(request.body);
+                builder = builder
+                    .header("Content-Type", "application/json")
+                    .body(request.body);
             }
             let response = builder
                 .send()

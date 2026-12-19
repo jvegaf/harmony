@@ -44,10 +44,10 @@ impl SyncRepository for SqliteSyncRepository {
 
         let mut pending_playlists = Vec::new();
 
-        let exports: Vec<(String, String, Option<String>, String)> = db(stmt.query_map(
-            [device_id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-        ))?
+        let exports: Vec<(String, String, Option<String>, String)> = db(stmt
+            .query_map([device_id], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            }))?
         .collect::<std::result::Result<Vec<_>, _>>()
         .map_err(dbe)?;
 
@@ -105,9 +105,9 @@ impl SyncRepository for SqliteSyncRepository {
     fn get_playlists_containing_track(&self, track_id: &str) -> Result<Vec<String>> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
 
-        let mut stmt = db(conn.prepare(
-            "SELECT DISTINCT playlist_id FROM playlist_tracks WHERE track_id = ?1",
-        ))?;
+        let mut stmt =
+            db(conn
+                .prepare("SELECT DISTINCT playlist_id FROM playlist_tracks WHERE track_id = ?1"))?;
 
         let ids = db(stmt.query_map([track_id], |row| row.get(0)))?
             .collect::<std::result::Result<Vec<String>, _>>()
@@ -162,8 +162,7 @@ impl SyncRepository for SqliteSyncRepository {
     fn get_devices_for_playlists(&self, playlist_ids: &[String]) -> Result<Vec<SyncDeviceInfo>> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
 
-        let placeholders: Vec<String> =
-            (1..=playlist_ids.len()).map(|i| format!("?{i}")).collect();
+        let placeholders: Vec<String> = (1..=playlist_ids.len()).map(|i| format!("?{i}")).collect();
         let sql = format!(
             r#"
             SELECT DISTINCT device_id, device_name

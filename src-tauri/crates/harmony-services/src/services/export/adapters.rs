@@ -129,7 +129,11 @@ impl ExportDevice for RealExportDevice {
     fn read_dir(&self, path: &Path) -> Result<Vec<PathBuf>> {
         let entries = fs::read_dir(path).map_err(|e| PortError::Io(e.to_string()))?;
         entries
-            .map(|entry| entry.map(|e| e.path()).map_err(|e| PortError::Io(e.to_string())))
+            .map(|entry| {
+                entry
+                    .map(|e| e.path())
+                    .map_err(|e| PortError::Io(e.to_string()))
+            })
             .collect()
     }
 

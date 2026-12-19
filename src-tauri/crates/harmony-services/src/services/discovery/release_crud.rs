@@ -68,9 +68,9 @@ impl DiscoveryService {
     /// reader inside one snapshot, so its 5 SELECTs stay mutually consistent and never
     /// queue behind the writer.
     pub fn get_release(&self, id: &str) -> Result<DiscoveryRelease> {
-        self.repo.get_release(id)?.ok_or_else(|| {
-            HarmonyError::Discovery(format!("Release not found: {id}"))
-        })
+        self.repo
+            .get_release(id)?
+            .ok_or_else(|| HarmonyError::Discovery(format!("Release not found: {id}")))
     }
 
     /// The paginated feed query (5k-collection hot path) — runs on a pooled reader
@@ -122,7 +122,8 @@ impl DiscoveryService {
             .ok_or_else(|| HarmonyError::Artwork("Failed to save artwork".to_string()))?;
 
         let now = chrono::Utc::now().to_rfc3339();
-        self.repo.set_release_artwork_path(id, &relative_path, &now)?;
+        self.repo
+            .set_release_artwork_path(id, &relative_path, &now)?;
         self.get_release(id)
     }
 

@@ -4,6 +4,7 @@ use std::sync::atomic::Ordering;
 use tauri::{Emitter, Manager, State};
 
 use crate::error::{HarmonyError, Result};
+use crate::models::ImportResultWithDuplicates;
 use crate::models::{
     BulkImportProgress, BulkImportResult, DiscoveryFilter, DiscoveryRelease,
     DiscoveryReleaseCreate, DiscoveryReleaseUpdate, DiscoveryTrack, DiscoveryTrackCreate,
@@ -14,7 +15,6 @@ use crate::services::discovery::n_transform::{self, NsigSolverState};
 use crate::services::discovery::streams::{self, StreamInfo};
 use crate::services::discovery::CachedStream;
 use crate::services::DiscoveryService;
-use crate::models::ImportResultWithDuplicates;
 use crate::services::{LibraryService, TagService};
 use crate::{
     AvatarCache, BulkImportCancelFlag, EnrichmentSkipIds, ProxyRestartSignal, ProxyServerPort,
@@ -89,18 +89,16 @@ pub async fn fetch_preview_stream(
         // user just tapped) never wait; opportunistic background resolution (queue window
         // tails, offline pre-caching) throttles through the global permit pool so it can't
         // starve a tap-to-play or hammer the source platforms.
-        let _permit = if background.unwrap_or(false) {
-            Some(
-                permits
-                    .0
-                    .clone()
-                    .acquire_owned()
-                    .await
-                    .map_err(|_| HarmonyError::Discovery("stream fetch permits closed".into()))?,
-            )
-        } else {
-            None
-        };
+        let _permit =
+            if background.unwrap_or(false) {
+                Some(
+                    permits.0.clone().acquire_owned().await.map_err(|_| {
+                        HarmonyError::Discovery("stream fetch permits closed".into())
+                    })?,
+                )
+            } else {
+                None
+            };
 
         // YouTube fast path: use stored video_id for single-track fetch (~500ms vs ~8s)
         if release.source_type == "youtube" {
@@ -483,7 +481,9 @@ pub async fn precache_preview_stream(
             .await
             .map_err(|e| HarmonyError::Discovery(format!("Precache proxy request failed: {e:#}")))?
             .error_for_status()
-            .map_err(|e| HarmonyError::Discovery(format!("Precache proxy returned error: {e:#}")))?;
+            .map_err(|e| {
+                HarmonyError::Discovery(format!("Precache proxy returned error: {e:#}"))
+            })?;
     }
 
     // Explicit download ⇒ pin, excluding the track from LRU eviction until "Remove Download"

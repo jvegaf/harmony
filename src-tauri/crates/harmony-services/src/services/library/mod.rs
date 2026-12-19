@@ -13,10 +13,10 @@ mod roots;
 mod scan;
 mod update;
 
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
 #[cfg(test)]
 use rusqlite::Connection;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 #[cfg(test)]
 use std::sync::Mutex;
 

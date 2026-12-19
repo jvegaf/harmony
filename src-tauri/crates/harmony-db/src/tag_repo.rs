@@ -9,7 +9,6 @@ use harmony_domain::{Tag, TagCategory};
 use harmony_ports::{PortError, Result, TagRepository};
 use rusqlite::Connection;
 
-
 /// Adapts the app's shared SQLite connection to the tag port.
 pub struct SqliteTagRepository {
     conn: Arc<Mutex<Connection>>,
@@ -56,16 +55,14 @@ impl TagRepository for SqliteTagRepository {
         let mut stmt = db(conn.prepare(
             "SELECT id, name, color, sort_order FROM tag_categories ORDER BY sort_order, name",
         ))?;
-        let categories: Vec<TagCategory> = db(
-            db(stmt.query_map([], map_category))?.collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let categories: Vec<TagCategory> =
+            db(db(stmt.query_map([], map_category))?.collect::<std::result::Result<Vec<_>, _>>())?;
 
         let mut stmt = db(conn.prepare(
             "SELECT id, category_id, name, color, sort_order FROM tags ORDER BY sort_order, name",
         ))?;
-        let tags: Vec<Tag> = db(
-            db(stmt.query_map([], map_tag))?.collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        let tags: Vec<Tag> =
+            db(db(stmt.query_map([], map_tag))?.collect::<std::result::Result<Vec<_>, _>>())?;
 
         let mut result = categories;
         for tag in tags {
@@ -79,9 +76,8 @@ impl TagRepository for SqliteTagRepository {
     fn create_category(&self, name: &str, color: Option<&str>) -> Result<TagCategory> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
 
-        let count: i32 = db(conn.query_row("SELECT COUNT(*) FROM tag_categories", [], |row| {
-            row.get(0)
-        }))?;
+        let count: i32 =
+            db(conn.query_row("SELECT COUNT(*) FROM tag_categories", [], |row| row.get(0)))?;
         if count >= 4 {
             return Err(PortError::InvalidOperation(
                 "Maximum of 4 tag categories allowed".to_string(),
@@ -99,7 +95,9 @@ impl TagRepository for SqliteTagRepository {
         let category = TagCategory {
             id: uuid::Uuid::new_v4().to_string(),
             name: name.to_string(),
-            color: color.map(str::to_string).or_else(|| Some("#6366f1".to_string())),
+            color: color
+                .map(str::to_string)
+                .or_else(|| Some("#6366f1".to_string())),
             sort_order: max_order + 1,
             tags: Vec::new(),
         };
@@ -297,9 +295,8 @@ impl SqliteTagRepository {
         let mut stmt = db(conn.prepare(
             "SELECT id, category_id, name, color, sort_order FROM tags WHERE category_id = ?1 ORDER BY sort_order, name",
         ))?;
-        category.tags = db(
-            db(stmt.query_map([id], map_tag))?.collect::<std::result::Result<Vec<_>, _>>(),
-        )?;
+        category.tags =
+            db(db(stmt.query_map([id], map_tag))?.collect::<std::result::Result<Vec<_>, _>>())?;
         Ok(category)
     }
 }

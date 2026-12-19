@@ -88,10 +88,12 @@ async fn canary_youtube_stream_extraction() {
 async fn canary_youtube_playlist_page() {
     let client = build_client().expect("client");
     let response = client
-        .send(HttpRequest::get(format!(
-            "https://www.youtube.com/playlist?list={CANARY_PLAYLIST_ID}"
-        ))
-        .header("Cookie", YT_CONSENT_COOKIE))
+        .send(
+            HttpRequest::get(format!(
+                "https://www.youtube.com/playlist?list={CANARY_PLAYLIST_ID}"
+            ))
+            .header("Cookie", YT_CONSENT_COOKIE),
+        )
         .await
         .expect("playlist page request");
     let html = response.text();

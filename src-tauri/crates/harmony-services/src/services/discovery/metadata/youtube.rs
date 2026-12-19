@@ -133,8 +133,7 @@ fn merge_cookies(cookies: &mut String, response: &HttpResponse) {
             continue;
         };
         let lower = header.to_lowercase();
-        let expired = lower.contains("max-age=0")
-            || lower.contains("expires=thu, 01 jan 1970");
+        let expired = lower.contains("max-age=0") || lower.contains("expires=thu, 01 jan 1970");
         let prefix = format!("{name}=");
         let mut parts: Vec<String> = cookies
             .split("; ")
@@ -191,10 +190,7 @@ pub(crate) async fn yt_session_with(client: &dyn HttpClient) -> YtSession {
 }
 
 /// Replace the shared session after YouTube answered a player request with a bot check.
-pub(crate) async fn reset_yt_session_with(
-    stale: &YtSession,
-    client: &dyn HttpClient,
-) -> YtSession {
+pub(crate) async fn reset_yt_session_with(stale: &YtSession, client: &dyn HttpClient) -> YtSession {
     let mut slot = session_slot().lock().await;
     if let Some(current) = slot.as_ref() {
         if current.established_at != stale.established_at {
@@ -229,10 +225,7 @@ async fn establish_session(client: &dyn HttpClient) -> YtSession {
     }
 }
 
-async fn fetch_visitor_data(
-    client: &dyn HttpClient,
-    cookies: &mut String,
-) -> Result<String> {
+async fn fetch_visitor_data(client: &dyn HttpClient, cookies: &mut String) -> Result<String> {
     let response = client
         .send(
             HttpRequest::get("https://www.youtube.com/")
@@ -372,8 +365,9 @@ pub(crate) async fn fetch_yt_player_response_with_config(
         }
     });
 
-    let body = serde_json::to_vec(&body)
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to encode YouTube player request: {e}")))?;
+    let body = serde_json::to_vec(&body).map_err(|e| {
+        HarmonyError::Discovery(format!("Failed to encode YouTube player request: {e}"))
+    })?;
     let response = client
         .send(
             HttpRequest::post(
@@ -388,10 +382,13 @@ pub(crate) async fn fetch_yt_player_response_with_config(
             .header("Cookie", &session.cookies),
         )
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube player data: {e}")))?;
+        .map_err(|e| {
+            HarmonyError::Discovery(format!("Failed to fetch YouTube player data: {e}"))
+        })?;
     merge_cookies(&mut session.cookies, &response);
-    serde_json::from_slice(&response.body)
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to parse YouTube player response: {e}")))
+    serde_json::from_slice(&response.body).map_err(|e| {
+        HarmonyError::Discovery(format!("Failed to parse YouTube player response: {e}"))
+    })
 }
 
 /// Call YouTube's internal player API using the primary client config and the shared session.
@@ -688,12 +685,11 @@ async fn fetch_youtube_playlist(
 ) -> Result<FetchedMetadata> {
     let playlist_url = format!("https://www.youtube.com/playlist?list={playlist_id}");
     let response = client
-        .send(
-            HttpRequest::get(&playlist_url)
-                .header("Cookie", YT_CONSENT_COOKIE),
-        )
+        .send(HttpRequest::get(&playlist_url).header("Cookie", YT_CONSENT_COOKIE))
         .await
-        .map_err(|e| HarmonyError::Discovery(format!("Failed to fetch YouTube playlist page: {e}")))?;
+        .map_err(|e| {
+            HarmonyError::Discovery(format!("Failed to fetch YouTube playlist page: {e}"))
+        })?;
     let html = response.text();
 
     let yt_data = parse_yt_initial_data(&html).ok_or_else(|| {

@@ -6,12 +6,12 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use harmony_domain::{
-    deterministic_account_id, deterministic_collection_item_id, CollectionAccount,
-    CollectionItem, FollowHealth, ScrapedCollectionItem,
+    deterministic_account_id, deterministic_collection_item_id, CollectionAccount, CollectionItem,
+    FollowHealth, ScrapedCollectionItem,
 };
 use harmony_ports::{
-    AccountToRefresh, CollectionRepository, ItemRows, LibraryTrackRow, OwnedItemRow,
-    OwnershipRows, PortError, Result, TrackMatchRow, WatchGateState,
+    AccountToRefresh, CollectionRepository, ItemRows, LibraryTrackRow, OwnedItemRow, OwnershipRows,
+    PortError, Result, TrackMatchRow, WatchGateState,
 };
 
 use super::{CollectionPorts, CollectionService};
@@ -57,10 +57,14 @@ impl CollectionRepository for FakeCollections {
         let id = deterministic_account_id(&normalize_url(url));
         if let Some(account) = accounts.iter_mut().find(|a| a.id == id) {
             account.enabled = true;
-            account.external_id = external_id.map(str::to_string).or(account.external_id.clone());
+            account.external_id = external_id
+                .map(str::to_string)
+                .or(account.external_id.clone());
             account.username = username.map(str::to_string).or(account.username.clone());
             account.name = name.map(str::to_string).or(account.name.clone());
-            account.avatar_url = avatar_url.map(str::to_string).or(account.avatar_url.clone());
+            account.avatar_url = avatar_url
+                .map(str::to_string)
+                .or(account.avatar_url.clone());
             return Ok(account.clone());
         }
         let account = CollectionAccount {
@@ -121,10 +125,14 @@ impl CollectionRepository for FakeCollections {
     ) -> Result<()> {
         let mut accounts = self.accounts.lock().unwrap();
         if let Some(account) = accounts.iter_mut().find(|a| a.id == id) {
-            account.external_id = external_id.map(str::to_string).or(account.external_id.clone());
+            account.external_id = external_id
+                .map(str::to_string)
+                .or(account.external_id.clone());
             account.username = username.map(str::to_string).or(account.username.clone());
             account.name = name.map(str::to_string).or(account.name.clone());
-            account.avatar_url = avatar_url.map(str::to_string).or(account.avatar_url.clone());
+            account.avatar_url = avatar_url
+                .map(str::to_string)
+                .or(account.avatar_url.clone());
         }
         Ok(())
     }
@@ -187,12 +195,14 @@ impl CollectionRepository for FakeCollections {
         walk_complete: Option<bool>,
     ) -> Result<()> {
         let mut gates = self.gates.lock().unwrap();
-        let gate = gates.entry(account_id.to_string()).or_insert(WatchGateState {
-            last_checked_at: None,
-            health: "unknown".into(),
-            last_error: None,
-            consecutive_failures: 0,
-        });
+        let gate = gates
+            .entry(account_id.to_string())
+            .or_insert(WatchGateState {
+                last_checked_at: None,
+                health: "unknown".into(),
+                last_error: None,
+                consecutive_failures: 0,
+            });
         gate.last_checked_at = Some("2020-01-01".into());
         gate.health = health.to_string();
         gate.last_error = error.map(str::to_string);
@@ -299,13 +309,32 @@ fn item(item_type: &str, url: &str, title: &str) -> ScrapedCollectionItem {
 fn fake_backed_service_links_lists_and_unlinks_accounts() {
     let (service, _) = service();
     let a = service
-        .link_account("https://a.bandcamp.com/fan", "bandcamp", None, None, None, None)
+        .link_account(
+            "https://a.bandcamp.com/fan",
+            "bandcamp",
+            None,
+            None,
+            None,
+            None,
+        )
         .unwrap();
     let b = service
-        .link_account("https://b.bandcamp.com/fan", "bandcamp", None, None, None, None)
+        .link_account(
+            "https://b.bandcamp.com/fan",
+            "bandcamp",
+            None,
+            None,
+            None,
+            None,
+        )
         .unwrap();
     assert_eq!(
-        service.list_accounts().unwrap().iter().map(|x| x.id.as_str()).collect::<Vec<_>>(),
+        service
+            .list_accounts()
+            .unwrap()
+            .iter()
+            .map(|x| x.id.as_str())
+            .collect::<Vec<_>>(),
         [a.id.as_str(), b.id.as_str()]
     );
     service.set_enabled(&a.id, false).unwrap();
@@ -323,7 +352,14 @@ fn fake_backed_service_links_lists_and_unlinks_accounts() {
 fn fake_backed_service_upserts_only_new_items() {
     let (service, fake) = service();
     let account = service
-        .link_account("https://a.bandcamp.com/fan", "bandcamp", None, None, None, None)
+        .link_account(
+            "https://a.bandcamp.com/fan",
+            "bandcamp",
+            None,
+            None,
+            None,
+            None,
+        )
         .unwrap();
     let batch = vec![
         item("album", "https://a.bandcamp.com/album/x", "X"),
@@ -340,7 +376,14 @@ fn fake_backed_service_upserts_only_new_items() {
 fn fake_backed_service_derives_ownership_from_fake_rows() {
     let (service, fake) = service();
     service
-        .link_account("https://a.bandcamp.com/fan", "bandcamp", None, None, None, None)
+        .link_account(
+            "https://a.bandcamp.com/fan",
+            "bandcamp",
+            None,
+            None,
+            None,
+            None,
+        )
         .unwrap();
     *fake.tracks.lock().unwrap() = vec![
         TrackMatchRow {
@@ -376,7 +419,14 @@ fn fake_backed_service_derives_ownership_from_fake_rows() {
 fn fake_backed_service_marks_library_gap_from_fake_rows() {
     let (service, fake) = service();
     let account = service
-        .link_account("https://a.bandcamp.com/fan", "bandcamp", None, None, None, None)
+        .link_account(
+            "https://a.bandcamp.com/fan",
+            "bandcamp",
+            None,
+            None,
+            None,
+            None,
+        )
         .unwrap();
     service
         .upsert_items(
@@ -394,7 +444,11 @@ fn fake_backed_service_marks_library_gap_from_fake_rows() {
     }];
 
     let gaps = service.library_gap().unwrap();
-    let present: Vec<_> = gaps.iter().filter(|g| g.in_library).map(|g| g.item.url.as_str()).collect();
+    let present: Vec<_> = gaps
+        .iter()
+        .filter(|g| g.in_library)
+        .map(|g| g.item.url.as_str())
+        .collect();
     assert_eq!(present, ["https://a.bandcamp.com/album/x"]);
     assert_eq!(gaps.len(), 2);
 }
@@ -403,7 +457,14 @@ fn fake_backed_service_marks_library_gap_from_fake_rows() {
 fn fake_backed_service_refresh_gate_round_trips_through_ports() {
     let (service, _) = service();
     let account = service
-        .link_account("https://a.bandcamp.com/fan", "bandcamp", None, None, None, None)
+        .link_account(
+            "https://a.bandcamp.com/fan",
+            "bandcamp",
+            None,
+            None,
+            None,
+            None,
+        )
         .unwrap();
     assert!(!service.last_walk_complete(&account.id).unwrap());
     service

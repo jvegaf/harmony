@@ -30,12 +30,10 @@ pub use artwork::ArtworkFilePort;
 pub use audio::{
     AudioCommand, AudioOutputPort, AudioResponse, DeviceEvent, DeviceLostInfo, PlaybackState,
 };
-pub use backup::{
-    BackupArchiveKind, BackupArtworkPaths, BackupFileSystem, BackupRepository,
-};
+pub use backup::{BackupArchiveKind, BackupArtworkPaths, BackupFileSystem, BackupRepository};
 pub use collection::{
-    AccountToRefresh, CollectionRepository, ItemRows, LibraryTrackRow, OwnedItemRow,
-    OwnershipRows, TrackMatchRow,
+    AccountToRefresh, CollectionRepository, ItemRows, LibraryTrackRow, OwnedItemRow, OwnershipRows,
+    TrackMatchRow,
 };
 pub use cue::CueRepository;
 pub use device::DevicePort;
@@ -47,9 +45,7 @@ pub use discovery::{
 pub use error::{PortError, Result};
 pub use export::{CheckpointRow, ExportDevice, ExportFileSystem, ExportRepository};
 pub use file_tags::{AudioTagFilePort, FileMetadata, TrackMetaFields};
-pub use follow::{
-    FollowRepository, ReleaseDayItem, SourceToCheck, WatchGateState,
-};
+pub use follow::{FollowRepository, ReleaseDayItem, SourceToCheck, WatchGateState};
 pub use hash::{AudioHashInput, AudioHashReader};
 pub use library::{
     ArtworkRepository, ArtworkStageTimings, ArtworkStore, ArtworkUpdate, AudioFileReader,
@@ -62,6 +58,4 @@ pub use playlist::{PlaylistMember, PlaylistRepository};
 pub use settings::{SettingValue, SettingsRepository};
 pub use sync::{SyncDeviceInfo, SyncRepository};
 pub use tag::TagRepository;
-pub use traktor_import::{
-    TraktorGrid, TraktorImportRepository, TraktorTrackFields,
-};
+pub use traktor_import::{TraktorGrid, TraktorImportRepository, TraktorTrackFields};

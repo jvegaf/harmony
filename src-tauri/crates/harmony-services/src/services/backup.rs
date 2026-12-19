@@ -8,9 +8,7 @@ use base64::Engine;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use harmony_ports::{
-    BackupArchiveKind, BackupFileSystem, BackupRepository, PortError,
-};
+use harmony_ports::{BackupArchiveKind, BackupFileSystem, BackupRepository, PortError};
 use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -114,7 +112,11 @@ impl BackupService {
         Ok(self.repo.clear_stale_artwork(&track_ids, &release_ids)?)
     }
 
-    pub fn collect_artwork_files(&self, data_dir: &Path, data: &BackupData) -> HashMap<String, String> {
+    pub fn collect_artwork_files(
+        &self,
+        data_dir: &Path,
+        data: &BackupData,
+    ) -> HashMap<String, String> {
         collect_artwork_files(self.files.as_ref(), data_dir, data)
     }
 
@@ -339,8 +341,8 @@ pub async fn create_backup(
         let service = service.clone();
         let app_version = app_version.clone();
         tokio::task::spawn_blocking(move || service.create_backup_data(&app_version))
-        .await
-        .map_err(|e| HarmonyError::Backup(format!("Backup task failed: {e}")))?
+            .await
+            .map_err(|e| HarmonyError::Backup(format!("Backup task failed: {e}")))?
     }?;
 
     // Collect artwork files as base64
@@ -374,11 +376,7 @@ pub async fn create_backup(
     let path_clone = path.clone();
     let service_clone = service.clone();
     tokio::task::spawn_blocking(move || -> Result<()> {
-        service_clone.write_archive(
-            Path::new(&path_clone),
-            &data,
-            BackupArchiveKind::Manual,
-        )
+        service_clone.write_archive(Path::new(&path_clone), &data, BackupArchiveKind::Manual)
     })
     .await
     .map_err(|e| HarmonyError::Backup(format!("Write task failed: {e}")))??;
@@ -638,8 +636,8 @@ pub async fn run_auto_backup_if_due(
         let service = service.clone();
         let app_version = app_version.clone();
         tokio::task::spawn_blocking(move || service.create_backup_data(&app_version))
-        .await
-        .map_err(|e| HarmonyError::Backup(format!("Auto-backup task failed: {e}")))?
+            .await
+            .map_err(|e| HarmonyError::Backup(format!("Auto-backup task failed: {e}")))?
     }?;
 
     // Collect artwork
@@ -653,11 +651,7 @@ pub async fn run_auto_backup_if_due(
     let path = auto_backup_path.clone();
     let service_clone = service.clone();
     tokio::task::spawn_blocking(move || -> Result<()> {
-        service_clone.write_archive(
-            &path,
-            &data,
-            BackupArchiveKind::Automatic,
-        )
+        service_clone.write_archive(&path, &data, BackupArchiveKind::Automatic)
     })
     .await
     .map_err(|e| HarmonyError::Backup(format!("Auto-backup write task failed: {e}")))??;
@@ -1000,12 +994,17 @@ mod fake_tests {
 
         service.restore_from_backup_data(data.clone()).unwrap();
         let stored = repo.stored.lock().unwrap();
-        let stored = stored.as_ref().expect("restore reached the repository port");
+        let stored = stored
+            .as_ref()
+            .expect("restore reached the repository port");
         assert_eq!(stored.app_version, data.app_version);
         assert_eq!(stored.version, data.version);
         assert_eq!(stored.counts.tracks, data.counts.tracks);
 
-        assert_eq!(service.backup_frequency().unwrap().as_deref(), Some("weekly"));
+        assert_eq!(
+            service.backup_frequency().unwrap().as_deref(),
+            Some("weekly")
+        );
         service.save_last_backup("now", "manual").unwrap();
         assert_eq!(
             repo.saved.lock().unwrap().as_slice(),
@@ -1032,9 +1031,7 @@ mod fake_tests {
     #[test]
     fn fake_backup_service_clears_only_paths_the_filesystem_reports_missing() {
         let (service, repo, _) = service();
-        service
-            .clear_stale_artwork(Path::new("/fake"))
-            .unwrap();
+        service.clear_stale_artwork(Path::new("/fake")).unwrap();
         let cleared = repo.cleared.lock().unwrap();
         assert_eq!(cleared.0, ["t1".to_string()]);
         assert!(cleared.1.is_empty());

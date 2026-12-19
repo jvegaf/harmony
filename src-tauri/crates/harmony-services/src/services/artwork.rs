@@ -240,7 +240,11 @@ impl RealArtworkFilePort {
 }
 
 impl ArtworkFilePort for RealArtworkFilePort {
-    fn save_picture_timed(&self, data: &[u8], track_id: &str) -> (Option<String>, ArtworkStageTimings) {
+    fn save_picture_timed(
+        &self,
+        data: &[u8],
+        track_id: &str,
+    ) -> (Option<String>, ArtworkStageTimings) {
         RealArtworkFilePort::save_picture_timed(self, data, track_id)
     }
 
@@ -541,10 +545,7 @@ mod fake_tests {
                 write: std::time::Duration::from_millis(3),
                 ..Default::default()
             };
-            (
-                Some(format!("artwork/{track_id}-fake.webp")),
-                timings,
-            )
+            (Some(format!("artwork/{track_id}-fake.webp")), timings)
         }
 
         fn save_from_file(&self, _source: &Path, track_id: &str) -> Option<String> {
@@ -575,7 +576,9 @@ mod fake_tests {
         let service = ArtworkService::with_port(fake.clone());
 
         assert_eq!(
-            service.save_from_file(Path::new("never-opened.png"), "track-1").as_deref(),
+            service
+                .save_from_file(Path::new("never-opened.png"), "track-1")
+                .as_deref(),
             Some("artwork/track-1-fake.webp")
         );
         service.delete("track-1");

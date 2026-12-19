@@ -161,22 +161,20 @@ impl SqlitePlaylistRepository {
             .map(|s| s as &dyn rusqlite::ToSql)
             .collect();
         let mut stmt = db(conn.prepare(&sql))?;
-        let tag_rows = db(
-            stmt.query_map(params_refs.as_slice(), |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    Tag {
-                        id: row.get(1)?,
-                        category_id: row.get(2)?,
-                        name: row.get(3)?,
-                        color: row.get(4)?,
-                        sort_order: row.get(5)?,
-                    },
-                ))
-            }),
-        )?
-            .collect::<std::result::Result<Vec<_>, _>>()
-            .map_err(dbe)?;
+        let tag_rows = db(stmt.query_map(params_refs.as_slice(), |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                Tag {
+                    id: row.get(1)?,
+                    category_id: row.get(2)?,
+                    name: row.get(3)?,
+                    color: row.get(4)?,
+                    sort_order: row.get(5)?,
+                },
+            ))
+        }))?
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(dbe)?;
         let mut tags_by_track: std::collections::HashMap<String, Vec<Tag>> =
             std::collections::HashMap::new();
         for (track_id, tag) in tag_rows {
@@ -466,9 +464,10 @@ impl harmony_ports::PlaylistRepository for SqlitePlaylistRepository {
              ) \
              SELECT id, context FROM subtree",
         ))?;
-        let rows: Vec<(String, String)> = db(stmt.query_map([id], |row| Ok((row.get(0)?, row.get(1)?))))?
-            .collect::<std::result::Result<Vec<_>, _>>()
-            .map_err(dbe)?;
+        let rows: Vec<(String, String)> =
+            db(stmt.query_map([id], |row| Ok((row.get(0)?, row.get(1)?))))?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(dbe)?;
 
         let mut track_ids = Vec::new();
         let mut release_ids = Vec::new();
@@ -486,7 +485,7 @@ impl harmony_ports::PlaylistRepository for SqlitePlaylistRepository {
                 release_ids.extend(ids);
             } else {
                 let mut trk_stmt = db(
-                    conn.prepare("SELECT track_id FROM playlist_tracks WHERE playlist_id = ?1"),
+                    conn.prepare("SELECT track_id FROM playlist_tracks WHERE playlist_id = ?1")
                 )?;
                 let ids: Vec<String> = db(trk_stmt.query_map([playlist_id], |row| row.get(0)))?
                     .collect::<std::result::Result<Vec<_>, _>>()
@@ -676,7 +675,11 @@ impl harmony_ports::PlaylistRepository for SqlitePlaylistRepository {
 
     fn releases_by_ids(&self, release_ids: &[String]) -> Result<Vec<DiscoveryRelease>> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
-        let placeholders = release_ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ");
+        let placeholders = release_ids
+            .iter()
+            .map(|_| "?")
+            .collect::<Vec<_>>()
+            .join(", ");
         let predicate = format!("dr.id IN ({placeholders})");
         let param_refs: Vec<&dyn rusqlite::ToSql> = release_ids
             .iter()
@@ -691,7 +694,9 @@ impl harmony_ports::PlaylistRepository for SqlitePlaylistRepository {
             "SELECT id FROM discovery_tracks WHERE release_id = ?1 ORDER BY position, id",
         ))?;
         let rows = db(stmt.query_map([release_id], |row| row.get(0)))?;
-        let ids = rows.collect::<std::result::Result<Vec<_>, _>>().map_err(dbe)?;
+        let ids = rows
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(dbe)?;
         Ok(ids)
     }
 
@@ -760,9 +765,10 @@ impl harmony_ports::PlaylistRepository for SqlitePlaylistRepository {
                  JOIN discovery_tracks dt ON dt.id = pdt.track_id \
                  WHERE pdt.playlist_id = ?1 AND dt.release_id = ?2",
             ))?;
-            let ids: Vec<String> = db(stmt.query_map(rusqlite::params![playlist_id, release_id], |row| row.get(0)))?
-                .collect::<std::result::Result<Vec<_>, _>>()
-                .map_err(dbe)?;
+            let ids: Vec<String> =
+                db(stmt.query_map(rusqlite::params![playlist_id, release_id], |row| row.get(0)))?
+                    .collect::<std::result::Result<Vec<_>, _>>()
+                    .map_err(dbe)?;
             track_ids.extend(ids);
             db(conn.execute(
                 "DELETE FROM playlist_discovery_releases WHERE playlist_id = ?1 AND release_id = ?2",
@@ -797,7 +803,9 @@ impl harmony_ports::PlaylistRepository for SqlitePlaylistRepository {
                 position: row.get(2)?,
             })
         }))?;
-        let members = rows.collect::<std::result::Result<Vec<_>, _>>().map_err(dbe)?;
+        let members = rows
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(dbe)?;
         Ok(members)
     }
 
@@ -807,7 +815,9 @@ impl harmony_ports::PlaylistRepository for SqlitePlaylistRepository {
             "SELECT release_id FROM playlist_discovery_releases WHERE playlist_id = ?1 ORDER BY position",
         ))?;
         let rows = db(stmt.query_map([playlist_id], |row| row.get(0)))?;
-        let ids = rows.collect::<std::result::Result<Vec<_>, _>>().map_err(dbe)?;
+        let ids = rows
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(dbe)?;
         Ok(ids)
     }
 
@@ -847,7 +857,11 @@ impl harmony_ports::PlaylistRepository for SqlitePlaylistRepository {
             return Ok(result);
         }
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
-        let placeholders = playlist_ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ");
+        let placeholders = playlist_ids
+            .iter()
+            .map(|_| "?")
+            .collect::<Vec<_>>()
+            .join(", ");
         let param_refs: Vec<&dyn rusqlite::ToSql> = playlist_ids
             .iter()
             .map(|id| id as &dyn rusqlite::ToSql)
@@ -911,7 +925,8 @@ impl harmony_ports::PlaylistRepository for SqlitePlaylistRepository {
             let Ok(rules) = serde_json::from_str::<SmartRules>(json) else {
                 continue;
             };
-            let Ok((where_clause, params)) = smart_rules::build_smart_query_discovery(&rules) else {
+            let Ok((where_clause, params)) = smart_rules::build_smart_query_discovery(&rules)
+            else {
                 continue;
             };
             let sql =
@@ -991,7 +1006,11 @@ impl SqlitePlaylistRepository {
         }
 
         let release_ids: Vec<String> = releases.iter().map(|r| r.id.clone()).collect();
-        let placeholders = release_ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ");
+        let placeholders = release_ids
+            .iter()
+            .map(|_| "?")
+            .collect::<Vec<_>>()
+            .join(", ");
         let track_params: Vec<&dyn rusqlite::ToSql> = release_ids
             .iter()
             .map(|id| id as &dyn rusqlite::ToSql)
@@ -1001,23 +1020,24 @@ impl SqlitePlaylistRepository {
                     EXISTS(SELECT 1 FROM discovery_preview_unavailable pu WHERE pu.release_id = discovery_tracks.release_id AND pu.position = discovery_tracks.position) \
              FROM discovery_tracks WHERE release_id IN ({placeholders}) ORDER BY position"
         )))?;
-        let mut all_tracks: Vec<DiscoveryTrack> = db(stmt.query_map(track_params.as_slice(), |row| {
-            Ok(DiscoveryTrack {
-                id: row.get(0)?,
-                release_id: row.get(1)?,
-                name: row.get(2)?,
-                position: row.get(3)?,
-                duration_ms: row.get(4)?,
-                video_id: row.get(5)?,
-                url: row.get(6)?,
-                is_liked: row.get(7)?,
-                liked_at: row.get(8)?,
-                preview_unavailable: row.get::<_, i32>(9).map(|v| v != 0)?,
-                tags: Vec::new(),
-            })
-        }))?
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(dbe)?;
+        let mut all_tracks: Vec<DiscoveryTrack> =
+            db(stmt.query_map(track_params.as_slice(), |row| {
+                Ok(DiscoveryTrack {
+                    id: row.get(0)?,
+                    release_id: row.get(1)?,
+                    name: row.get(2)?,
+                    position: row.get(3)?,
+                    duration_ms: row.get(4)?,
+                    video_id: row.get(5)?,
+                    url: row.get(6)?,
+                    is_liked: row.get(7)?,
+                    liked_at: row.get(8)?,
+                    preview_unavailable: row.get::<_, i32>(9).map(|v| v != 0)?,
+                    tags: Vec::new(),
+                })
+            }))?
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(dbe)?;
         attach_track_tags(conn, &mut all_tracks)?;
 
         let mut stmt = db(conn.prepare(&format!(
@@ -1091,11 +1111,10 @@ fn compact_positions(conn: &Connection, playlist_id: &str) -> Result<()> {
     let mut stmt = db(conn.prepare(
         "SELECT track_id, position FROM playlist_discovery_tracks WHERE playlist_id = ?1 ORDER BY position",
     ))?;
-    let remaining: Vec<(String, i32)> = db(stmt.query_map([playlist_id], |row| {
-        Ok((row.get(0)?, row.get(1)?))
-    }))?
-    .collect::<std::result::Result<Vec<_>, _>>()
-    .map_err(dbe)?;
+    let remaining: Vec<(String, i32)> =
+        db(stmt.query_map([playlist_id], |row| Ok((row.get(0)?, row.get(1)?))))?
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(dbe)?;
     for (i, (track_id, position)) in remaining.iter().enumerate() {
         if *position == i as i32 {
             continue;

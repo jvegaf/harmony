@@ -11,7 +11,6 @@ use harmony_ports::{CheckpointRow, ExportRepository, PortError, Result};
 use rusqlite::{Connection, OptionalExtension};
 use uuid::Uuid;
 
-
 /// Adapts the app's shared SQLite connection to the export ports.
 pub struct SqliteExportRepository {
     conn: Arc<Mutex<Connection>>,
@@ -207,18 +206,18 @@ impl ExportRepository for SqliteExportRepository {
             "#,
         ))?;
         let cues = collect(stmt.query_map([track_id], |row| {
-                let cue_type_str: String = row.get(3)?;
-                let cue_type = cue_type_str.parse::<CueType>().unwrap_or(CueType::Memory);
-                Ok(Cue {
-                    id: row.get(0)?,
-                    track_id: row.get(1)?,
-                    position_ms: row.get(2)?,
-                    cue_type,
-                    loop_end_ms: row.get(4)?,
-                    hot_cue_index: row.get(5)?,
-                    name: row.get(6)?,
-                    color: row.get(7)?,
-                })
+            let cue_type_str: String = row.get(3)?;
+            let cue_type = cue_type_str.parse::<CueType>().unwrap_or(CueType::Memory);
+            Ok(Cue {
+                id: row.get(0)?,
+                track_id: row.get(1)?,
+                position_ms: row.get(2)?,
+                cue_type,
+                loop_end_ms: row.get(4)?,
+                hot_cue_index: row.get(5)?,
+                name: row.get(6)?,
+                color: row.get(7)?,
+            })
         }))?;
         Ok(cues)
     }
@@ -330,16 +329,19 @@ impl ExportRepository for SqliteExportRepository {
 
     fn clear_device(&self, device_id: &str) -> Result<()> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
-        db(conn.execute("DELETE FROM device_tracks WHERE device_id = ?1", [device_id]))?;
-        db(conn.execute("DELETE FROM device_exports WHERE device_id = ?1", [device_id]))?;
+        db(conn.execute(
+            "DELETE FROM device_tracks WHERE device_id = ?1",
+            [device_id],
+        ))?;
+        db(conn.execute(
+            "DELETE FROM device_exports WHERE device_id = ?1",
+            [device_id],
+        ))?;
         Ok(())
     }
 
     fn save_checkpoint(&self, row: &CheckpointRow) -> Result<()> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(checkpoint_lock_error)?;
+        let conn = self.conn.lock().map_err(checkpoint_lock_error)?;
         conn.execute(
             r#"
             INSERT INTO export_checkpoints (
@@ -369,10 +371,7 @@ impl ExportRepository for SqliteExportRepository {
     }
 
     fn checkpoint_by_device(&self, device_id: &str) -> Result<Option<CheckpointRow>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(checkpoint_lock_error)?;
+        let conn = self.conn.lock().map_err(checkpoint_lock_error)?;
         let mut stmt = conn
             .prepare(
                 r#"
@@ -391,10 +390,7 @@ impl ExportRepository for SqliteExportRepository {
     }
 
     fn checkpoint_by_id(&self, id: &str) -> Result<Option<CheckpointRow>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(checkpoint_lock_error)?;
+        let conn = self.conn.lock().map_err(checkpoint_lock_error)?;
         let mut stmt = conn
             .prepare(
                 r#"
@@ -411,10 +407,7 @@ impl ExportRepository for SqliteExportRepository {
     }
 
     fn delete_checkpoint(&self, id: &str) -> Result<()> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(checkpoint_lock_error)?;
+        let conn = self.conn.lock().map_err(checkpoint_lock_error)?;
         conn.execute("DELETE FROM export_checkpoints WHERE id = ?1", [id])
             .map_err(|e| PortError::Export(format!("Failed to delete checkpoint: {e}")))?;
         Ok(())

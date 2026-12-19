@@ -1,9 +1,9 @@
 pub mod adapters;
 mod artwork_cache;
 mod audio_cache;
-mod legacy_ports;
 #[cfg(test)]
 mod fake_tests;
+mod legacy_ports;
 mod release_crud;
 mod release_ops;
 mod stream_cache;
@@ -22,10 +22,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use harmony_ports::{
-    DiscoveryFileSystem, DiscoveryRepository, HttpClient, SettingsRepository,
-};
 pub use harmony_ports::CachedStream;
+use harmony_ports::{DiscoveryFileSystem, DiscoveryRepository, HttpClient, SettingsRepository};
 use rusqlite::Connection;
 
 use crate::db::Db;

@@ -154,7 +154,9 @@ impl PlaylistService {
                 continue;
             };
             let total = release.tracks.len();
-            release.tracks.retain(|track| member_ids.contains(track.id.as_str()));
+            release
+                .tracks
+                .retain(|track| member_ids.contains(track.id.as_str()));
             release.total_track_count = Some(total as i32);
             releases.push(release);
         }

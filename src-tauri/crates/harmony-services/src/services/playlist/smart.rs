@@ -9,8 +9,9 @@ impl PlaylistService {
         context: String,
         smart_rules_json: String,
     ) -> Result<Playlist> {
-        let rules: SmartRules = serde_json::from_str(&smart_rules_json)
-            .map_err(|e| HarmonyError::InvalidOperation(format!("Invalid smart rules JSON: {e}")))?;
+        let rules: SmartRules = serde_json::from_str(&smart_rules_json).map_err(|e| {
+            HarmonyError::InvalidOperation(format!("Invalid smart rules JSON: {e}"))
+        })?;
         validate_smart_rules(&rules, &context).map_err(HarmonyError::InvalidOperation)?;
 
         Ok(self.repo.create_smart_playlist(
@@ -29,10 +30,10 @@ impl PlaylistService {
                 "Cannot update smart rules on a non-smart playlist".to_string(),
             ));
         }
-        let rules: SmartRules = serde_json::from_str(&smart_rules_json)
-            .map_err(|e| HarmonyError::InvalidOperation(format!("Invalid smart rules JSON: {e}")))?;
-        validate_smart_rules(&rules, &playlist.context)
-            .map_err(HarmonyError::InvalidOperation)?;
+        let rules: SmartRules = serde_json::from_str(&smart_rules_json).map_err(|e| {
+            HarmonyError::InvalidOperation(format!("Invalid smart rules JSON: {e}"))
+        })?;
+        validate_smart_rules(&rules, &playlist.context).map_err(HarmonyError::InvalidOperation)?;
 
         self.repo.update_smart_rules(id, &smart_rules_json)?;
         self.get_playlist(id)
@@ -72,8 +73,9 @@ impl PlaylistService {
     }
 
     pub fn preview_smart_rules_count(&self, smart_rules_json: &str, context: &str) -> Result<i32> {
-        let rules: SmartRules = serde_json::from_str(smart_rules_json)
-            .map_err(|e| HarmonyError::InvalidOperation(format!("Invalid smart rules JSON: {e}")))?;
+        let rules: SmartRules = serde_json::from_str(smart_rules_json).map_err(|e| {
+            HarmonyError::InvalidOperation(format!("Invalid smart rules JSON: {e}"))
+        })?;
         validate_smart_rules(&rules, context).map_err(HarmonyError::InvalidOperation)?;
         Ok(self.repo.count_smart_items(&rules, context)?)
     }
