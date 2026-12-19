@@ -319,6 +319,8 @@
 				</div>
 
 				<Toolbar
+					{duplicateFinderActive}
+					onDuplicateFinderClick={() => duplicateFinderNavigation.open()}
 					onImport={() => $pageActions?.trackController.handleImport()}
 					onSettings={() => $pageActions?.getModalOrchestrator()?.openSettingsModal()}
 					onDevTools={() => $pageActions?.handleToggleDevTools()}
@@ -342,8 +344,6 @@
 						{tagCounts}
 						trackCount={$trackCount}
 						showHeader={false}
-						{duplicateFinderActive}
-						onDuplicateFinderClick={() => duplicateFinderNavigation.open()}
 						onLibraryClick={() => {
 							leaveDuplicateFinder()
 							uiLayoutStore.clearSelectedTreeIds()
