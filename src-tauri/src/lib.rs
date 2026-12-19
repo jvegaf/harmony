@@ -1,3 +1,4 @@
+mod asset_scope;
 mod bootstrap;
 mod commands;
 // The persistence layer now lives in the harmony-db workspace crate; keep every

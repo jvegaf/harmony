@@ -249,9 +249,14 @@ pub async fn get_music_library_folder(
 #[tauri::command]
 pub async fn set_music_library_folder(
     path: String,
+    app: tauri::AppHandle,
     library: State<'_, LibraryService>,
 ) -> Result<String> {
-    library.set_music_library_folder(&path)
+    // Persist first: the canonical value returned by the service is the single source
+    // of truth for both scans and the runtime asset-protocol scope.
+    let canonical = library.set_music_library_folder(&path)?;
+    crate::asset_scope::sync_library_asset_scope(&app, Some(&canonical));
+    Ok(canonical)
 }
 
 #[tauri::command]
