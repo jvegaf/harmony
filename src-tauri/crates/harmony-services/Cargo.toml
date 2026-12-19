@@ -28,7 +28,7 @@ rodio = { version = "0.21.1" }
 rand = "0.9"
 raw-window-handle = { version = "0.6" }
 # Legacy construction bridges accept the app's shared SQLite connection.
-rusqlite = { version = "0.38.0", features = [
+rusqlite = { version = "0.41.0", features = [
   "bundled-sqlcipher-vendored-openssl",
 ] }
 serde = { version = "1.0.228", features = ["derive"] }

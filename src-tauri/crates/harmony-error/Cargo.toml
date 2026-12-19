@@ -6,7 +6,7 @@ edition = "2021"
 [dependencies]
 harmony-codec = { path = "../harmony-codec" }
 harmony-ports = { path = "../harmony-ports" }
-rusqlite = { version = "0.38.0", features = [
+rusqlite = { version = "0.41.0", features = [
   "bundled-sqlcipher-vendored-openssl",
 ] }
 serde = { version = "1.0.228", features = ["derive"] }
