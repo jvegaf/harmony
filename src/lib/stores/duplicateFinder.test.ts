@@ -22,6 +22,9 @@ function ref(id: string): DuplicateTrackRef {
 		title: `Song ${id}`,
 		artist: 'Artist',
 		durationMs: 180_000,
+		relativePath: null,
+		artworkPath: null,
+		bitrate: null,
 	}
 }
 

@@ -10,4 +10,7 @@ export type DuplicateTrackRef = {
 	title: string | null
 	artist: string | null
 	durationMs: number
+	relativePath: string | null
+	artworkPath: string | null
+	bitrate: number | null
 }

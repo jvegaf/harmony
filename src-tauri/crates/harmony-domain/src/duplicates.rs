@@ -34,6 +34,9 @@ pub struct DuplicateTrackRef {
     pub title: Option<String>,
     pub artist: Option<String>,
     pub duration_ms: i64,
+    pub relative_path: Option<String>,
+    pub artwork_path: Option<String>,
+    pub bitrate: Option<i32>,
 }
 
 /// A transitive group of duplicates. `id` is the smallest member `track_id`,
