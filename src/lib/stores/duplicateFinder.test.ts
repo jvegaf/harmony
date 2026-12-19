@@ -231,4 +231,46 @@ describe('duplicateFinder stale-result invalidation', () => {
 		expect(await duplicateFinder.confirmDeletion()).toBe(false)
 		expect(api.deleteTracks).not.toHaveBeenCalled()
 	})
+
+	it('ignores an in-flight scan result after leaving the view', async () => {
+		let resolveScan!: (value: { groups: DuplicateGroup[] }) => void
+		api.findDuplicates.mockImplementationOnce(
+			() => new Promise<{ groups: DuplicateGroup[] }>((resolve) => (resolveScan = resolve))
+		)
+		const pending = duplicateFinder.scan()
+		duplicateFinderNavigation.close()
+		duplicateFinderNavigation.open()
+
+		resolveScan({ groups: [group('g1', ['a', 'b'])] })
+		await pending
+
+		const state = get(duplicateFinder)
+		expect(state.groups).toEqual([])
+		expect(state.selected).toEqual({})
+		expect(state.scanned).toBe(false)
+		expect(state.loading).toBe(false)
+		expect(await duplicateFinder.confirmDeletion()).toBe(false)
+		expect(api.deleteTracks).not.toHaveBeenCalled()
+	})
+
+	it('does not let an older scan overwrite a newer result', async () => {
+		let resolveOld!: (value: { groups: DuplicateGroup[] }) => void
+		let resolveNew!: (value: { groups: DuplicateGroup[] }) => void
+		api.findDuplicates
+			.mockImplementationOnce(() => new Promise<{ groups: DuplicateGroup[] }>((resolve) => (resolveOld = resolve)))
+			.mockImplementationOnce(() => new Promise<{ groups: DuplicateGroup[] }>((resolve) => (resolveNew = resolve)))
+		const oldScan = duplicateFinder.scan()
+		duplicateFinderNavigation.close()
+		duplicateFinderNavigation.open()
+		const newScan = duplicateFinder.scan()
+
+		const newer = [group('new', ['n1', 'n2'])]
+		resolveNew({ groups: newer })
+		await newScan
+		expect(get(duplicateFinder).groups).toEqual(newer)
+
+		resolveOld({ groups: [group('old', ['o1', 'o2'])] })
+		await oldScan
+		expect(get(duplicateFinder).groups).toEqual(newer)
+	})
 })

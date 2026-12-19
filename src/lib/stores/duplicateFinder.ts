@@ -76,6 +76,8 @@ function toErrorMessage(error: unknown): string {
 
 function createDuplicateFinderStore() {
 	const store = writable<DuplicateFinderState>(initialState())
+	// A result may only be applied if its scan still owns the current state.
+	let generation = 0
 
 	return {
 		subscribe: store.subscribe,
@@ -83,6 +85,7 @@ function createDuplicateFinderStore() {
 		/** Read-only scan through the shared API (S13). */
 		async scan(): Promise<void> {
 			if (get(store).loading) return
+			const token = ++generation
 			// A new scan invalidates the previous result before it starts: a failure must
 			// never leave stale groups or a pending confirmation actionable.
 			store.update((state) => ({
@@ -97,6 +100,7 @@ function createDuplicateFinderStore() {
 			}))
 			try {
 				const result = await libraryApi.findDuplicates()
+				if (token !== generation) return
 				store.update((state) => ({
 					...state,
 					groups: result.groups,
@@ -108,6 +112,7 @@ function createDuplicateFinderStore() {
 					deleteError: null,
 				}))
 			} catch (error) {
+				if (token !== generation) return
 				store.update((state) => ({ ...state, loading: false, error: toErrorMessage(error) }))
 			}
 		},
@@ -187,8 +192,9 @@ function createDuplicateFinderStore() {
 			}
 		},
 
-		/** Test/leave-view isolation: return to the unscanned state. */
+		/** Leave-view isolation: return to the unscanned state and invalidate in-flight scans. */
 		reset(): void {
+			generation += 1
 			store.set(initialState())
 		},
 	}

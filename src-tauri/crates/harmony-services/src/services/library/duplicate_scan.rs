@@ -40,8 +40,17 @@ fn fold_latin_accents(s: &str) -> String {
 }
 
 /// Case-folded, accent-free, punctuation-free, whitespace-collapsed text.
+///
+/// Punctuation is dropped *before* the tagger's normalizer runs: that normalizer
+/// turns punctuation into word separators, which would make `Don't` vs `Dont`
+/// and `AC/DC` vs `ACDC` differ. It then case-folds and collapses whitespace.
 fn normalized(s: Option<&str>) -> String {
-    normalize_string(&fold_latin_accents(s.unwrap_or("")))
+    let folded = fold_latin_accents(s.unwrap_or(""));
+    let cleaned: String = folded
+        .chars()
+        .filter(|c| c.is_alphanumeric() || c.is_whitespace())
+        .collect();
+    normalize_string(&cleaned)
 }
 
 /// Necessary length condition for similarity >= `percent / 100`.
@@ -252,6 +261,18 @@ mod tests {
         let tracks = store(vec![
             track("t1", "Café — Déjà Vu", "Björk", 200_000),
             track("t2", "CAFE!  DEJA VU?", "BJORK", 205_000),
+        ]);
+        let result = service(tracks)
+            .find_duplicates(params(false, 2, 85))
+            .unwrap();
+        assert_eq!(group_ids(&result), vec![vec!["t1", "t2"]]);
+    }
+
+    #[test]
+    fn punctuation_only_variants_match_at_the_default_threshold() {
+        let tracks = store(vec![
+            track("t1", "Don't Stop Me Now", "AC/DC", 200_000),
+            track("t2", "Dont Stop Me Now", "ACDC", 200_000),
         ]);
         let result = service(tracks)
             .find_duplicates(params(false, 2, 85))
