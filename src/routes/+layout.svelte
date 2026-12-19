@@ -34,6 +34,7 @@
 		displayedTracks,
 		pageActions,
 	} from '$lib/stores'
+	import { duplicateFinderNavigation } from '$lib/stores/duplicateFinder'
 	import { listen } from '@tauri-apps/api/event'
 	import { setMenuItemEnabled, setOnboardingItemsEnabled } from '$shared/api/app'
 
@@ -60,6 +61,7 @@
 	let selectedFolderId = $state<string | null>(null)
 	let selectedTagIds = $state<string[]>([])
 	let sidebarWidth = $state(240)
+	let duplicateFinderActive = $state(false)
 
 	// Tag toggle state
 	let tagStates = $state<Map<string, TagSelectionState>>(new Map())
@@ -87,6 +89,9 @@
 		const unsubDevices = visibleDevices.subscribe((visibleDevicesList) => {
 			devices = visibleDevicesList
 		})
+		const unsubDuplicateFinder = duplicateFinderNavigation.subscribe((active) => {
+			duplicateFinderActive = active
+		})
 
 		return () => {
 			unsubPlaylists()
@@ -94,6 +99,7 @@
 			unsubUI()
 			unsubLayout()
 			unsubDevices()
+			unsubDuplicateFinder()
 		}
 	})
 
@@ -182,11 +188,17 @@
 		uiLayoutStore.setSidebarWidth(sidebarWidth + delta)
 	}
 
+	function leaveDuplicateFinder() {
+		duplicateFinderNavigation.close()
+	}
+
 	function handlePlaylistItemClick(_playlist: Playlist, newSelectedIds: Set<string>, _isModifierClick: boolean) {
+		leaveDuplicateFinder()
 		uiLayoutStore.setSelectedTreeIds(newSelectedIds)
 	}
 
 	function handlePlaylistContextMenu(e: MouseEvent, playlist: Playlist) {
+		leaveDuplicateFinder()
 		uiLayoutStore.setContextMenuPlaylistId(playlist.id)
 		$pageActions?.getContextMenuOrchestrator()?.openPlaylistMenu(e, playlist, 'tree')
 	}
@@ -330,18 +342,27 @@
 						{tagCounts}
 						trackCount={$trackCount}
 						showHeader={false}
+						{duplicateFinderActive}
+						onDuplicateFinderClick={() => duplicateFinderNavigation.open()}
 						onLibraryClick={() => {
+							leaveDuplicateFinder()
 							uiLayoutStore.clearSelectedTreeIds()
 							$pageActions?.playlistController.handleLibraryClick()
 						}}
-						onPlaylistSelect={(p) => $pageActions?.playlistController.handlePlaylistSelect(p)}
+						onPlaylistSelect={(p) => {
+							leaveDuplicateFinder()
+							$pageActions?.playlistController.handlePlaylistSelect(p)
+						}}
 						onPlaylistItemClick={handlePlaylistItemClick}
 						onPlaylistContextMenu={handlePlaylistContextMenu}
 						onPlaylistMultiContextMenu={handlePlaylistMultiContextMenu}
 						onPlaylistTreeContextMenu={(e) => $pageActions?.getContextMenuOrchestrator()?.openPlaylistTreeMenu(e)}
 						onDeviceContextMenu={handleDeviceContextMenu}
 						onCancelExport={() => $pageActions?.exportController.handleExportCancel()}
-						onTagSelect={(tagId) => $pageActions?.tagController.selectTag(tagId)}
+						onTagSelect={(tagId) => {
+							leaveDuplicateFinder()
+							$pageActions?.tagController.selectTag(tagId)
+						}}
 						onTagToggle={(tagId, state) => $pageActions?.tagController.toggleTagOnTracks(tagId, state)}
 						onTagContextMenu={handleTagContextMenu}
 						onCategoryContextMenu={handleCategoryContextMenu}

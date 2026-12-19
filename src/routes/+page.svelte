@@ -48,6 +48,8 @@
 	import { LibraryView } from '$lib/components/library'
 	import { TrackEditor } from '$lib/components/editor'
 	import { PlaylistView, FolderView } from '$lib/components/playlists'
+	import { DuplicateFinderView } from '$lib/components/duplicateFinder'
+	import { duplicateFinderNavigation } from '$lib/stores/duplicateFinder'
 	import { openDevTools, closeDevTools } from '$shared/api/app'
 	import { updateNowPlaying, updatePlaybackState, clearNowPlaying } from '$shared/api/mediaControls'
 	import * as playlistsApi from '$shared/api/playlists'
@@ -360,7 +362,9 @@
 </script>
 
 <div class="flex-1 overflow-hidden bg-surface-0">
-	{#if selectedFolderId}
+	{#if $duplicateFinderNavigation}
+		<DuplicateFinderView />
+	{:else if selectedFolderId}
 		<FolderView
 			folderId={selectedFolderId}
 			playlists={contextPlaylists}

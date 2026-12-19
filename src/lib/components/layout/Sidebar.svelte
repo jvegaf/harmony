@@ -24,7 +24,9 @@
 		tagCounts?: Map<string, number>
 		trackCount: number
 		showHeader?: boolean
+		duplicateFinderActive?: boolean
 		onLibraryClick?: () => void
+		onDuplicateFinderClick?: () => void
 		onPlaylistSelect?: (playlist: Playlist) => void
 		onPlaylistItemClick?: (playlist: Playlist, selectedIds: Set<string>, isModifierClick: boolean) => void
 		onPlaylistContextMenu?: (e: MouseEvent, playlist: Playlist) => void
@@ -58,7 +60,9 @@
 		tagCounts,
 		trackCount,
 		showHeader = true,
+		duplicateFinderActive = false,
 		onLibraryClick,
+		onDuplicateFinderClick,
 		onPlaylistSelect,
 		onPlaylistItemClick,
 		onPlaylistContextMenu,
@@ -152,11 +156,27 @@
 	<div class="mx-0 border-t border-stroke px-2 pt-6">
 		<button
 			type="button"
-			class="-mx-0 flex w-full items-center gap-2 rounded px-3 py-1.5 text-text-secondary transition-colors select-none hover:cursor-pointer hover:bg-surface-2 hover:text-text-primary"
+			class="-mx-0 flex w-full items-center gap-2 rounded px-3 py-1.5 transition-colors select-none hover:cursor-pointer hover:bg-surface-2 hover:text-text-primary {duplicateFinderActive
+				? 'bg-surface-2 text-text-primary'
+				: 'text-text-secondary'}"
 			onclick={() => onLibraryClick?.()}
 		>
 			<Text as="span" truncate class="flex-1 text-left">{$translate('nav.library')}</Text>
 			<Text variant="caption" class="mr-1">{trackCount}</Text>
+		</button>
+	</div>
+
+	<!-- Duplicate Finder (dedicated view, not a modal) -->
+	<div class="mx-0 px-2 pt-1">
+		<button
+			type="button"
+			class="-mx-0 flex w-full items-center gap-2 rounded px-3 py-1.5 transition-colors select-none hover:cursor-pointer hover:bg-surface-2 hover:text-text-primary {duplicateFinderActive
+				? 'bg-surface-2 text-text-primary'
+				: 'text-text-secondary'}"
+			onclick={() => onDuplicateFinderClick?.()}
+		>
+			<Icon name="copy" class="h-3.5 w-3.5 flex-shrink-0" />
+			<Text as="span" truncate class="flex-1 text-left">{$translate('nav.duplicateFinder')}</Text>
 		</button>
 	</div>
 
