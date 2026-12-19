@@ -1,9 +1,10 @@
 <script lang="ts">
 	import type { DuplicateGroup, DuplicateTrackRef } from '$shared/types'
 	import { translate } from '$shared/i18n'
-	import { formatBitrate, getDuplicateTrackDisplayPath } from '$shared/utils'
+	import { formatBitrate, getDuplicateTrackDisplayPath, getTrackAudioUrl } from '$shared/utils'
 	import { AlbumArt, Button, Icon, Spinner, Text } from '$lib/components/common'
 	import { duplicateFinder, isLastRemainingMember, pendingDeletionTracks } from '$lib/stores/duplicateFinder'
+	import { duplicatePreview } from '$lib/stores/duplicatePreview'
 	import { libraryStore } from '$lib/stores/library'
 	import DuplicateDeleteModal from './DuplicateDeleteModal.svelte'
 
@@ -20,6 +21,16 @@
 	function isSelected(group: DuplicateGroup, track: DuplicateTrackRef): boolean {
 		return (state.selected[group.id] ?? []).includes(track.trackId)
 	}
+
+	// A confirmed deletion removes tracks from the scan result; the preview must not keep
+	// playing a file that is no longer in the collection.
+	$effect(() => {
+		const present = new Set(state.groups.flatMap((group) => group.tracks.map((track) => track.trackId)))
+		duplicatePreview.stopIfMissing(present)
+	})
+
+	// Leaving this view unmounts it; the preview element is not shared with the main player.
+	$effect(() => () => duplicatePreview.stop())
 </script>
 
 <div class="flex h-full flex-col overflow-hidden">
@@ -84,6 +95,10 @@
 					<div class="divide-y divide-stroke-subtle">
 						{#each group.tracks as track (track.trackId)}
 							{@const selected = isSelected(group, track)}
+							{@const previewState = $duplicatePreview}
+							{@const rowPlaying = previewState.playingTrackId === track.trackId}
+							{@const elapsed = rowPlaying ? previewState.positionMs : 0}
+							{@const total = rowPlaying ? previewState.durationMs : null}
 							<label class="flex items-center gap-3 px-4 py-3 hover:bg-surface-2 {selected ? 'bg-danger/5' : ''}">
 								<input
 									type="checkbox"
@@ -101,6 +116,36 @@
 									<code class="block truncate text-xs text-text-tertiary" title={track.filePath}>
 										{getDuplicateTrackDisplayPath(track.filePath, track.relativePath, $libraryStore.musicLibraryFolder)}
 									</code>
+									<div class="mt-2 flex items-center gap-2">
+										<button
+											type="button"
+											class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-brand-primary hover:bg-surface-2"
+											title={$translate(rowPlaying ? 'player.stop' : 'player.play')}
+											aria-label={$translate(rowPlaying ? 'player.stop' : 'player.play')}
+											aria-pressed={rowPlaying}
+											onclick={(event) => {
+												event.stopPropagation()
+												duplicatePreview.toggle(track.trackId, getTrackAudioUrl(track.filePath))
+											}}
+										>
+											<Icon name={rowPlaying ? 'stop' : 'play'} fill class="h-4 w-4" />
+										</button>
+										<input
+											type="range"
+											class="accent-brand-primary h-1.5 min-w-0 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+											min="0"
+											max={total ?? 0}
+											step="1"
+											value={elapsed}
+											disabled={!rowPlaying || total === null}
+											aria-label={$translate('player.seek')}
+											onclick={(event) => event.stopPropagation()}
+											oninput={(event) => duplicatePreview.seek(Number(event.currentTarget.value))}
+										/>
+										<Text variant="caption" class="font-mono tabular-nums">
+											{formatDuration(elapsed)} / {total === null ? '—' : formatDuration(total)}
+										</Text>
+									</div>
 								</div>
 								<div class="flex items-center gap-2">
 									<Text variant="caption" class="font-mono">{formatDuration(track.durationMs)}</Text>

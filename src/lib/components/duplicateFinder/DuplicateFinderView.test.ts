@@ -1,6 +1,39 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
+import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DuplicateGroup, DuplicateTrackRef } from '$shared/types'
+
+// jsdom has no media playback: capture the callbacks the state machine registers on the
+// real audio service so a test can emit the events a browser audio element would emit.
+const preview = vi.hoisted(() => {
+	const callbacks: { time?: (ms: number) => void; duration?: (ms: number) => void; ended?: () => void } = {}
+	return {
+		play: vi.fn(),
+		stop: vi.fn(),
+		seek: vi.fn(),
+		setOnTimeUpdate: vi.fn((cb: (ms: number) => void) => {
+			callbacks.time = cb
+		}),
+		setOnDurationChange: vi.fn((cb: (ms: number) => void) => {
+			callbacks.duration = cb
+		}),
+		setOnEnded: vi.fn((cb: () => void) => {
+			callbacks.ended = cb
+		}),
+		emitTime(ms: number) {
+			callbacks.time?.(ms)
+		},
+		emitDuration(ms: number) {
+			callbacks.duration?.(ms)
+		},
+	}
+})
+
+vi.mock('$shared/services/previewPlayer', () => preview)
+vi.mock('@tauri-apps/api/core', () => ({
+	convertFileSrc: (path: string) => `asset://localhost/${encodeURIComponent(path)}`,
+	invoke: vi.fn(),
+}))
 
 const api = vi.hoisted(() => ({
 	findDuplicates: vi.fn(),
@@ -24,6 +57,7 @@ vi.mock('$shared/i18n', async () => {
 })
 
 import { duplicateFinder } from '$lib/stores/duplicateFinder'
+import { duplicatePreview } from '$lib/stores/duplicatePreview'
 import { libraryStore } from '$lib/stores/library'
 import DuplicateFinderView from './DuplicateFinderView.svelte'
 
@@ -50,15 +84,24 @@ const groups: DuplicateGroup[] = [
 
 async function scanAndRender(groups: DuplicateGroup[]) {
 	api.findDuplicates.mockResolvedValue({ groups })
-	render(DuplicateFinderView)
+	const rendered = render(DuplicateFinderView)
 	await fireEvent.click(screen.getByRole('button', { name: 'duplicateFinder.scan' }))
 	await screen.findAllByRole('checkbox')
+	return rendered
+}
+
+function rows(): HTMLElement[] {
+	return (screen.getAllByRole('checkbox') as HTMLInputElement[]).map((checkbox) => checkbox.closest('label')!)
 }
 
 describe('DuplicateFinderView', () => {
 	beforeEach(() => {
 		duplicateFinder.reset()
+		duplicatePreview.stop()
 		libraryStore.reset()
+		preview.play.mockReset()
+		preview.stop.mockReset()
+		preview.seek.mockReset()
 		api.findDuplicates.mockReset()
 		api.deleteTracks.mockReset()
 		api.getMusicLibraryFolder.mockReset()
@@ -181,6 +224,90 @@ describe('DuplicateFinderView', () => {
 		await waitFor(() => expect(api.deleteTracks).toHaveBeenCalledWith(['a'], true))
 		expect(await screen.findByText('duplicateFinder.empty')).toBeTruthy()
 		expect(screen.queryByText('/music/a.mp3')).toBeNull()
+	})
+
+	it('renders one play button and a disabled time slider per row', async () => {
+		await scanAndRender(groups)
+
+		expect(rows()).toHaveLength(2)
+		for (const row of rows()) {
+			const button = within(row).getByRole('button')
+			expect(button.getAttribute('aria-label')).toBe('player.play')
+			expect(button.getAttribute('aria-pressed')).toBe('false')
+			const slider = within(row).getByRole('slider') as HTMLInputElement
+			expect(slider.disabled).toBe(true)
+			const time = within(row).getByText('0:00 / —')
+			expect(time).toBeTruthy()
+		}
+	})
+
+	it('plays a row, tracks its position, and stops it when another row starts', async () => {
+		await scanAndRender(groups)
+		const [rowA, rowB] = rows()
+		const buttonA = within(rowA).getByRole('button')
+		const buttonB = within(rowB).getByRole('button')
+
+		await fireEvent.click(buttonA)
+		expect(preview.play).toHaveBeenCalledWith('asset://localhost/%2Fmusic%2Fa.mp3')
+		expect(buttonA.getAttribute('aria-label')).toBe('player.stop')
+		expect(buttonA.getAttribute('aria-pressed')).toBe('true')
+
+		// No duration reported yet: the slider stays disabled even though this row plays.
+		expect((within(rowA).getByRole('slider') as HTMLInputElement).disabled).toBe(true)
+		preview.emitDuration(185_000)
+		preview.emitTime(30_000)
+		await tick()
+		expect((within(rowA).getByRole('slider') as HTMLInputElement).disabled).toBe(false)
+		expect((within(rowA).getByRole('slider') as HTMLInputElement).value).toBe('30000')
+		expect(within(rowA).getByText('0:30 / 3:05')).toBeTruthy()
+
+		await fireEvent.click(buttonB)
+		expect(preview.stop).toHaveBeenCalledTimes(1)
+		expect(preview.play).toHaveBeenLastCalledWith('asset://localhost/%2Fmusic%2Fb.mp3')
+		expect(buttonA.getAttribute('aria-label')).toBe('player.play')
+		expect((within(rowA).getByRole('slider') as HTMLInputElement).disabled).toBe(true)
+		expect(buttonB.getAttribute('aria-label')).toBe('player.stop')
+	})
+
+	it('seeks when the slider is moved and resets the position when the same button stops', async () => {
+		await scanAndRender(groups)
+		const [row] = rows()
+		const button = within(row).getByRole('button')
+		await fireEvent.click(button)
+		preview.emitDuration(185_000)
+		await tick()
+
+		await fireEvent.input(within(row).getByRole('slider'), { target: { value: '120000' } })
+		expect(preview.seek).toHaveBeenCalledWith(120_000)
+		await tick()
+		expect(within(row).getByText('2:00 / 3:05')).toBeTruthy()
+
+		await fireEvent.click(button)
+		expect(preview.stop).toHaveBeenCalledTimes(1)
+		expect(button.getAttribute('aria-label')).toBe('player.play')
+		expect(within(row).getByText('0:00 / —')).toBeTruthy()
+	})
+
+	it('stops playback when the view is left', async () => {
+		const rendered = await scanAndRender(groups)
+		await fireEvent.click(within(rows()[0]).getByRole('button'))
+
+		rendered.unmount()
+		expect(preview.stop).toHaveBeenCalledTimes(1)
+	})
+
+	it('stops playback when the playing track is deleted', async () => {
+		await scanAndRender(groups)
+		await fireEvent.click(within(rows()[0]).getByRole('button'))
+		preview.emitDuration(185_000)
+		await tick()
+
+		await fireEvent.click(screen.getAllByRole('checkbox')[0])
+		await fireEvent.click(screen.getByRole('button', { name: 'duplicateFinder.deleteSelected:1' }))
+		await fireEvent.click(screen.getByRole('button', { name: 'duplicateFinder.confirm.delete:1' }))
+
+		await waitFor(() => expect(screen.getByText('duplicateFinder.empty')).toBeTruthy())
+		expect(preview.stop).toHaveBeenCalledTimes(1)
 	})
 
 	it('shows scan errors and lets the user retry', async () => {
