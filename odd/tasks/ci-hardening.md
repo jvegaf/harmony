@@ -28,6 +28,13 @@ S5 — Close what is left. L4: «hice algunos arreglos en funcion de los hallazg
 - `.github/workflows/ci.yml`: add a frontend build gate (`pnpm build`, preceded by `pnpm exec svelte-kit sync` if the build needs it) so build-only regressions fail CI.
 - `scripts/win-cross.sh` and `scripts/tag.sh`: no `--features desktop` anywhere.
 
+S7 — Make the Rust CI jobs green. L6: «estan fallando todos los jobs de rust, miralo y arreglalo».
+Evidence from CI run 50432115079 (all four rust jobs red, TS jobs green):
+- `rust-lint` and `rust-test` fail building `alsa-sys`: `Package alsa was not found in the pkg-config search path` — the apt step in `ci.yml` lacks the ALSA dev headers.
+- `rust-format` fails `cargo fmt --check`: the workspace is not rustfmt-clean (332 diff hunks reproduced locally with the pinned toolchain).
+- `rust-audit` fails with `RUSTSEC-2026-0459` (CVE-2026-119375, severity 6.8): `libsqlite3-sys` 0.36.0, patched in >= 0.39.0; it comes from `rusqlite = "0.38.0"` (4 manifests).
+Requirement: `ci.yml` installs every system dev package the cargo jobs need; the Rust workspace is rustfmt-clean with the pinned toolchain; `rusqlite` is upgraded to a version depending on `libsqlite3-sys >= 0.39.0` while keeping `cargo test --workspace --locked` green (fix any API breakage).
+
 Acceptance: `grep -rn "features desktop" .github/workflows/ci.yml package.json` returns nothing; `ci.yml` parses as YAML and contains `pull_request`, a `concurrency` block with `cancel-in-progress: true`, a `ts-test` job running `pnpm exec vitest run`, and a `rust-test` job running `cargo test --workspace --locked`; `pnpm exec vitest run` is green; `pnpm format:check` passes on `package.json`; `cargo test --workspace --locked` compiles and passes (or its exact failure is reported).
 
 S6 — Normalize the repository formatting. L5: «Normalizar el formato del repo» (decisión del usuario ante R3-001 de `review-aa7a9a997c5e5606`).
@@ -43,6 +50,10 @@ Run the project's own formatter over the repo (`pnpm format:fix`, Prettier with 
 | T4 | S5 | gentle-ai-verify — independent check of S5 | none |
 | T5 | S6 | gentle-ai-worker — run the formatter repo-wide and prove tests/build stay green | none |
 | T6 | S6 | gentle-ai-verify — independent check that only formatting changed | none |
+| T7 | S7 | gentle-ai-worker — add the missing system dev packages to `ci.yml` | none |
+| T8 | S7 | gentle-ai-worker — rustfmt the workspace with the pinned toolchain | none |
+| T9 | S7 | gentle-ai-worker — upgrade `rusqlite` past `RUSTSEC-2026-0459` | none |
+| T10 | S7 | gentle-ai-verify — independent check of S7 | none |
 
 Dependencies: T1 then T2.
 
