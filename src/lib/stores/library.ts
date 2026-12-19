@@ -407,6 +407,30 @@ function createLibraryStore() {
 		},
 
 		/**
+		 * Clear the rating (unrated = 0) of every given track. One track reuses the
+		 * single-track update path; several use one bulk update instead of N calls.
+		 */
+		async clearTrackRatings(trackIds: string[]) {
+			if (trackIds.length === 0) return
+
+			if (trackIds.length === 1) {
+				await this.setTrackRating(trackIds[0], 0)
+				return
+			}
+
+			try {
+				const updated = await libraryApi.updateTracks(trackIds, { rating: 0 })
+				this.updateTracksInState(updated)
+
+				// Notify sync store about track changes (for auto-sync)
+				syncStore.notifyTrackChanges(trackIds)
+			} catch (error) {
+				console.error('Failed to clear ratings:', error)
+				toastStore.error(get(translate)('toast.failedToUpdateTracks'))
+			}
+		},
+
+		/**
 		 * Load tracks for a specific playlist
 		 */
 		async loadPlaylistTracks(playlistId: string) {

@@ -923,6 +923,7 @@
 		"additional": "Additional",
 		"tags": "Tags",
 		"addTags": "Add tags",
+		"cleanRating": "Clean rating",
 		"searchTags": "Search tags",
 		"createTag": "Create \"{name}\"",
 		"noTagsYet": "No tags"

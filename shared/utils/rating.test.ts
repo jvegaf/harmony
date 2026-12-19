@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { nextRatingSelection } from './rating'
+import { hasRatingToClear, nextRatingSelection } from './rating'
 
 describe('nextRatingSelection', () => {
 	it('selects an unselected star', () => {
@@ -26,5 +26,24 @@ describe('nextRatingSelection', () => {
 	it('rates an unrated row (rating 0) on any star click', () => {
 		expect(nextRatingSelection(0, 1)).toBe(1)
 		expect(nextRatingSelection(0, 5)).toBe(5)
+	})
+})
+
+describe('hasRatingToClear', () => {
+	it('is false when nothing is selected', () => {
+		expect(hasRatingToClear([])).toBe(false)
+	})
+
+	it('is false when every selected track is already unrated', () => {
+		expect(hasRatingToClear([{ rating: 0 }, { rating: 0 }])).toBe(false)
+	})
+
+	it('is true when at least one selected track still has stars', () => {
+		expect(hasRatingToClear([{ rating: 0 }, { rating: 3 }])).toBe(true)
+		expect(hasRatingToClear([{ rating: 5 }])).toBe(true)
+	})
+
+	it('treats null and undefined ratings as already clear', () => {
+		expect(hasRatingToClear([{ rating: null }, { rating: undefined }])).toBe(false)
 	})
 })
