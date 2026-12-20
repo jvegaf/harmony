@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.8.0] - 2026-12-20
+
+### Added
+
+- Detect duplicate tracks across the whole collection with configurable title/artist similarity, an optional duration filter and tolerance, and deterministic grouping of fuzzy matches.
+- Configure the duplicate-matching criteria (similarity threshold, duration tolerance) in a new Settings tab.
+- Browse duplicate groups in a dedicated view showing collection-relative path, artwork and bitrate, with per-row play/stop preview and a time slider.
+- Delete duplicates from a confirmed selection that always keeps at least one copy per group.
+- Open the Duplicate Finder from a new toolbar button.
+- Export a playlist as an M3U file from the playlist context menu; smart playlists export their resolved tracks.
+- Show live import progress and a completion summary with imported, duplicate and error counts.
+- Add a "Delete from disk" action to the track context menu.
+- Organize imported music into date- or genre-based folder patterns.
+- Gate the import button on a configured music folder and offer folder setup from the empty library view.
+- Clear the rating of the selected tracks from Track Info.
+
+### Changed
+
+- The native menu bar follows Windows/Linux conventions, with Settings and Quit under File and About under Help.
+
+### Removed
+
+- macOS-only menu items (Hide, Hide Others, Show All) and the application submenu; Harmony does not ship a macOS build.
+- The Expand/Collapse All Releases menu actions.
+
+### Fixed
+
+- Write rating changes from the tracklist to the audio file with a typed ID3v2 POPM frame, preserving other applications' frames and logging failed writes instead of discarding them.
+- Save every editable tag (title, artist, album, year, genre, label, URL, BPM, key, rating) without clearing fields that were not edited.
+- Surface delete-from-disk failures as a toast and keep the tracks intact, including the legacy remove flows.
+- Surface music folder setup errors and guard against concurrent folder-picker runs.
+- Discard stale duplicate scan results and compare punctuation-free text, so "Don't" matches "Dont" and "AC/DC" matches "ACDC".
+- Handle tag drag gestures on the interactive chip without breaking clicks, and keep the original tagger error wording after the HTTP port move.
+
+### Security
+
+- Upgrade rusqlite to clear the SQLCipher advisory RUSTSEC-2026-0459.
+- Grant runtime asset access only to the configured music library root and revoke every stale grant when the folder changes, so replaced roots no longer stay readable for the session.
+
+[Unreleased]: https://github.com/jvegaf/harmony/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/jvegaf/harmony/compare/v1.6.5...v1.8.0
