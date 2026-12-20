@@ -1,20 +1,29 @@
 #!/usr/bin/env node
 /**
  * Version bump script for Harmony
- * Synchronizes version across package.json, Cargo.toml, tauri.conf.json, and tauri.staging.conf.json
+ * Synchronizes version across package.json, Cargo.toml, tauri.conf.json,
+ * tauri.staging.conf.json and tauri.dev.conf.json.
  *
- * Production tauri.conf.json gets base version only (no prerelease).
- * Staging tauri.staging.conf.json gets the full semver version.
+ * Production tauri.conf.json gets the base version only (no prerelease).
+ * Staging tauri.staging.conf.json gets the full semver version and a numeric WiX override.
+ * Dev tauri.dev.conf.json gets the base version with a -dev suffix.
+ *
+ * Every target is read and validated before anything is written. Missing optional overlay
+ * configs are skipped with a log line; if a write fails, files already written are restored.
  *
  * Usage:
- *   node scripts/version.js <major|minor|patch>              # Standard version bump
- *   node scripts/version.js <major|minor|patch> staging       # Start staging prerelease
- *   node scripts/version.js prerelease                       # Increment prerelease number
- *   node scripts/version.js stage                            # Promote staging to stable
- *   node scripts/version.js --print <bump_type> [channel]    # Print new version without writing
+ *   pnpm bump <major|minor|patch>              # Standard version bump
+ *   pnpm bump <major|minor|patch> staging      # Start staging prerelease
+ *   pnpm bump prerelease                       # Increment prerelease number
+ *   pnpm bump stage                            # Promote staging to stable
+ *   pnpm bump --print <bump_type> [channel]    # Print new version without writing
+ *
+ * Building with an overlay config:
+ *   pnpm exec tauri build --config src-tauri/tauri.staging.conf.json
+ *   pnpm exec tauri dev --config src-tauri/tauri.dev.conf.json
  */
 
-import { readFileSync, writeFileSync } from 'fs'
+import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 
@@ -23,6 +32,7 @@ const ROOT = join(__dirname, '..')
 
 const STANDARD_BUMPS = ['major', 'minor', 'patch']
 const PRERELEASE_CHANNELS = ['staging']
+const CARGO_VERSION_RE = /^version = "[\d.]+(?:-[a-zA-Z]+\.\d+)?"$/gm
 
 function parseVersion(version) {
 	const match = version.match(/^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z]+)\.(\d+))?$/)
@@ -101,47 +111,18 @@ function bumpVersion(version, bumpType, channel = null) {
 	throw new Error(`Invalid bump type: ${bumpType}`)
 }
 
-function updateVersion(bumpType, channel = null) {
-	// Validate bump type
-	const validTypes = [...STANDARD_BUMPS, 'prerelease', 'stage']
-	if (!validTypes.includes(bumpType)) {
-		console.error(`Invalid bump type: ${bumpType}`)
-		printUsage()
-		process.exit(1)
+function readJson(label, path) {
+	if (!existsSync(path)) {
+		throw new Error(`Missing required file: ${label}`)
 	}
+	try {
+		return JSON.parse(readFileSync(path, 'utf-8'))
+	} catch (error) {
+		throw new Error(`Cannot read ${label}: ${error.message}`)
+	}
+}
 
-	// Read current version from package.json
-	const packageJsonPath = join(ROOT, 'package.json')
-	const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8'))
-	const oldVersion = packageJson.version
-	const newVersion = bumpVersion(oldVersion, bumpType, channel)
-
-	// Update package.json
-	packageJson.version = newVersion
-	writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, '\t') + '\n')
-	console.log(`Updated package.json: ${oldVersion} -> ${newVersion}`)
-
-	// Update Cargo.toml (regex handles optional prerelease suffix)
-	const cargoTomlPath = join(ROOT, 'src-tauri', 'Cargo.toml')
-	let cargoToml = readFileSync(cargoTomlPath, 'utf-8')
-	cargoToml = cargoToml.replace(/^version = "[\d.]+(?:-[a-zA-Z]+\.\d+)?"$/m, `version = "${newVersion}"`)
-	writeFileSync(cargoTomlPath, cargoToml)
-	console.log(`Updated src-tauri/Cargo.toml: ${oldVersion} -> ${newVersion}`)
-
-	// Compute base version (no prerelease) for production tauri.conf.json
-	const parsed = parseVersion(newVersion)
-	const baseVersion = formatVersion({ ...parsed, channel: null, prerelease: null })
-
-	// Update tauri.conf.json with base version only (no prerelease)
-	const tauriConfPath = join(ROOT, 'src-tauri', 'tauri.conf.json')
-	const tauriConf = JSON.parse(readFileSync(tauriConfPath, 'utf-8'))
-	tauriConf.version = baseVersion
-	writeFileSync(tauriConfPath, JSON.stringify(tauriConf, null, '  ') + '\n')
-	console.log(`Updated src-tauri/tauri.conf.json: -> ${baseVersion}`)
-
-	// Update tauri.staging.conf.json with full version
-	const stagingConfPath = join(ROOT, 'src-tauri', 'tauri.staging.conf.json')
-	const stagingConf = JSON.parse(readFileSync(stagingConfPath, 'utf-8'))
+function prepareStagingConfig(stagingConf, newVersion, parsed, baseVersion) {
 	if (parsed.prerelease !== null) {
 		// Staging: set full version + MSI-compatible WiX version
 		stagingConf.version = newVersion
@@ -163,35 +144,133 @@ function updateVersion(bumpType, channel = null) {
 			}
 		}
 	}
-	writeFileSync(stagingConfPath, JSON.stringify(stagingConf, null, '\t') + '\n')
-	console.log(
-		`Updated src-tauri/tauri.staging.conf.json: -> ${parsed.prerelease !== null ? newVersion : '(inherited)'}`
+	return JSON.stringify(stagingConf, null, '\t') + '\n'
+}
+
+/**
+ * Build the complete write set in memory. No file is touched until every target has been
+ * read, parsed and validated, so a missing or malformed target cannot produce a partial bump.
+ */
+function prepareUpdates(bumpType, channel = null) {
+	const validTypes = [...STANDARD_BUMPS, 'prerelease', 'stage']
+	if (!validTypes.includes(bumpType)) {
+		throw new Error(`Invalid bump type: ${bumpType}`)
+	}
+
+	const packageJsonPath = join(ROOT, 'package.json')
+	const packageJson = readJson('package.json', packageJsonPath)
+	const oldVersion = packageJson.version
+	const newVersion = bumpVersion(oldVersion, bumpType, channel)
+	const parsed = parseVersion(newVersion)
+	const baseVersion = formatVersion({ ...parsed, channel: null, prerelease: null })
+	const updates = []
+
+	const add = (label, path, content, message) => {
+		if (!existsSync(path)) {
+			throw new Error(`Missing required file: ${label}`)
+		}
+		updates.push({ label, path, content, original: readFileSync(path, 'utf-8'), message })
+	}
+
+	// package.json is the source of truth for the current version
+	packageJson.version = newVersion
+	add('package.json', packageJsonPath, JSON.stringify(packageJson, null, '\t') + '\n', `${oldVersion} -> ${newVersion}`)
+
+	// Cargo.toml: replace every version line, not just the first one
+	const cargoTomlPath = join(ROOT, 'src-tauri', 'Cargo.toml')
+	if (!existsSync(cargoTomlPath)) {
+		throw new Error('Missing required file: src-tauri/Cargo.toml')
+	}
+	let cargoToml = readFileSync(cargoTomlPath, 'utf-8')
+	const versionLines = cargoToml.match(CARGO_VERSION_RE)
+	if (!versionLines) {
+		throw new Error(`No version line found in src-tauri/Cargo.toml`)
+	}
+	cargoToml = cargoToml.replace(CARGO_VERSION_RE, `version = "${newVersion}"`)
+	add(
+		'src-tauri/Cargo.toml',
+		cargoTomlPath,
+		cargoToml,
+		`${oldVersion} -> ${newVersion}${versionLines.length > 1 ? ` (${versionLines.length} lines)` : ''}`
 	)
 
-	// Update tauri.dev.conf.json with dev version
-	const devConfPath = join(ROOT, 'src-tauri', 'tauri.dev.conf.json')
-	const devConf = JSON.parse(readFileSync(devConfPath, 'utf-8'))
-	const devVersion = `${baseVersion}-dev`
-	devConf.version = devVersion
-	writeFileSync(devConfPath, JSON.stringify(devConf, null, '\t') + '\n')
-	console.log(`Updated src-tauri/tauri.dev.conf.json: -> ${devVersion}`)
+	// Production tauri.conf.json gets the base version only (no prerelease)
+	const tauriConfPath = join(ROOT, 'src-tauri', 'tauri.conf.json')
+	const tauriConf = readJson('src-tauri/tauri.conf.json', tauriConfPath)
+	tauriConf.version = baseVersion
+	add('src-tauri/tauri.conf.json', tauriConfPath, JSON.stringify(tauriConf, null, '  ') + '\n', `-> ${baseVersion}`)
 
+	// Optional overlay configs: skip with a clear line instead of crashing mid-bump
+	const stagingConfPath = join(ROOT, 'src-tauri', 'tauri.staging.conf.json')
+	if (existsSync(stagingConfPath)) {
+		const stagingConf = readJson('src-tauri/tauri.staging.conf.json', stagingConfPath)
+		add(
+			'src-tauri/tauri.staging.conf.json',
+			stagingConfPath,
+			prepareStagingConfig(stagingConf, newVersion, parsed, baseVersion),
+			`-> ${parsed.prerelease !== null ? newVersion : '(inherited)'}`
+		)
+	} else {
+		console.log('Skipping src-tauri/tauri.staging.conf.json (optional file not present)')
+	}
+
+	const devConfPath = join(ROOT, 'src-tauri', 'tauri.dev.conf.json')
+	if (existsSync(devConfPath)) {
+		const devConf = readJson('src-tauri/tauri.dev.conf.json', devConfPath)
+		const devVersion = `${baseVersion}-dev`
+		devConf.version = devVersion
+		add('src-tauri/tauri.dev.conf.json', devConfPath, JSON.stringify(devConf, null, '\t') + '\n', `-> ${devVersion}`)
+	} else {
+		console.log('Skipping src-tauri/tauri.dev.conf.json (optional file not present)')
+	}
+
+	return { updates, oldVersion, newVersion }
+}
+
+function applyUpdates(updates) {
+	const written = []
+	try {
+		for (const update of updates) {
+			writeFileSync(update.path, update.content)
+			written.push(update)
+			console.log(`Updated ${update.label}: ${update.message}`)
+		}
+	} catch (error) {
+		// Restore files already written so a failed bump never leaves a half-updated tree
+		for (const update of written.reverse()) {
+			try {
+				writeFileSync(update.path, update.original)
+			} catch (restoreError) {
+				console.error(`Failed to restore ${update.label}: ${restoreError.message}`)
+			}
+		}
+		throw error
+	}
+}
+
+function updateVersion(bumpType, channel = null) {
+	const { updates, oldVersion, newVersion } = prepareUpdates(bumpType, channel)
+	applyUpdates(updates)
 	console.log(`\nVersion bumped from ${oldVersion} to ${newVersion}`)
 }
 
 function printUsage() {
 	console.error(`
 Usage:
-  yarn bump <major|minor|patch>            # Standard version bump
-  yarn bump <major|minor|patch> staging    # Start staging prerelease
-  yarn bump prerelease                     # Increment prerelease number
-  yarn bump stage                          # Promote staging to stable
+  pnpm bump <major|minor|patch>            # Standard version bump
+  pnpm bump <major|minor|patch> staging    # Start staging prerelease
+  pnpm bump prerelease                     # Increment prerelease number
+  pnpm bump stage                          # Promote staging to stable
 
 Examples:
-  yarn bump minor                # 0.1.0 -> 0.2.0
-  yarn bump minor staging        # 0.1.0 -> 0.2.0-staging.1
-  yarn bump prerelease           # 0.2.0-staging.1 -> 0.2.0-staging.2
-  yarn bump stage                # 0.2.0-staging.2 -> 0.2.0
+  pnpm bump minor                # 1.7.0 -> 1.8.0
+  pnpm bump minor staging        # 1.7.0 -> 1.8.0-staging.1
+  pnpm bump prerelease           # 1.8.0-staging.1 -> 1.8.0-staging.2
+  pnpm bump stage                # 1.8.0-staging.2 -> 1.8.0
+
+Build with the version overlays:
+  pnpm exec tauri build --config src-tauri/tauri.staging.conf.json
+  pnpm exec tauri dev --config src-tauri/tauri.dev.conf.json
 `)
 }
 
@@ -207,7 +286,7 @@ if (process.argv[2] === '--print') {
 
 	try {
 		const packageJsonPath = join(ROOT, 'package.json')
-		const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8'))
+		const packageJson = readJson('package.json', packageJsonPath)
 		const newVersion = bumpVersion(packageJson.version, bumpType, channel)
 		console.log(newVersion)
 	} catch (error) {
