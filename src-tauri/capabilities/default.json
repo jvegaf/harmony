@@ -5,6 +5,8 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
+    "updater:default",
+    "process:allow-restart",
     "opener:default",
     {
       "identifier": "opener:allow-open-path",
