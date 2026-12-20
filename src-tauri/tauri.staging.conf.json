@@ -1,0 +1,10 @@
+{
+	"version": "1.7.0",
+	"bundle": {
+		"windows": {
+			"wix": {
+				"version": "1.7.0.0"
+			}
+		}
+	}
+}
