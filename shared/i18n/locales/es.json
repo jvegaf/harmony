@@ -415,6 +415,7 @@
 		"emptyHint": "Crea listas de reproducción para organizar tus descubrimientos",
 		"detailEmptyHint": "Añade pistas a una lista de reproducción desde la biblioteca",
 		"exportToDevice": "Exportar a dispositivo",
+		"exportM3u": "Exportar M3U",
 		"playlistOrder": "Orden de la lista de reproducción",
 		"autoOrderHarmony": "Auto-ordenar por armonía",
 		"autoOrderEnergy": "Auto-ordenar por energía",
@@ -651,6 +652,7 @@
 		"failedToSetTrackColor": "Error al establecer el color de la pista",
 		"exportCleanedUp": "Exportación parcial limpiada",
 		"exportCleanUpFailed": "Error al limpiar la exportación",
+		"m3uExportFailed": "No se pudo exportar la lista de reproducción M3U: {error}",
 		"deviceNotFound": "Dispositivo no encontrado",
 		"deviceReformatted": "Dispositivo formateado como \"{name}\"",
 		"deviceReformatFailed": "Error al formatear: {error}",
@@ -721,6 +723,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "Lista de reproducción M3U",
 		"exporting": "Exportando...",
 		"title": "Exportar a dispositivo",
 		"quickExport": "Exportación rápida",

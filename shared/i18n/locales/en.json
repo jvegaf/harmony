@@ -519,6 +519,7 @@
 		"emptyHint": "Create playlists to organize your discoveries",
 		"detailEmptyHint": "Add tracks to a playlist from the library",
 		"exportToDevice": "Export to Device",
+		"exportM3u": "Export M3U",
 		"playlistOrder": "Playlist Order",
 		"autoOrderHarmony": "Auto-order by harmony",
 		"autoOrderEnergy": "Auto-order by energy",
@@ -811,6 +812,7 @@
 		"failedToSetTrackColor": "Failed to set track color",
 		"exportCleanedUp": "Cleaned up partial export",
 		"exportCleanUpFailed": "Failed to clean up export",
+		"m3uExportFailed": "Failed to export M3U playlist: {error}",
 		"deviceNotFound": "Device not found",
 		"deviceReformatted": "Device reformatted as \"{name}\"",
 		"deviceReformatFailed": "Failed to reformat: {error}",
@@ -864,6 +866,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "M3U Playlist",
 		"exporting": "Exporting...",
 		"title": "Export to Device",
 		"quickExport": "Quick Export",

@@ -4,6 +4,7 @@
 	import { translate } from '$shared/i18n'
 	import { get } from 'svelte/store'
 	import { buildFolderMenuItems } from '$shared/stores/playlists'
+	import { exportPlaylistToM3u } from '$lib/components/export/m3uExport'
 	import { joinMenuGroups } from '$shared/utils'
 	import type { AutoOrderPriority } from '$shared/utils'
 	import { SvelteSet } from 'svelte/reactivity'
@@ -181,6 +182,12 @@
 					label: get(translate)('playlists.exportToDevice'),
 					icon: 'arrow-up-from-bracket',
 					action: () => onExport(playlist),
+				})
+				manage.push({
+					id: 'export-m3u',
+					label: get(translate)('playlists.exportM3u'),
+					icon: 'download',
+					action: () => void exportPlaylistToM3u(playlist),
 				})
 			}
 		}

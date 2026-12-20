@@ -409,6 +409,7 @@
 		"emptyHint": "Keşiflerinizi düzenlemek için çalma listeleri oluşturun",
 		"detailEmptyHint": "Kitaplıktan bir çalma listesine parça ekleyin",
 		"exportToDevice": "Cihaza Dışa Aktar",
+		"exportM3u": "M3U'yu dışa aktar",
 		"playlistOrder": "Çalma Listesi Sırası",
 		"sort": {
 			"dateCreated": "Oluşturma Tarihi",
@@ -610,6 +611,7 @@
 		"failedToSetTrackColor": "Şarkı rengini ayarlaması başarısız",
 		"exportCleanedUp": "Kısmi dışa aktarma temizlendi",
 		"exportCleanUpFailed": "Dışa aktarmayı temizleme başarısız",
+		"m3uExportFailed": "M3U çalma listesi dışa aktarılamadı: {error}",
 		"deviceNotFound": "Cihaz bulunamadı",
 		"deviceReformatted": "Cihaz \"{name}\" olarak yeniden biçimlendirildi",
 		"deviceReformatFailed": "Yeniden biçimlendirme başarısız: {error}"
@@ -675,6 +677,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "M3U çalma listesi",
 		"exporting": "Dışa aktarılıyor...",
 		"title": "Cihaza Dışa Aktar",
 		"quickExport": "Hızlı Dışa Aktar",

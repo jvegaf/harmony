@@ -409,6 +409,7 @@
 		"emptyHint": "Crea playlist per organizzare le tue scoperte",
 		"detailEmptyHint": "Aggiungi brani a una playlist dalla libreria",
 		"exportToDevice": "Esporta su dispositivo",
+		"exportM3u": "Esporta M3U",
 		"playlistOrder": "Ordine della playlist",
 		"sort": {
 			"dateCreated": "Data di creazione",
@@ -610,6 +611,7 @@
 		"failedToSetTrackColor": "Impossibile impostare il colore della traccia",
 		"exportCleanedUp": "Esportazione parziale pulita",
 		"exportCleanUpFailed": "Impossibile pulire l'esportazione",
+		"m3uExportFailed": "Impossibile esportare la playlist M3U: {error}",
 		"deviceNotFound": "Dispositivo non trovato",
 		"deviceReformatted": "Dispositivo formattato come \"{name}\"",
 		"deviceReformatFailed": "Impossibile riformattare: {error}"
@@ -675,6 +677,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "Playlist M3U",
 		"exporting": "Esportazione...",
 		"title": "Esporta su dispositivo",
 		"quickExport": "Esportazione rapida",

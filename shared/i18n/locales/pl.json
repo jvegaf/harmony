@@ -409,6 +409,7 @@
 		"emptyHint": "Utwórz playlisty, aby zorganizować swoje odkrycia",
 		"detailEmptyHint": "Dodaj utwory do playlisty z biblioteki",
 		"exportToDevice": "Eksportuj na urządzenie",
+		"exportM3u": "Eksportuj M3U",
 		"playlistOrder": "Kolejność playlisty",
 		"sort": {
 			"dateCreated": "Data utworzenia",
@@ -610,6 +611,7 @@
 		"failedToSetTrackColor": "Nie udało się ustawić koloru ścieżki",
 		"exportCleanedUp": "Wyczyszczony częściowy eksport",
 		"exportCleanUpFailed": "Nie udało się wyczyścić eksportu",
+		"m3uExportFailed": "Nie udało się wyeksportować listy odtwarzania M3U: {error}",
 		"deviceNotFound": "Urządzenie nie znalezione",
 		"deviceReformatted": "Urządzenie sformatowane jako \"{name}\"",
 		"deviceReformatFailed": "Nie udało się sformatować: {error}"
@@ -675,6 +677,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "Lista odtwarzania M3U",
 		"exporting": "Eksportowanie...",
 		"title": "Eksportuj na urządzenie",
 		"quickExport": "Szybki eksport",

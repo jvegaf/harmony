@@ -409,6 +409,7 @@
 		"emptyHint": "プレイリストを作成してディスカバリーを整理しましょう",
 		"detailEmptyHint": "ライブラリからプレイリストにトラックを追加してください",
 		"exportToDevice": "デバイスにエクスポート",
+		"exportM3u": "M3U をエクスポート",
 		"playlistOrder": "プレイリストの順序",
 		"sort": {
 			"dateCreated": "作成日",
@@ -610,6 +611,7 @@
 		"failedToSetTrackColor": "トラック色の設定に失敗しました",
 		"exportCleanedUp": "部分的なエクスポートをクリーンアップしました",
 		"exportCleanUpFailed": "エクスポートのクリーンアップに失敗しました",
+		"m3uExportFailed": "M3U プレイリストのエクスポートに失敗しました: {error}",
 		"deviceNotFound": "デバイスが見つかりません",
 		"deviceReformatted": "デバイスが\"{name}\"としてフォーマットされました",
 		"deviceReformatFailed": "フォーマットに失敗しました: {error}"
@@ -675,6 +677,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "M3U プレイリスト",
 		"exporting": "エクスポート中...",
 		"title": "デバイスにエクスポート",
 		"quickExport": "クイックエクスポート",

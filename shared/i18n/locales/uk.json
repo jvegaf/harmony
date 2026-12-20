@@ -409,6 +409,7 @@
 		"emptyHint": "Створюйте плейлисти для організації своїх пошуків",
 		"detailEmptyHint": "Додайте треки до плейлиста з бібліотеки",
 		"exportToDevice": "Експортувати на пристрій",
+		"exportM3u": "Експортувати M3U",
 		"playlistOrder": "Порядок плейлиста",
 		"sort": {
 			"dateCreated": "Дата створення",
@@ -610,6 +611,7 @@
 		"failedToSetTrackColor": "Не вдалося встановити колір доріжки",
 		"exportCleanedUp": "Вичищений частковий експорт",
 		"exportCleanUpFailed": "Не вдалося очистити експорт",
+		"m3uExportFailed": "Не вдалося експортувати плейлист M3U: {error}",
 		"deviceNotFound": "Пристрій не знайдено",
 		"deviceReformatted": "Пристрій переформатований як \"{name}\"",
 		"deviceReformatFailed": "Не вдалося переформатувати: {error}"
@@ -675,6 +677,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "Плейлист M3U",
 		"exporting": "Експорт...",
 		"title": "Експортувати на пристрій",
 		"quickExport": "Швидкий експорт",
