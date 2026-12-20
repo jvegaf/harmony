@@ -409,6 +409,7 @@
 		"emptyHint": "Skapa spellistor för att organisera dina upptäckter",
 		"detailEmptyHint": "Lägg till spår i en spellista från biblioteket",
 		"exportToDevice": "Exportera till enhet",
+		"exportM3u": "Exportera M3U",
 		"playlistOrder": "Spellistans ordning",
 		"sort": {
 			"dateCreated": "Skapandedatum",
@@ -610,6 +611,7 @@
 		"failedToSetTrackColor": "Kunde inte ställa in spårfärg",
 		"exportCleanedUp": "Rensade upp partiell export",
 		"exportCleanUpFailed": "Kunde inte rensa upp export",
+		"m3uExportFailed": "Det gick inte att exportera M3U-spellistan: {error}",
 		"deviceNotFound": "Enheten hittades inte",
 		"deviceReformatted": "Enheten omformaterad som \"{name}\"",
 		"deviceReformatFailed": "Kunde inte omformatera: {error}"
@@ -675,6 +677,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "M3U-spellista",
 		"exporting": "Exporterar...",
 		"title": "Exportera till enhet",
 		"quickExport": "Snabbexport",

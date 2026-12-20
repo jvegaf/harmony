@@ -409,6 +409,7 @@
 		"emptyHint": "Erstellen Sie Playlists, um Ihre Entdeckungen zu organisieren",
 		"detailEmptyHint": "Füge Titel aus der Bibliothek zu einer Playlist hinzu",
 		"exportToDevice": "Auf Gerät exportieren",
+		"exportM3u": "M3U exportieren",
 		"playlistOrder": "Playlist-Reihenfolge",
 		"sort": {
 			"dateCreated": "Erstellungsdatum",
@@ -610,6 +611,7 @@
 		"failedToSetTrackColor": "Track-Farbe konnte nicht festgelegt werden",
 		"exportCleanedUp": "Teilexport bereinigt",
 		"exportCleanUpFailed": "Cleanup des Exports fehlgeschlagen",
+		"m3uExportFailed": "M3U-Wiedergabeliste konnte nicht exportiert werden: {error}",
 		"deviceNotFound": "Gerät nicht gefunden",
 		"deviceReformatted": "Gerät formatiert als \"{name}\"",
 		"deviceReformatFailed": "Formatierung fehlgeschlagen: {error}"
@@ -675,6 +677,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "M3U-Wiedergabeliste",
 		"exporting": "Exportieren...",
 		"title": "Auf Gerät exportieren",
 		"quickExport": "Schnellexport",

@@ -409,6 +409,7 @@
 		"emptyHint": "Maak afspeellijsten om je ontdekkingen in te delen",
 		"detailEmptyHint": "Voeg nummers vanuit de bibliotheek toe aan een afspeellijst",
 		"exportToDevice": "Exporteren naar apparaat",
+		"exportM3u": "M3U exporteren",
 		"playlistOrder": "Afspeellijstvolgorde",
 		"sort": {
 			"dateCreated": "Aanmaakdatum",
@@ -610,6 +611,7 @@
 		"failedToSetTrackColor": "Trackkleur instellen mislukt",
 		"exportCleanedUp": "Gedeeltelijke export opgeruimd",
 		"exportCleanUpFailed": "Export opruimen mislukt",
+		"m3uExportFailed": "M3U-afspeellijst kon niet worden geëxporteerd: {error}",
 		"deviceNotFound": "Apparaat niet gevonden",
 		"deviceReformatted": "Apparaat opnieuw geformatteerd als \"{name}\"",
 		"deviceReformatFailed": "Opnieuw formatteren mislukt: {error}"
@@ -675,6 +677,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "M3U-afspeellijst",
 		"exporting": "Exporteren...",
 		"title": "Exporteren naar apparaat",
 		"quickExport": "Snelle export",

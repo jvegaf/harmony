@@ -409,6 +409,7 @@
 		"emptyHint": "재생목록을 만들어 발견을 정리하세요",
 		"detailEmptyHint": "라이브러리에서 재생목록에 트랙을 추가하세요",
 		"exportToDevice": "장치로 내보내기",
+		"exportM3u": "M3U 내보내기",
 		"playlistOrder": "재생목록 순서",
 		"sort": {
 			"dateCreated": "생성 날짜",
@@ -610,6 +611,7 @@
 		"failedToSetTrackColor": "트랙 색상 설정에 실패했습니다",
 		"exportCleanedUp": "부분 내보내기 정리됨",
 		"exportCleanUpFailed": "내보내기 정리에 실패했습니다",
+		"m3uExportFailed": "M3U 재생목록을 내보내지 못했습니다: {error}",
 		"deviceNotFound": "기기를 찾을 수 없습니다",
 		"deviceReformatted": "기기가 \"{name}\"으로(로) 포맷됨",
 		"deviceReformatFailed": "포맷 실패: {error}"
@@ -675,6 +677,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "M3U 재생목록",
 		"exporting": "내보내는 중...",
 		"title": "장치로 내보내기",
 		"quickExport": "빠른 내보내기",

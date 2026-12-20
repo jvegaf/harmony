@@ -409,6 +409,7 @@
 		"emptyHint": "创建播放列表来整理你的发现",
 		"detailEmptyHint": "从曲库中将曲目添加到播放列表",
 		"exportToDevice": "导出到设备",
+		"exportM3u": "导出 M3U",
 		"playlistOrder": "播放列表顺序",
 		"sort": {
 			"dateCreated": "创建日期",
@@ -610,6 +611,7 @@
 		"failedToSetTrackColor": "无法设置曲目颜色",
 		"exportCleanedUp": "已清理部分导出",
 		"exportCleanUpFailed": "无法清理导出",
+		"m3uExportFailed": "导出 M3U 播放列表失败：{error}",
 		"deviceNotFound": "找不到设备",
 		"deviceReformatted": "设备已格式化为\"{name}\"",
 		"deviceReformatFailed": "无法重新格式化: {error}"
@@ -675,6 +677,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "M3U 播放列表",
 		"exporting": "导出中...",
 		"title": "导出到设备",
 		"quickExport": "快速导出",

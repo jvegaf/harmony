@@ -409,6 +409,7 @@
 		"emptyHint": "Creați playlisturi pentru a vă organiza descoperirile",
 		"detailEmptyHint": "Adaugă melodii într-un playlist din bibliotecă",
 		"exportToDevice": "Exportă pe Dispozitiv",
+		"exportM3u": "Exportă M3U",
 		"playlistOrder": "Ordinea playlistului",
 		"sort": {
 			"dateCreated": "Data creării",
@@ -610,6 +611,7 @@
 		"failedToSetTrackColor": "Eșec la setarea culorii melodiei",
 		"exportCleanedUp": "Export parțial curățat",
 		"exportCleanUpFailed": "Eșec la curățarea exportului",
+		"m3uExportFailed": "Exportul listei de redare M3U a eșuat: {error}",
 		"deviceNotFound": "Dispozitiv nu găsit",
 		"deviceReformatted": "Dispozitiv reformatat ca \"{name}\"",
 		"deviceReformatFailed": "Eșec la reformatare: {error}"
@@ -675,6 +677,7 @@
 		}
 	},
 	"export": {
+	"m3uFileFilter": "Listă de redare M3U",
 		"exporting": "Se exportează...",
 		"title": "Exportă pe Dispozitiv",
 		"quickExport": "Export Rapid",
