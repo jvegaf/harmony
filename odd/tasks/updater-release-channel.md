@@ -24,7 +24,7 @@ S6. Only the public key may enter the repository. The private key must never be 
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S1-S6 | gentle-ai-worker | pending |
+| T1 | S1-S6 | gentle-ai-worker | 71a947f |
 
 ## Log
 
@@ -37,3 +37,5 @@ L3. Evidence: `src-tauri/src/updater.rs` holds the channel-aware comparator (reg
 L4. Decision: GitHub Releases for the manifest. `latest.json` describes the binaries of the same release, so `tauri-action` generates and uploads it atomically with them; Pages would add a second deployment that can drift from the artifacts, plus CDN caching.
 
 L5. Known gaps (out of scope): `UPDATER_ENABLED` in `src/lib/stores/updater.ts` stays `false`, so the update UI stays hidden; the About tab's check button has no handler; the staging channel has no published rolling manifest yet, so `tauri.staging.conf.json` still inherits the production endpoint (updater.rs logs the channel mismatch instead of cross-grading).
+
+L6. Evidence: T1 committed as 71a947f on branch `feat/updater-release-channel`; independent verifier timed out (unavailable), own checks passed (JSON parse of both files, permission ids present in `desktop-schema.json`, YAML parse of release.yml, `git diff --stat` limited to the three surfaces); native review lineage `review-0fda55cac87265b5` closed approved and was acknowledged.
