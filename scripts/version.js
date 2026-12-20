@@ -5,7 +5,8 @@
  * tauri.staging.conf.json and tauri.dev.conf.json.
  *
  * Production tauri.conf.json gets the base version only (no prerelease).
- * Staging tauri.staging.conf.json gets the full semver version and a numeric WiX override.
+ * Staging tauri.staging.conf.json gets the full semver version and a numeric WiX override on
+ * prereleases; on a stable bump it gets the base version and only the WiX override is dropped.
  * Dev tauri.dev.conf.json gets the base version with a -dev suffix.
  *
  * Every target is read and validated before anything is written. Missing optional overlay
@@ -32,7 +33,7 @@ const ROOT = join(__dirname, '..')
 
 const STANDARD_BUMPS = ['major', 'minor', 'patch']
 const PRERELEASE_CHANNELS = ['staging']
-const CARGO_VERSION_RE = /^version = "[\d.]+(?:-[a-zA-Z]+\.\d+)?"$/gm
+const CARGO_VERSION_RE = /^version = "[\d.]+(?:-[a-zA-Z]+\.\d+)?"$/
 
 function parseVersion(version) {
 	const match = version.match(/^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z]+)\.(\d+))?$/)
@@ -122,6 +123,31 @@ function readJson(label, path) {
 	}
 }
 
+/**
+ * Replace the version line only inside the root [package] table. Standalone `version = "..."`
+ * lines in dependency tables are constraints and must never follow the release version.
+ */
+function replaceCargoPackageVersion(cargoToml, newVersion) {
+	let section = null
+	let replaced = 0
+	const updated = cargoToml.split('\n').map((line) => {
+		const header = line.match(/^\s*\[([^\]]+)\]/)
+		if (header) {
+			section = header[1].trim()
+			return line
+		}
+		if (section === 'package' && CARGO_VERSION_RE.test(line)) {
+			replaced += 1
+			return `version = "${newVersion}"`
+		}
+		return line
+	})
+	if (replaced === 0) {
+		throw new Error('No version line found in src-tauri/Cargo.toml [package] section')
+	}
+	return updated.join('\n')
+}
+
 function prepareStagingConfig(stagingConf, newVersion, parsed, baseVersion) {
 	if (parsed.prerelease !== null) {
 		// Staging: set full version + MSI-compatible WiX version
@@ -131,8 +157,9 @@ function prepareStagingConfig(stagingConf, newVersion, parsed, baseVersion) {
 		if (!stagingConf.bundle.windows.wix) stagingConf.bundle.windows.wix = {}
 		stagingConf.bundle.windows.wix.version = `${baseVersion}.${parsed.prerelease}`
 	} else {
-		// Stable: remove staging version + only the WiX override, preserving other windows config
-		delete stagingConf.version
+		// Stable: keep the overlay on the same base version as production, and drop only the
+		// WiX override, preserving any other windows configuration
+		stagingConf.version = baseVersion
 		const windows = stagingConf.bundle?.windows
 		if (windows?.wix) {
 			delete windows.wix.version
@@ -176,22 +203,17 @@ function prepareUpdates(bumpType, channel = null) {
 	packageJson.version = newVersion
 	add('package.json', packageJsonPath, JSON.stringify(packageJson, null, '\t') + '\n', `${oldVersion} -> ${newVersion}`)
 
-	// Cargo.toml: replace every version line, not just the first one
+	// Cargo.toml: only the root [package] version belongs to this release, never dependency constraints
 	const cargoTomlPath = join(ROOT, 'src-tauri', 'Cargo.toml')
 	if (!existsSync(cargoTomlPath)) {
 		throw new Error('Missing required file: src-tauri/Cargo.toml')
 	}
-	let cargoToml = readFileSync(cargoTomlPath, 'utf-8')
-	const versionLines = cargoToml.match(CARGO_VERSION_RE)
-	if (!versionLines) {
-		throw new Error(`No version line found in src-tauri/Cargo.toml`)
-	}
-	cargoToml = cargoToml.replace(CARGO_VERSION_RE, `version = "${newVersion}"`)
+	const cargoToml = readFileSync(cargoTomlPath, 'utf-8')
 	add(
 		'src-tauri/Cargo.toml',
 		cargoTomlPath,
-		cargoToml,
-		`${oldVersion} -> ${newVersion}${versionLines.length > 1 ? ` (${versionLines.length} lines)` : ''}`
+		replaceCargoPackageVersion(cargoToml, newVersion),
+		`${oldVersion} -> ${newVersion}`
 	)
 
 	// Production tauri.conf.json gets the base version only (no prerelease)
@@ -208,7 +230,7 @@ function prepareUpdates(bumpType, channel = null) {
 			'src-tauri/tauri.staging.conf.json',
 			stagingConfPath,
 			prepareStagingConfig(stagingConf, newVersion, parsed, baseVersion),
-			`-> ${parsed.prerelease !== null ? newVersion : '(inherited)'}`
+			`-> ${parsed.prerelease !== null ? newVersion : baseVersion}`
 		)
 	} else {
 		console.log('Skipping src-tauri/tauri.staging.conf.json (optional file not present)')
@@ -228,16 +250,17 @@ function prepareUpdates(bumpType, channel = null) {
 }
 
 function applyUpdates(updates) {
-	const written = []
+	const attempted = []
 	try {
 		for (const update of updates) {
+			// Register before writing: a partially written target must be restored too
+			attempted.push(update)
 			writeFileSync(update.path, update.content)
-			written.push(update)
 			console.log(`Updated ${update.label}: ${update.message}`)
 		}
 	} catch (error) {
-		// Restore files already written so a failed bump never leaves a half-updated tree
-		for (const update of written.reverse()) {
+		// Restore every attempted file so a failed bump never leaves a half-updated tree
+		for (const update of attempted.reverse()) {
 			try {
 				writeFileSync(update.path, update.original)
 			} catch (restoreError) {
