@@ -33,7 +33,7 @@ const ROOT = join(__dirname, '..')
 
 const STANDARD_BUMPS = ['major', 'minor', 'patch']
 const PRERELEASE_CHANNELS = ['staging']
-const CARGO_VERSION_RE = /^version = "[\d.]+(?:-[a-zA-Z]+\.\d+)?"$/
+const CARGO_VERSION_RE = /^version = "[\d.]+(?:-[a-zA-Z]+\.\d+)?"\r?$/
 
 function parseVersion(version) {
 	const match = version.match(/^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z]+)\.(\d+))?$/)
@@ -138,7 +138,7 @@ function replaceCargoPackageVersion(cargoToml, newVersion) {
 		}
 		if (section === 'package' && CARGO_VERSION_RE.test(line)) {
 			replaced += 1
-			return `version = "${newVersion}"`
+			return `version = "${newVersion}"${line.endsWith('\r') ? '\r' : ''}`
 		}
 		return line
 	})
