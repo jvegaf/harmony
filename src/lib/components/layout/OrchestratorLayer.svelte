@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte'
 	import { get } from 'svelte/store'
 
 	import type { Track, Playlist, TagCategory, UsbDevice } from '$shared/types'
@@ -82,6 +83,15 @@
 	// =============================================================================
 
 	const playlistFolders = $derived(playlists.filter((p) => p.context === $activeView && p.is_folder))
+
+	// =============================================================================
+	// Lifecycle
+	// =============================================================================
+
+	onMount(() => {
+		// Silent startup check: the store skips it in dev and ignores concurrent checks.
+		updaterStore.check(true)
+	})
 
 	// =============================================================================
 	// Handlers
@@ -401,9 +411,7 @@
 
 <!-- Update Modal — held back while onboarding or the feature tour is up: the modal is a
      native showModal() dialog, which makes those overlays inert (their Skip / Maybe later
-     buttons stop working) while the dialog itself sits under the layout's pointer-events: none.
-     TEMPORARY fork gate: `UPDATER_ENABLED` is false in this fork, so the modal never mounts;
-     flip the constant back to `true` to restore it. -->
+     buttons stop working) while the dialog itself sits under the layout's pointer-events: none. -->
 {#if UPDATER_ENABLED && $updateAvailable && !$uiStore.isOnboarding && !$uiStore.isWizardTourActive}
 	<UpdateModal open={true} onClose={() => updaterStore.dismiss()} />
 {/if}
