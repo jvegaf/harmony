@@ -26,12 +26,21 @@ S8. The About tab's check-for-updates button is enabled and calls `updaterStore.
 
 S9. On application start the frontend runs one silent check (`updaterStore.check(true)`) exactly once; the silent check already returns early in dev through `isDev`.
 
+S10. A store test proves a silent check in dev calls no updater API and leaves the status untouched.
+
+S11. A store test proves overlapping checks are suppressed: while one check is still in flight, a second check does not call the updater API again.
+
+S12. A store test proves a rejected check sets the `error` status with the failure message, and that the error toast fires only for a manual check, never for a silent one.
+
+S13. A component test for the About tab proves the check-for-updates button is enabled and that clicking it calls `updaterStore.check()`.
+
 ## Tasks
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
 | T1 | S1-S6 | gentle-ai-worker | 71a947f |
 | T2 | S7-S9 | gentle-ai-worker | 3375199 |
+| T3 | S10-S13 | gentle-ai-worker | c09352f |
 
 ## Log
 
@@ -43,10 +52,12 @@ L3. Evidence: `src-tauri/src/updater.rs` holds the channel-aware comparator (reg
 
 L4. Decision: GitHub Releases for the manifest. `latest.json` describes the binaries of the same release, so `tauri-action` generates and uploads it atomically with them; Pages would add a second deployment that can drift from the artifacts, plus CDN caching.
 
-L5. Known gaps (out of scope): `UPDATER_ENABLED` in `src/lib/stores/updater.ts` stays `false`, so the update UI stays hidden; the About tab's check button has no handler; the staging channel has no published rolling manifest yet, so `tauri.staging.conf.json` still inherits the production endpoint (updater.rs logs the channel mismatch instead of cross-grading).
+L5. Known gaps (out of scope): `UPDATER_ENABLED` in `src/lib/stores/updater.ts` stays `false`, so the update UI stays hidden; the About tab's check button has no handler; the staging channel has no published rolling manifest yet, so `tauri.staging.conf.json` still inherits the production endpoint (updater.rs logs the channel mismatch instead of cross-grading). *Partially superseded by T2 (L8): the gate is on and the button is wired.*
 
 L6. Evidence: T1 committed as 71a947f on branch `feat/updater-release-channel`; independent verifier timed out (unavailable), own checks passed (JSON parse of both files, permission ids present in `desktop-schema.json`, YAML parse of release.yml, `git diff --stat` limited to the three surfaces); native review lineage `review-0fda55cac87265b5` closed approved and was acknowledged.
 
 L7. User: «Reactivar completo» (choice among re-enabling the gate, wiring the About tab button and adding a silent startup check). Context: `updaterStore.check()` was called nowhere, so a configured channel never ran a check.
 
 L8. Evidence: T2 implemented by gentle-ai-worker in the worktree: gate true, About button wired to `check()`, one silent `check(true)` in OrchestratorLayer `onMount`; new `src/lib/stores/updater.test.ts` (4 tests) green, `pnpm check:svelte` 0 errors, ESLint clean. This closes the first gap of L5; the staging manifest gap remains.
+
+L9. User: «dale duro», after the native review of T2 (lineage `review-377ba5a637bed939`, approved with four non-blocking findings R2-001, R3-1, R3-2, R3-3). T3 adds the missing store and component tests those findings named.
