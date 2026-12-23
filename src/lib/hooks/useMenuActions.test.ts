@@ -149,4 +149,23 @@ describe('useMenuActions select_all', () => {
 
 		expect(handlers().onSelectAll).toHaveBeenCalledTimes(1)
 	})
+
+	it('honors contenteditable="false" and inherit ancestors via the shared typing guard', () => {
+		const host = document.createElement('div')
+		host.setAttribute('contenteditable', 'true')
+		const inherit = document.createElement('div')
+		inherit.setAttribute('contenteditable', 'inherit')
+		const optOut = document.createElement('div')
+		optOut.setAttribute('contenteditable', 'false')
+		optOut.textContent = 'not editable'
+		host.append(inherit)
+		inherit.append(optOut)
+		focusElement(host)
+		optOut.tabIndex = -1
+		optOut.focus()
+
+		fire('select_all')
+		expect(handlers().onSelectAll).toHaveBeenCalledTimes(1)
+		expect(window.getSelection()?.toString()).toBe('')
+	})
 })

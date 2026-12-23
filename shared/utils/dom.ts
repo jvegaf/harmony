@@ -2,6 +2,16 @@ import { setDialogConflictingItemsEnabled } from '../api/app'
 
 const EDITABLE_ROLES = new Set(['textbox', 'combobox', 'searchbox'])
 
+/** Check whether an element or its nearest explicit ancestor is contenteditable. */
+export function isContentEditable(element: Element | null): boolean {
+	for (let current: Element | null = element; current; current = current.parentElement) {
+		const contentEditable = current.getAttribute('contenteditable')?.toLowerCase()
+		if (contentEditable === undefined || contentEditable === 'inherit') continue
+		return contentEditable !== 'false'
+	}
+	return false
+}
+
 function isEditableElement(element: Element | null): boolean {
 	if (!element) return false
 	if (
@@ -13,12 +23,7 @@ function isEditableElement(element: Element | null): boolean {
 		return true
 	}
 
-	for (let current: Element | null = element; current; current = current.parentElement) {
-		const contentEditable = current.getAttribute('contenteditable')?.toLowerCase()
-		if (!contentEditable || contentEditable === 'inherit') continue
-		return contentEditable !== 'false'
-	}
-	return false
+	return isContentEditable(element)
 }
 
 /**

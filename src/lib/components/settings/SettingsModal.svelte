@@ -76,7 +76,7 @@
 </script>
 
 <Modal {open} {onClose} size="settings" flush>
-	<div class="flex h-[calc(85vh_-_4rem)]">
+	<div class="flex h-[max(500px,calc(85vh_-_4rem))]">
 		<!-- Sidebar -->
 		<div class="flex w-48 flex-col border-r border-stroke bg-surface-0 p-4">
 			<Text variant="header-1" class="mb-4">{$translate('settings.title')}</Text>

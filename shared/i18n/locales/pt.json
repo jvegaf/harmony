@@ -272,6 +272,7 @@
 			"reset": "Restaurar padrão para {action}",
 			"resetAll": "Restaurar todos os padrões",
 			"invalid": "Combinação de teclas inválida",
+			"invalidCapture": "Esta tecla não pode ser usada para um atalho",
 			"conflict": "Já atribuído a {action}",
 			"saveFailed": "Falha ao salvar os atalhos",
 			"actions": {

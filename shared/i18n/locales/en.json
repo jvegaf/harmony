@@ -381,6 +381,7 @@
 			"reset": "Restore default for {action}",
 			"resetAll": "Restore All Defaults",
 			"invalid": "Invalid shortcut binding",
+			"invalidCapture": "This key cannot be used for a shortcut",
 			"conflict": "Already assigned to {action}",
 			"saveFailed": "Failed to save shortcuts",
 			"actions": {

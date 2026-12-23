@@ -272,6 +272,7 @@
 			"reset": "Restaurer la valeur par défaut pour {action}",
 			"resetAll": "Tout restaurer par défaut",
 			"invalid": "Combinaison de touches invalide",
+			"invalidCapture": "Cette touche ne peut pas être utilisée pour un raccourci",
 			"conflict": "Déjà attribué à {action}",
 			"saveFailed": "Impossible d'enregistrer les raccourcis",
 			"actions": {

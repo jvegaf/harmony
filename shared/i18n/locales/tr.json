@@ -272,6 +272,7 @@
 			"reset": "{action} için varsayılanı geri yükle",
 			"resetAll": "Tüm varsayılanları geri yükle",
 			"invalid": "Geçersiz kısayol bileşimi",
+			"invalidCapture": "Bu tuş bir kısayol için kullanılamaz",
 			"conflict": "{action} için zaten atanmış",
 			"saveFailed": "Kısayollar kaydedilemedi",
 			"actions": {

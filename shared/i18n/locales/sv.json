@@ -272,6 +272,7 @@
 			"reset": "Återställ standard för {action}",
 			"resetAll": "Återställ alla standarder",
 			"invalid": "Ogiltig tangentkombination",
+			"invalidCapture": "Den här tangenten kan inte användas för en genväg",
 			"conflict": "Redan tilldelad {action}",
 			"saveFailed": "Kunde inte spara genvägarna",
 			"actions": {

@@ -272,6 +272,7 @@
 			"reset": "恢复 {action} 的默认快捷键",
 			"resetAll": "恢复全部默认设置",
 			"invalid": "无效的快捷键组合",
+			"invalidCapture": "此按键不能用作快捷键",
 			"conflict": "已分配给 {action}",
 			"saveFailed": "无法保存快捷键",
 			"actions": {

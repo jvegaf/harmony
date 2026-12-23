@@ -272,6 +272,7 @@
 			"reset": "Restaurează implicit pentru {action}",
 			"resetAll": "Restaurează toate valorile implicite",
 			"invalid": "Combinație de taste invalidă",
+			"invalidCapture": "Această tastă nu poate fi folosită pentru o comandă rapidă",
 			"conflict": "Deja atribuită lui {action}",
 			"saveFailed": "Comenzile rapide nu au putut fi salvate",
 			"actions": {

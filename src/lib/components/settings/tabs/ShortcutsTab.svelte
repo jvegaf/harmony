@@ -28,12 +28,14 @@
 	let drafts = $state<ShortcutBinding[]>([])
 	let syncedBindings: ShortcutBinding[] | null = null
 	let recordingAction = $state<string | null>(null)
-	let pendingBinding = $state<string | null>(null)
+	let captureError = $state<string | null>(null)
 	let saveError = $state<string | null>(null)
+
+	const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'Command', 'Cmd', 'Option'])
 
 	function stopRecording() {
 		recordingAction = null
-		pendingBinding = null
+		captureError = null
 		shortcutCaptureActive.set(false)
 	}
 
@@ -84,12 +86,17 @@
 		event.preventDefault()
 		event.stopPropagation()
 		const candidate = bindingFromKeyEvent(event)
-		if (!candidate) return
+		if (!candidate) {
+			if (!MODIFIER_KEYS.has(event.key)) {
+				captureError = $translate('settings.shortcuts.invalidCapture')
+			}
+			return
+		}
+		captureError = null
 		const next = drafts.map((binding) =>
 			binding.action === recordingAction ? { ...binding, binding: candidate } : binding
 		)
 		drafts = next
-		pendingBinding = candidate
 		stopRecording()
 		void commit(next)
 	}
@@ -100,7 +107,7 @@
 			return
 		}
 		recordingAction = action
-		pendingBinding = null
+		captureError = null
 		saveError = null
 		shortcutCaptureActive.set(true)
 	}
@@ -155,6 +162,7 @@
 				{@const error = rowErrors.get(entry.action) ?? null}
 				{@const isRecording = recordingAction === entry.action}
 				{@const isDefault = entry.binding === defaultFor(entry.action)}
+				{@const rowMessage = isRecording && captureError ? captureError : error}
 				<div
 					data-testid="shortcut-row"
 					data-action={entry.action}
@@ -176,11 +184,7 @@
 									? 'border-brand-primary bg-brand-muted text-brand-primary'
 									: 'border-stroke bg-surface-2 text-text-primary hover:brightness-95'}"
 							>
-								{#if isRecording}
-									{pendingBinding ?? entry.binding}
-								{:else}
-									<span data-testid="shortcut-binding">{entry.binding}</span>
-								{/if}
+								<span data-testid="shortcut-binding">{entry.binding}</span>
 							</button>
 							<button
 								type="button"
@@ -195,9 +199,9 @@
 							</button>
 						</div>
 					</div>
-					{#if error}
+					{#if rowMessage}
 						<div class="mt-2" role="alert" data-testid="shortcut-error">
-							<Text variant="caption" as="p" color="danger">{error}</Text>
+							<Text variant="caption" as="p" color="danger">{rowMessage}</Text>
 						</div>
 					{/if}
 				</div>

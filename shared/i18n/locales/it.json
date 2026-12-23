@@ -272,6 +272,7 @@
 			"reset": "Ripristina predefinita per {action}",
 			"resetAll": "Ripristina tutte le predefinite",
 			"invalid": "Combinazione di tasti non valida",
+			"invalidCapture": "Questo tasto non può essere usato per una scorciatoia",
 			"conflict": "Già assegnata a {action}",
 			"saveFailed": "Impossibile salvare le scorciatoie",
 			"actions": {

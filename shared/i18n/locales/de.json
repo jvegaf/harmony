@@ -272,6 +272,7 @@
 			"reset": "Standard für {action} wiederherstellen",
 			"resetAll": "Alle Standards wiederherstellen",
 			"invalid": "Ungültige Tastenkombination",
+			"invalidCapture": "Diese Taste kann nicht als Tastenkürzel verwendet werden",
 			"conflict": "Bereits {action} zugewiesen",
 			"saveFailed": "Tastenkürzel konnten nicht gespeichert werden",
 			"actions": {

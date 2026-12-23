@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { isInputFocused } from './dom'
+import { isContentEditable, isInputFocused } from './dom'
 
 afterEach(() => {
 	document.body.innerHTML = ''
@@ -52,5 +52,41 @@ describe('isInputFocused', () => {
 
 		document.body.focus()
 		expect(isInputFocused()).toBe(false)
+	})
+})
+
+describe('isContentEditable', () => {
+	it('recognizes truthy and empty contenteditable values and rejects false', () => {
+		for (const value of ['true', '', 'plaintext-only']) {
+			const element = document.createElement('div')
+			element.setAttribute('contenteditable', value)
+			expect(isContentEditable(element), `contenteditable="${value}" should be editable`).toBe(true)
+		}
+		const disabled = document.createElement('div')
+		disabled.setAttribute('contenteditable', 'false')
+		expect(isContentEditable(disabled)).toBe(false)
+	})
+
+	it('walks ancestors through missing or inherit values and stops at the nearest explicit value', () => {
+		const host = document.createElement('div')
+		host.setAttribute('contenteditable', 'true')
+		const inherit = document.createElement('div')
+		inherit.setAttribute('contenteditable', 'inherit')
+		const plain = document.createElement('span')
+		const child = document.createElement('em')
+		host.append(inherit)
+		inherit.append(plain)
+		plain.append(child)
+		expect(isContentEditable(child)).toBe(true)
+
+		const optOut = document.createElement('div')
+		optOut.setAttribute('contenteditable', 'false')
+		child.append(optOut)
+		expect(isContentEditable(optOut)).toBe(false)
+	})
+
+	it('returns false for plain elements and null', () => {
+		expect(isContentEditable(document.createElement('div'))).toBe(false)
+		expect(isContentEditable(null)).toBe(false)
 	})
 })

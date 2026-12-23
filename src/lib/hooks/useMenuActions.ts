@@ -3,7 +3,7 @@ import { get } from 'svelte/store'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { onMenuAction, type MenuAction } from '$shared/api/menu'
 import { uiStore } from '$lib/stores'
-import { isInputFocused, isNativeDialogOpen } from '$shared/utils'
+import { isContentEditable, isInputFocused, isNativeDialogOpen } from '$shared/utils'
 import type { SettingsPage } from '$shared/types'
 
 // =============================================================================
@@ -36,15 +36,6 @@ export interface MenuActionHandlers {
 // =============================================================================
 // Helpers
 // =============================================================================
-
-function isContentEditable(element: Element): boolean {
-	for (let current: Element | null = element; current; current = current.parentElement) {
-		const value = current.getAttribute('contenteditable')?.toLowerCase()
-		if (!value || value === 'inherit') continue
-		return value !== 'false'
-	}
-	return false
-}
 
 function selectEditableContents(element: HTMLElement): void {
 	if (typeof window.getSelection !== 'function' || typeof document.createRange !== 'function') return

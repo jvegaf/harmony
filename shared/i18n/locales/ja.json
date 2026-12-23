@@ -272,6 +272,7 @@
 			"reset": "{action} を既定値に戻す",
 			"resetAll": "すべて既定値に戻す",
 			"invalid": "無効なショートカットです",
+			"invalidCapture": "このキーはショートカットに使用できません",
 			"conflict": "{action} に既に割り当てられています",
 			"saveFailed": "ショートカットを保存できませんでした",
 			"actions": {

@@ -272,6 +272,7 @@
 			"reset": "Standaard voor {action} herstellen",
 			"resetAll": "Alle standaarden herstellen",
 			"invalid": "Ongeldige sneltoetscombinatie",
+			"invalidCapture": "Deze toets kan niet voor een sneltoets worden gebruikt",
 			"conflict": "Reeds toegewezen aan {action}",
 			"saveFailed": "Sneltoetsen konden niet worden opgeslagen",
 			"actions": {

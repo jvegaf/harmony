@@ -272,6 +272,7 @@
 			"reset": "Przywróć domyślny dla {action}",
 			"resetAll": "Przywróć wszystkie domyślne",
 			"invalid": "Nieprawidłowa kombinacja klawiszy",
+			"invalidCapture": "Tego klawisza nie można użyć jako skrótu",
 			"conflict": "Już przypisano do {action}",
 			"saveFailed": "Nie udało się zapisać skrótów",
 			"actions": {

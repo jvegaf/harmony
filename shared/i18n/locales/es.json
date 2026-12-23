@@ -277,6 +277,7 @@
 			"reset": "Restaurar predeterminado para {action}",
 			"resetAll": "Restaurar todos los predeterminados",
 			"invalid": "Combinación de teclas no válida",
+			"invalidCapture": "Esta tecla no se puede usar para un atajo",
 			"conflict": "Ya está asignado a {action}",
 			"saveFailed": "No se pudieron guardar los atajos",
 			"actions": {

@@ -134,6 +134,30 @@ describe('ShortcutsTab', () => {
 		expect(get(shortcuts)).toEqual(expected)
 	})
 
+	it('shows inline feedback for an unsupported non-modifier key and lets the user retry', async () => {
+		render(ShortcutsTab)
+		vi.mocked(settingsApi.setSetting).mockClear()
+
+		const capture = within(rowFor('toggleMute')).getByTestId('shortcut-capture')
+		await fireEvent.click(capture)
+		await fireEvent.keyDown(window, { key: 'F1', code: 'F1' })
+
+		expect(within(rowFor('toggleMute')).getByTestId('shortcut-error').textContent).toContain(
+			'settings.shortcuts.invalidCapture'
+		)
+		expect(capture.textContent?.trim()).toBe('M')
+		expect(get(shortcutCaptureActive)).toBe(true)
+		expect(vi.mocked(settingsApi.setSetting).mock.calls.filter(([k]) => k === 'shortcuts')).toEqual([])
+		expect(get(shortcuts)).toEqual(defaults)
+
+		await fireEvent.keyDown(window, { key: 'k', altKey: true })
+		expect(within(rowFor('toggleMute')).queryByTestId('shortcut-error')).toBeNull()
+		expect(get(shortcutCaptureActive)).toBe(false)
+		expect(persistedShortcuts()).toEqual(
+			defaults.map((b) => (b.action === 'toggleMute' ? { ...b, binding: 'Alt+K' } : b))
+		)
+	})
+
 	it('rejects a conflicting capture with an inline error and a visible conflict message without persisting', async () => {
 		render(ShortcutsTab)
 		vi.mocked(settingsApi.setSetting).mockClear()
@@ -246,6 +270,7 @@ describe('ShortcutsTab', () => {
 			'reset',
 			'resetAll',
 			'invalid',
+			'invalidCapture',
 			'conflict',
 			'saveFailed',
 		]

@@ -272,6 +272,7 @@
 			"reset": "{action} 기본값 복원",
 			"resetAll": "모두 기본값으로 복원",
 			"invalid": "잘못된 단축키 조합입니다",
+			"invalidCapture": "이 키는 단축키로 사용할 수 없습니다",
 			"conflict": "{action}에 이미 할당되어 있습니다",
 			"saveFailed": "단축키를 저장하지 못했습니다",
 			"actions": {
