@@ -83,7 +83,7 @@
 				"description": "Gérez les moteurs de recherche disponibles dans le menu contextuel de la liste de pistes.",
 				"name": "Nom",
 				"urlTemplate": "Modèle d'URL",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Incluez {placeholder} à l'endroit où le texte de recherche doit être inséré.",
 				"addEngine": "Ajouter un moteur",
 				"removeEngine": "Supprimer le moteur",

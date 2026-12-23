@@ -83,7 +83,7 @@
 				"description": "Gestionează motoarele de căutare din meniul contextual al listei de piese.",
 				"name": "Nume",
 				"urlTemplate": "Șablon URL",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Include {placeholder} acolo unde trebuie inserat textul căutării.",
 				"addEngine": "Adaugă motor de căutare",
 				"removeEngine": "Elimină motor de căutare",

@@ -83,7 +83,7 @@
 				"description": "Керуйте пошуковими системами в контекстному меню списку треків.",
 				"name": "Назва",
 				"urlTemplate": "Шаблон URL",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Додайте {placeholder} там, де має підставлятися пошуковий запит.",
 				"addEngine": "Додати пошукову систему",
 				"removeEngine": "Видалити пошукову систему",

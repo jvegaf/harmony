@@ -12,6 +12,12 @@ describe('sanitizeSearchTitle', () => {
 		expect(sanitizeSearchTitle('  Track  (Original Mix)  Name  (feat. X)  (2020)  ')).toBe('Track Name')
 	})
 
+	it('drops nested parenthesized groups completely', () => {
+		expect(sanitizeSearchTitle('Track (feat. X (Remix))')).toBe('Track')
+		expect(sanitizeSearchTitle('Track (feat. X (Remix)) (Original Mix)')).toBe('Track')
+		expect(sanitizeSearchTitle('Track (A (B (C))) Name')).toBe('Track Name')
+	})
+
 	it('leaves a title without parentheses trimmed with single spaces', () => {
 		expect(sanitizeSearchTitle('  Track   Name  ')).toBe('Track Name')
 	})
@@ -90,5 +96,9 @@ describe('validateSearchEngineTemplate', () => {
 		expect(validateSearchEngineTemplate('{query}')).toBe('invalidUrl')
 		expect(validateSearchEngineTemplate('https://:invalid?q={query}')).toBe('invalidUrl')
 		expect(validateSearchEngineTemplate('::not a url:: {query}')).toBe('invalidUrl')
+	})
+
+	it("returns 'invalidUrl' when the template only parses with the literal 'test' and not with an encoded query", () => {
+		expect(validateSearchEngineTemplate('https://{query}.example.com/search')).toBe('invalidUrl')
 	})
 })

@@ -83,7 +83,7 @@
 				"description": "Gerencie os motores de busca disponíveis no menu de contexto da lista de faixas.",
 				"name": "Nome",
 				"urlTemplate": "Modelo de URL",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Inclua {placeholder} onde o texto da busca deve ser inserido.",
 				"addEngine": "Adicionar motor de busca",
 				"removeEngine": "Remover motor de busca",

@@ -83,7 +83,7 @@
 				"description": "Administra los motores de búsqueda disponibles en el menú contextual de la lista de pistas.",
 				"name": "Nombre",
 				"urlTemplate": "Plantilla de URL",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Incluye {placeholder} donde debe insertarse el texto de búsqueda.",
 				"addEngine": "Agregar motor de búsqueda",
 				"removeEngine": "Quitar motor de búsqueda",

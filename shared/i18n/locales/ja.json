@@ -83,7 +83,7 @@
 				"description": "トラックリストのコンテキストメニューで使用する検索エンジンを管理します。",
 				"name": "名前",
 				"urlTemplate": "URLテンプレート",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "検索テキストを挿入する位置に {placeholder} を含めてください。",
 				"addEngine": "検索エンジンを追加",
 				"removeEngine": "検索エンジンを削除",

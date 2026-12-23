@@ -4,7 +4,7 @@ Adds a "Search in <engine>" action to the tracklist context menu that opens the 
 artist + sanitized title in an external search engine, and a Settings section that manages the
 engine list (defaults plus user-added engines).
 
-Status: specced, not started.
+Status: implemented and approved by native review (PR #33); advisory follow-ups on `fix/search-engines-advisories`.
 
 ## Specs
 

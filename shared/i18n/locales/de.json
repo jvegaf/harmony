@@ -83,7 +83,7 @@
 				"description": "Verwalte die Suchmaschinen im Kontextmenü der Trackliste.",
 				"name": "Name",
 				"urlTemplate": "URL-Vorlage",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Füge {placeholder} dort ein, wo der Suchtext eingefügt werden soll.",
 				"addEngine": "Suchmaschine hinzufügen",
 				"removeEngine": "Suchmaschine entfernen",

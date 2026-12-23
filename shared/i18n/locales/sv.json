@@ -83,7 +83,7 @@
 				"description": "Hantera sökmotorerna i spårlistans kontextmeny.",
 				"name": "Namn",
 				"urlTemplate": "URL-mall",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Inkludera {placeholder} där söktexten ska infogas.",
 				"addEngine": "Lägg till sökmotor",
 				"removeEngine": "Ta bort sökmotor",
