@@ -363,7 +363,7 @@
 			"bpm": "BPM",
 			"key": "Tonart",
 			"time": "Tid",
-			"waveform": "Vågform",
+			"preview": "Förhandsvisning",
 			"bitrate": "Bithastighet",
 			"year": "År",
 			"dateAdded": "Tillagd",

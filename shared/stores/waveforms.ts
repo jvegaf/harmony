@@ -16,11 +16,11 @@ export interface WaveformQueueHandlers {
 }
 
 export interface WaveformQueue {
-	/** Queue one track id; ids already queued or running are ignored. */
+	/** Queue one track id; ids already queued, running or finished are ignored. */
 	request(trackId: string): void
 	/** Replace the batch handlers (the last mounted consumer wins). */
 	setHandlers(handlers: WaveformQueueHandlers): void
-	/** Drop queued ids, in-flight ids and handlers (tests, teardown). */
+	/** Drop queued ids, in-flight ids, finished ids and handlers (tests, teardown). */
 	reset(): void
 }
 
@@ -28,13 +28,16 @@ export interface WaveformQueue {
  * Batches waveform extraction requests within one microtask.
  *
  * Every visible tracklist row asks for its own track, so firing one backend call per
- * row would spam the decoder. Requests are deduplicated (queued or in flight) and sent
- * as one command per batch; the caller's handlers receive the resulting tracks or the
- * failure, which is swallowed instead of becoming an unhandled rejection.
+ * row would spam the decoder. Requests are deduplicated (queued, in flight or already
+ * finished) and sent as one command per batch; the caller's handlers receive the
+ * resulting tracks or the failure, which is swallowed instead of becoming an
+ * unhandled rejection. A finished id is never retried until `reset()`, so a virtualized
+ * row that unmounts and remounts does not re-fire a query for data that will not change.
  */
 export function createWaveformQueue(compute: WaveformCompute = computeTrackWaveforms): WaveformQueue {
 	const queued = new Set<string>()
 	const running = new Set<string>()
+	const finished = new Set<string>()
 	let handlers: WaveformQueueHandlers = {}
 	let flushScheduled = false
 
@@ -53,13 +56,16 @@ export function createWaveformQueue(compute: WaveformCompute = computeTrackWavef
 		} catch (error) {
 			batchHandlers.onError?.(error, trackIds)
 		} finally {
-			for (const trackId of trackIds) running.delete(trackId)
+			for (const trackId of trackIds) {
+				running.delete(trackId)
+				finished.add(trackId)
+			}
 		}
 	}
 
 	return {
 		request(trackId) {
-			if (running.has(trackId) || queued.has(trackId)) return
+			if (finished.has(trackId) || running.has(trackId) || queued.has(trackId)) return
 			queued.add(trackId)
 			if (flushScheduled) return
 			flushScheduled = true
@@ -71,6 +77,7 @@ export function createWaveformQueue(compute: WaveformCompute = computeTrackWavef
 		reset() {
 			queued.clear()
 			running.clear()
+			finished.clear()
 			handlers = {}
 			flushScheduled = false
 		},

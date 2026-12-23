@@ -15,8 +15,9 @@
 
 	const VIEW_WIDTH = 100
 	const VIEW_HEIGHT = 24
-	const CENTER_Y = VIEW_HEIGHT / 2
-	const MAX_AMPLITUDE = 10
+	/** Half wave: amplitude grows up from the bottom baseline, with no mirrored lower half. */
+	const BASELINE_Y = VIEW_HEIGHT
+	const MAX_AMPLITUDE = VIEW_HEIGHT
 	/** Two buckets are the minimum that can describe a shape; one value is a flat line. */
 	const MIN_PEAKS = 2
 
@@ -38,9 +39,9 @@
 	}
 
 	/**
-	 * Symmetric filled envelope: top edge left to right, bottom edge back, so the
-	 * waveform reads around the centerline of the 100x24 viewBox. `upTo` slices the
-	 * path at a playback fraction for the progress overlay, keeping the same x scale.
+	 * Single-sided filled half wave: one edge from the baseline up to each bucket's
+	 * amplitude, then closed along the baseline. `upTo` slices the path at a playback
+	 * fraction for the progress overlay, keeping the same x scale.
 	 */
 	function buildWaveformPath(data: number[], upTo = 1): string {
 		const lastIndex = data.length - 1
@@ -50,14 +51,11 @@
 		const x = (index: number) => ((index / lastIndex) * VIEW_WIDTH).toFixed(2)
 		const amplitude = (index: number) => (clamp(data[index], 0, 255) / 255) * MAX_AMPLITUDE
 
-		let path = `M0,${CENTER_Y}`
+		let path = `M0,${BASELINE_Y}`
 		for (let index = 0; index <= end; index += 1) {
-			path += ` L${x(index)},${(CENTER_Y - amplitude(index)).toFixed(2)}`
+			path += ` L${x(index)},${(BASELINE_Y - amplitude(index)).toFixed(2)}`
 		}
-		for (let index = end; index >= 0; index -= 1) {
-			path += ` L${x(index)},${(CENTER_Y + amplitude(index)).toFixed(2)}`
-		}
-		return `${path} Z`
+		return `${path} L${x(end)},${BASELINE_Y} Z`
 	}
 
 	// Only the playing row subscribes to position updates; cleanup runs when playing
@@ -111,7 +109,7 @@
 <button
 	type="button"
 	data-waveform-cell
-	aria-label={$translate('library.columns.waveform')}
+	aria-label={$translate('library.columns.preview')}
 	class="flex h-5 w-full cursor-pointer items-center border-0 bg-transparent p-0 text-text-tertiary"
 	onclick={handleClick}
 	ondblclick={(event) => event.stopPropagation()}

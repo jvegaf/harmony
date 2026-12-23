@@ -121,6 +121,10 @@ function mockRect(cell: HTMLElement, rect: { left: number; width: number }) {
 	} as DOMRect)
 }
 
+function pathPoints(path: string): { x: number; y: number }[] {
+	return Array.from(path.matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g), ([, x, y]) => ({ x: Number(x), y: Number(y) }))
+}
+
 beforeEach(() => {
 	waveformQueue.reset()
 	mocks.computeTrackWaveforms.mockReset()
@@ -159,6 +163,22 @@ describe('WaveformCell rendering', () => {
 
 		expect(container.querySelector('[data-waveform-bars]')).toBeNull()
 		expect(container.querySelector('[data-waveform-placeholder]')).not.toBeNull()
+	})
+
+	it('renders a single-sided half waveform above one baseline', () => {
+		const peaks = [0, 64, 128, 255]
+		const { container } = render(WaveformCell, { props: { track: makeTrack({ waveform_data: peaks }) } })
+		const points = pathPoints(container.querySelector('[data-waveform-bars]')!.getAttribute('d')!)
+		const baseline = Math.max(...points.map(({ y }) => y))
+		const amplitudeXs = points.filter(({ y }) => y < baseline).map(({ x }) => x)
+
+		// Half wave: each bucket draws one amplitude point above the baseline, never a mirrored lower half.
+		expect(baseline).toBe(24)
+		expect(points.every(({ y }) => y >= 0 && y <= baseline)).toBe(true)
+		expect(new Set(amplitudeXs).size).toBe(amplitudeXs.length)
+		expect(points).toHaveLength(peaks.length + 2)
+		expect(Math.min(...points.map(({ y }) => y))).toBe(0)
+		expect(points.at(-1)).toEqual({ x: 100, y: baseline })
 	})
 
 	it('drops the previous peaks when the track changes', async () => {
@@ -265,6 +285,22 @@ describe('WaveformCell playback progress', () => {
 		const progress = container.querySelector('[data-waveform-progress]')
 		expect(progress).not.toBeNull()
 		expect(progress!.getAttribute('data-progress')).toBe('0.25')
+	})
+
+	it('slices the half-wave progress overlay to the playback fraction', async () => {
+		const track = makeTrack({ waveform_data: [0, 64, 128, 192, 255] })
+		mocks.setPosition(DURATION_MS / 2)
+		const { container } = render(WaveformCell, { props: { track, playing: true } })
+		await tick()
+
+		const bars = pathPoints(container.querySelector('[data-waveform-bars]')!.getAttribute('d')!)
+		const progress = pathPoints(container.querySelector('[data-waveform-progress]')!.getAttribute('d')!)
+
+		expect(Math.max(...progress.map(({ x }) => x))).toBeCloseTo(50)
+		expect(Math.max(...bars.map(({ x }) => x))).toBe(100)
+		expect(progress.every(({ y }) => y >= 0 && y <= 24)).toBe(true)
+		expect(progress[0]).toEqual({ x: 0, y: 24 })
+		expect(Math.max(...progress.map(({ y }) => y))).toBe(24)
 	})
 
 	it('shows no progress indicator when the row is not playing', async () => {

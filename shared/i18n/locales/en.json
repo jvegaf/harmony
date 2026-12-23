@@ -469,7 +469,7 @@
 			"bpm": "BPM",
 			"key": "Key",
 			"time": "Time",
-			"waveform": "Waveform",
+			"preview": "Preview",
 			"tags": "Tags",
 			"album": "Album",
 			"genre": "Genre",

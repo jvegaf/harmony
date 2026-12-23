@@ -363,7 +363,7 @@
 			"bpm": "BPM",
 			"key": "Tonalità",
 			"time": "Tempo",
-			"waveform": "Forma d'onda",
+			"preview": "Anteprima",
 			"bitrate": "Bitrate",
 			"year": "Anno",
 			"dateAdded": "Aggiunto il",
