@@ -66,7 +66,8 @@
 			"sound": "Звук",
 			"storage": "Сховище",
 			"diagnostics": "Діагностика",
-			"about": "Про програму"
+			"about": "Про програму",
+			"shortcuts": "Гарячі клавіші"
 		},
 		"general": {
 			"language": "Мова",
@@ -262,6 +263,44 @@
 			"upToDate": "Актуально",
 			"updateAvailable": "Доступна версія {version}",
 			"project": "Проект"
+		},
+		"shortcuts": {
+			"title": "Гарячі клавіші",
+			"description": "Натисніть на гарячу клавішу, щоб записати нове поєднання клавіш. Зміни зберігаються автоматично.",
+			"capture": "Записати гарячу клавішу для {action}",
+			"recording": "Натисніть клавіші...",
+			"reset": "Відновити типове для {action}",
+			"resetAll": "Відновити всі типові",
+			"invalid": "Недійсне поєднання клавіш",
+			"invalidCapture": "Цю клавішу не можна використати для гарячої клавіші",
+			"conflict": "Уже призначено для {action}",
+			"saveFailed": "Не вдалося зберегти гарячі клавіші",
+			"actions": {
+				"playPause": "Відтворити / Пауза",
+				"focusSearch": "Перейти до пошуку",
+				"clearSelection": "Зняти виділення",
+				"selectAll": "Виділити все",
+				"openSettings": "Відкрити налаштування",
+				"newPlaylist": "Новий плейлист",
+				"newFolder": "Нова папка",
+				"import": "Імпортувати треки",
+				"quickExport": "Швидкий експорт",
+				"jumpToPlayingTrack": "Перейти до треку, що відтворюється",
+				"deleteSelected": "Видалити вибрані треки",
+				"deleteSelectedBackspace": "Видалити вибрані треки (Backspace)",
+				"playSelected": "Відтворити вибраний трек",
+				"seekBackward": "Назад на 10 с",
+				"seekForward": "Уперед на 10 с",
+				"fineSeekBackward": "Назад на 1 с",
+				"fineSeekForward": "Уперед на 1 с",
+				"previousTrack": "Попередній трек",
+				"nextTrack": "Наступний трек",
+				"volumeUp": "Збільшити гучність",
+				"volumeDown": "Зменшити гучність",
+				"toggleMute": "Увімкнути/вимкнути беззвучення",
+				"selectPreviousTrack": "Вибрати попередній трек",
+				"selectNextTrack": "Вибрати наступний трек"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +734,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "Плейлист M3U",
+		"m3uFileFilter": "Плейлист M3U",
 		"exporting": "Експорт...",
 		"title": "Експортувати на пристрій",
 		"quickExport": "Швидкий експорт",

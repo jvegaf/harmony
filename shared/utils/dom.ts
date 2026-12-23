@@ -1,12 +1,38 @@
 import { setDialogConflictingItemsEnabled } from '../api/app'
 
+const EDITABLE_ROLES = new Set(['textbox', 'combobox', 'searchbox'])
+
+/** Check whether an element or its nearest explicit ancestor is contenteditable. */
+export function isContentEditable(element: Element | null): boolean {
+	for (let current: Element | null = element; current; current = current.parentElement) {
+		const contentEditable = current.getAttribute('contenteditable')?.toLowerCase()
+		if (contentEditable === undefined || contentEditable === 'inherit') continue
+		return contentEditable !== 'false'
+	}
+	return false
+}
+
+function isEditableElement(element: Element | null): boolean {
+	if (!element) return false
+	if (
+		element instanceof HTMLInputElement ||
+		element instanceof HTMLTextAreaElement ||
+		element instanceof HTMLSelectElement ||
+		EDITABLE_ROLES.has(element.getAttribute('role')?.toLowerCase() ?? '')
+	) {
+		return true
+	}
+
+	return isContentEditable(element)
+}
+
 /**
- * Check if the currently focused element is an input or textarea.
+ * Check if the currently focused element is an editable field (input, textarea,
+ * select, contenteditable or a textbox/combobox/searchbox role).
  * Used to prevent keyboard shortcuts from triggering while typing.
  */
 export function isInputFocused(): boolean {
-	const active = document.activeElement
-	return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement
+	return isEditableElement(document.activeElement)
 }
 
 let nativeDialogOpen = false

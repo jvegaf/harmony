@@ -6,10 +6,12 @@ use serde_json;
 use crate::error::{HarmonyError, Result};
 use crate::models::settings::{
     parse_duplicate_duration_tolerance, parse_duplicate_similarity_threshold, validate_setting,
-    DUPLICATE_DURATION_ENABLED_KEY, DUPLICATE_DURATION_TOLERANCE_SECS_KEY,
-    DUPLICATE_SIMILARITY_THRESHOLD_KEY,
+    validate_shortcuts, DUPLICATE_DURATION_ENABLED_KEY, DUPLICATE_DURATION_TOLERANCE_SECS_KEY,
+    DUPLICATE_SIMILARITY_THRESHOLD_KEY, SHORTCUTS_SETTING_KEY,
 };
-use crate::models::{AccentColor, AppSettings, SearchEngineConfig, Theme, TracklistColumnPref};
+use crate::models::{
+    AccentColor, AppSettings, SearchEngineConfig, ShortcutBinding, Theme, TracklistColumnPref,
+};
 use crate::services::ui_zoom;
 
 pub struct SettingsService {
@@ -38,6 +40,14 @@ pub(crate) fn parse_tracklist_columns(raw: Option<String>) -> Vec<TracklistColum
 fn parse_search_engines(raw: Option<String>) -> Vec<SearchEngineConfig> {
     raw.and_then(|value| serde_json::from_str(&value).ok())
         .unwrap_or_else(SearchEngineConfig::default_engines)
+}
+
+/// Structured JSON setting with the full default list as fallback for a missing,
+/// malformed or conflicting stored value.
+fn parse_shortcuts(raw: Option<String>) -> Vec<ShortcutBinding> {
+    raw.and_then(|value| serde_json::from_str::<Vec<ShortcutBinding>>(&value).ok())
+        .filter(|bindings| validate_shortcuts(bindings).is_ok())
+        .unwrap_or_else(ShortcutBinding::default_bindings)
 }
 
 impl SettingsService {
@@ -249,6 +259,7 @@ impl SettingsService {
             .unwrap_or_default();
 
         let search_engines = parse_search_engines(self.repo.read_setting("search_engines")?);
+        let shortcuts = parse_shortcuts(self.repo.read_setting(SHORTCUTS_SETTING_KEY)?);
 
         let defaults = AppSettings::default();
 
@@ -316,11 +327,20 @@ impl SettingsService {
             duplicate_similarity_threshold,
             tagger_providers_enabled,
             search_engines,
+            shortcuts,
         })
     }
 
     pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
         validate_setting(key, value).map_err(HarmonyError::InvalidOperation)?;
+        if key == SHORTCUTS_SETTING_KEY {
+            let bindings: Vec<ShortcutBinding> = serde_json::from_str(value).map_err(|e| {
+                HarmonyError::InvalidOperation(format!(
+                    "{SHORTCUTS_SETTING_KEY} must be a JSON list of shortcut bindings: {e}"
+                ))
+            })?;
+            validate_shortcuts(&bindings).map_err(HarmonyError::InvalidOperation)?;
+        }
         self.repo.write_setting(key, value)?;
         Ok(())
     }
@@ -629,6 +649,161 @@ mod tests {
             assert_eq!(
                 setting_as_json(&settings, "searchEngines"),
                 default_search_engines_json(),
+                "unexpected value for {raw}"
+            );
+        }
+    }
+
+    fn default_shortcuts_json() -> serde_json::Value {
+        serde_json::json!([
+            { "action": "playPause", "binding": "Space" },
+            { "action": "focusSearch", "binding": "Cmd+F" },
+            { "action": "clearSelection", "binding": "Escape" },
+            { "action": "selectAll", "binding": "Cmd+A" },
+            { "action": "openSettings", "binding": "Cmd+," },
+            { "action": "newPlaylist", "binding": "Cmd+N" },
+            { "action": "newFolder", "binding": "Cmd+Shift+N" },
+            { "action": "import", "binding": "Cmd+L" },
+            { "action": "quickExport", "binding": "Cmd+E" },
+            { "action": "jumpToPlayingTrack", "binding": "Cmd+J" },
+            { "action": "deleteSelected", "binding": "Delete" },
+            { "action": "deleteSelectedBackspace", "binding": "Backspace" },
+            { "action": "playSelected", "binding": "Enter" },
+            { "action": "seekBackward", "binding": "Left" },
+            { "action": "seekForward", "binding": "Right" },
+            { "action": "fineSeekBackward", "binding": "Cmd+Left" },
+            { "action": "fineSeekForward", "binding": "Cmd+Right" },
+            { "action": "previousTrack", "binding": "Shift+Left" },
+            { "action": "nextTrack", "binding": "Shift+Right" },
+            { "action": "volumeUp", "binding": "Up" },
+            { "action": "volumeDown", "binding": "Down" },
+            { "action": "toggleMute", "binding": "M" },
+            { "action": "selectPreviousTrack", "binding": "Cmd+Up" },
+            { "action": "selectNextTrack", "binding": "Cmd+Down" },
+        ])
+    }
+
+    #[test]
+    fn get_settings_defaults_shortcuts_when_key_is_absent() {
+        let settings = service_with(&[]).get_settings().unwrap();
+        assert_eq!(
+            setting_as_json(&settings, "shortcuts"),
+            default_shortcuts_json()
+        );
+    }
+
+    #[test]
+    fn shortcuts_round_trip_across_service_instances() {
+        let mut shortcuts = default_shortcuts_json().as_array().unwrap().clone();
+        shortcuts[0] = serde_json::json!({ "action": "playPause", "binding": "Cmd+P" });
+        shortcuts[21] = serde_json::json!({ "action": "toggleMute", "binding": "Alt+M" });
+        let expected = serde_json::Value::Array(shortcuts);
+
+        let (service, repo) = service_and_repo_with(&[]);
+        service
+            .set_setting("shortcuts", &expected.to_string())
+            .unwrap();
+        assert_eq!(
+            setting_as_json(&service.get_settings().unwrap(), "shortcuts"),
+            expected
+        );
+
+        let reloaded = SettingsService::new(repo);
+        assert_eq!(
+            setting_as_json(&reloaded.get_settings().unwrap(), "shortcuts"),
+            expected
+        );
+    }
+
+    #[test]
+    fn get_settings_falls_back_to_default_shortcuts_for_an_invalid_stored_value() {
+        let duplicates = serde_json::json!([
+            { "action": "playPause", "binding": "Space" },
+            { "action": "toggleMute", "binding": "Space" },
+        ])
+        .to_string();
+        let empty_binding = serde_json::json!([
+            { "action": "playPause", "binding": "" },
+        ])
+        .to_string();
+
+        for raw in [
+            "not json",
+            r#"[{"action":1}]"#,
+            "{}",
+            duplicates.as_str(),
+            empty_binding.as_str(),
+        ] {
+            let settings = service_with(&[("shortcuts", raw)]).get_settings().unwrap();
+            assert_eq!(
+                setting_as_json(&settings, "shortcuts"),
+                default_shortcuts_json(),
+                "unexpected value for {raw}"
+            );
+        }
+    }
+
+    #[test]
+    fn set_setting_rejects_shortcuts_with_empty_or_duplicate_bindings_without_writing() {
+        let valid = default_shortcuts_json().to_string();
+        let (service, repo) = service_and_repo_with(&[("shortcuts", &valid)]);
+
+        let empty = serde_json::json!([
+            { "action": "playPause", "binding": "   " },
+        ])
+        .to_string();
+        let duplicate = serde_json::json!([
+            { "action": "playPause", "binding": "Space" },
+            { "action": "toggleMute", "binding": "space" },
+        ])
+        .to_string();
+
+        for invalid in [empty, duplicate] {
+            assert!(service.set_setting("shortcuts", &invalid).is_err());
+            assert_eq!(
+                repo.read_setting("shortcuts").unwrap().as_deref(),
+                Some(valid.as_str())
+            );
+        }
+    }
+
+    fn incomplete_or_duplicate_action_shortcuts_json() -> Vec<String> {
+        let partial =
+            serde_json::json!([{ "action": "playPause", "binding": "Space" }]).to_string();
+        let mut duplicate = default_shortcuts_json().as_array().unwrap().clone();
+        duplicate.pop();
+        duplicate.push(serde_json::json!({ "action": "playPause", "binding": "Alt+9" }));
+        vec![
+            "[]".to_string(),
+            partial,
+            serde_json::Value::Array(duplicate).to_string(),
+        ]
+    }
+
+    #[test]
+    fn set_setting_rejects_empty_partial_and_duplicate_action_shortcuts_without_writing() {
+        let valid = default_shortcuts_json().to_string();
+        let (service, repo) = service_and_repo_with(&[("shortcuts", &valid)]);
+
+        for invalid in incomplete_or_duplicate_action_shortcuts_json() {
+            assert!(
+                service.set_setting("shortcuts", &invalid).is_err(),
+                "accepted {invalid}"
+            );
+            assert_eq!(
+                repo.read_setting("shortcuts").unwrap().as_deref(),
+                Some(valid.as_str())
+            );
+        }
+    }
+
+    #[test]
+    fn get_settings_falls_back_to_default_shortcuts_for_partial_or_duplicate_action_lists() {
+        for raw in incomplete_or_duplicate_action_shortcuts_json() {
+            let settings = service_with(&[("shortcuts", &raw)]).get_settings().unwrap();
+            assert_eq!(
+                setting_as_json(&settings, "shortcuts"),
+                default_shortcuts_json(),
                 "unexpected value for {raw}"
             );
         }

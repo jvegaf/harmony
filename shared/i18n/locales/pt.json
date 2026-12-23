@@ -66,7 +66,8 @@
 			"sound": "Som",
 			"storage": "Armazenamento",
 			"diagnostics": "Diagnósticos",
-			"about": "Sobre"
+			"about": "Sobre",
+			"shortcuts": "Atalhos"
 		},
 		"general": {
 			"language": "Idioma",
@@ -262,6 +263,44 @@
 			"upToDate": "Atualizado",
 			"updateAvailable": "{version} disponível",
 			"project": "Projeto"
+		},
+		"shortcuts": {
+			"title": "Atalhos de teclado",
+			"description": "Clique em um atalho para gravar uma nova combinação de teclas. As alterações são salvas automaticamente.",
+			"capture": "Gravar atalho para {action}",
+			"recording": "Pressione as teclas...",
+			"reset": "Restaurar padrão para {action}",
+			"resetAll": "Restaurar todos os padrões",
+			"invalid": "Combinação de teclas inválida",
+			"invalidCapture": "Esta tecla não pode ser usada para um atalho",
+			"conflict": "Já atribuído a {action}",
+			"saveFailed": "Falha ao salvar os atalhos",
+			"actions": {
+				"playPause": "Reproduzir / Pausar",
+				"focusSearch": "Focar busca",
+				"clearSelection": "Limpar seleção",
+				"selectAll": "Selecionar tudo",
+				"openSettings": "Abrir configurações",
+				"newPlaylist": "Nova playlist",
+				"newFolder": "Nova pasta",
+				"import": "Importar faixas",
+				"quickExport": "Exportação rápida",
+				"jumpToPlayingTrack": "Ir para a faixa em reprodução",
+				"deleteSelected": "Excluir faixas selecionadas",
+				"deleteSelectedBackspace": "Excluir faixas selecionadas (Backspace)",
+				"playSelected": "Reproduzir faixa selecionada",
+				"seekBackward": "Voltar 10 s",
+				"seekForward": "Avançar 10 s",
+				"fineSeekBackward": "Voltar 1 s",
+				"fineSeekForward": "Avançar 1 s",
+				"previousTrack": "Faixa anterior",
+				"nextTrack": "Próxima faixa",
+				"volumeUp": "Aumentar volume",
+				"volumeDown": "Diminuir volume",
+				"toggleMute": "Alternar silêncio",
+				"selectPreviousTrack": "Selecionar faixa anterior",
+				"selectNextTrack": "Selecionar próxima faixa"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +734,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "Lista de reprodução M3U",
+		"m3uFileFilter": "Lista de reprodução M3U",
 		"exporting": "Exportando...",
 		"title": "Exportar para dispositivo",
 		"quickExport": "Exportação rápida",

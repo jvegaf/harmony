@@ -93,7 +93,8 @@
 			"diagnostics": "Diagnostics",
 			"about": "About",
 			"tagger": "Tagger",
-			"duplicateFinder": "Duplicate Finder"
+			"duplicateFinder": "Duplicate Finder",
+			"shortcuts": "Shortcuts"
 		},
 		"general": {
 			"language": "Language",
@@ -371,6 +372,44 @@
 			"upToDate": "Up to date",
 			"updateAvailable": "{version} available",
 			"project": "Project"
+		},
+		"shortcuts": {
+			"title": "Keyboard Shortcuts",
+			"description": "Click a shortcut to record a new key combination. Changes are saved automatically.",
+			"capture": "Record shortcut for {action}",
+			"recording": "Press keys...",
+			"reset": "Restore default for {action}",
+			"resetAll": "Restore All Defaults",
+			"invalid": "Invalid shortcut binding",
+			"invalidCapture": "This key cannot be used for a shortcut",
+			"conflict": "Already assigned to {action}",
+			"saveFailed": "Failed to save shortcuts",
+			"actions": {
+				"playPause": "Play / Pause",
+				"focusSearch": "Focus Search",
+				"clearSelection": "Clear Selection",
+				"selectAll": "Select All",
+				"openSettings": "Open Settings",
+				"newPlaylist": "New Playlist",
+				"newFolder": "New Folder",
+				"import": "Import Tracks",
+				"quickExport": "Quick Export",
+				"jumpToPlayingTrack": "Jump to Playing Track",
+				"deleteSelected": "Delete Selected Tracks",
+				"deleteSelectedBackspace": "Delete Selected Tracks (Backspace)",
+				"playSelected": "Play Selected Track",
+				"seekBackward": "Seek Backward 10s",
+				"seekForward": "Seek Forward 10s",
+				"fineSeekBackward": "Fine Seek Backward 1s",
+				"fineSeekForward": "Fine Seek Forward 1s",
+				"previousTrack": "Previous Track",
+				"nextTrack": "Next Track",
+				"volumeUp": "Volume Up",
+				"volumeDown": "Volume Down",
+				"toggleMute": "Toggle Mute",
+				"selectPreviousTrack": "Select Previous Track",
+				"selectNextTrack": "Select Next Track"
+			}
 		}
 	},
 	"player": {
@@ -884,7 +923,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "M3U Playlist",
+		"m3uFileFilter": "M3U Playlist",
 		"exporting": "Exporting...",
 		"title": "Export to Device",
 		"quickExport": "Quick Export",

@@ -66,7 +66,8 @@
 			"sound": "サウンド",
 			"storage": "ストレージ",
 			"diagnostics": "診断",
-			"about": "情報"
+			"about": "情報",
+			"shortcuts": "ショートカット"
 		},
 		"general": {
 			"language": "言語",
@@ -262,6 +263,44 @@
 			"upToDate": "最新版です",
 			"updateAvailable": "{version} が利用可能",
 			"project": "プロジェクト"
+		},
+		"shortcuts": {
+			"title": "キーボードショートカット",
+			"description": "ショートカットをクリックして新しいキーの組み合わせを記録します。変更は自動的に保存されます。",
+			"capture": "{action} のショートカットを記録",
+			"recording": "キーを押してください...",
+			"reset": "{action} を既定値に戻す",
+			"resetAll": "すべて既定値に戻す",
+			"invalid": "無効なショートカットです",
+			"invalidCapture": "このキーはショートカットに使用できません",
+			"conflict": "{action} に既に割り当てられています",
+			"saveFailed": "ショートカットを保存できませんでした",
+			"actions": {
+				"playPause": "再生 / 一時停止",
+				"focusSearch": "検索にフォーカス",
+				"clearSelection": "選択を解除",
+				"selectAll": "すべて選択",
+				"openSettings": "設定を開く",
+				"newPlaylist": "新しいプレイリスト",
+				"newFolder": "新しいフォルダー",
+				"import": "トラックをインポート",
+				"quickExport": "クイックエクスポート",
+				"jumpToPlayingTrack": "再生中のトラックへ移動",
+				"deleteSelected": "選択したトラックを削除",
+				"deleteSelectedBackspace": "選択したトラックを削除 (Backspace)",
+				"playSelected": "選択したトラックを再生",
+				"seekBackward": "10秒戻る",
+				"seekForward": "10秒進む",
+				"fineSeekBackward": "1秒戻る",
+				"fineSeekForward": "1秒進む",
+				"previousTrack": "前のトラック",
+				"nextTrack": "次のトラック",
+				"volumeUp": "音量を上げる",
+				"volumeDown": "音量を下げる",
+				"toggleMute": "ミュートを切り替え",
+				"selectPreviousTrack": "前のトラックを選択",
+				"selectNextTrack": "次のトラックを選択"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +734,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "M3U プレイリスト",
+		"m3uFileFilter": "M3U プレイリスト",
 		"exporting": "エクスポート中...",
 		"title": "デバイスにエクスポート",
 		"quickExport": "クイックエクスポート",

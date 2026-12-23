@@ -66,7 +66,8 @@
 			"sound": "Geluid",
 			"storage": "Opslag",
 			"diagnostics": "Diagnostiek",
-			"about": "Over"
+			"about": "Over",
+			"shortcuts": "Sneltoetsen"
 		},
 		"general": {
 			"language": "Taal",
@@ -262,6 +263,44 @@
 			"upToDate": "Up-to-date",
 			"updateAvailable": "{version} beschikbaar",
 			"project": "Project"
+		},
+		"shortcuts": {
+			"title": "Sneltoetsen",
+			"description": "Klik op een sneltoets om een nieuwe toetscombinatie op te nemen. Wijzigingen worden automatisch opgeslagen.",
+			"capture": "Sneltoets voor {action} opnemen",
+			"recording": "Druk op toetsen...",
+			"reset": "Standaard voor {action} herstellen",
+			"resetAll": "Alle standaarden herstellen",
+			"invalid": "Ongeldige sneltoetscombinatie",
+			"invalidCapture": "Deze toets kan niet voor een sneltoets worden gebruikt",
+			"conflict": "Reeds toegewezen aan {action}",
+			"saveFailed": "Sneltoetsen konden niet worden opgeslagen",
+			"actions": {
+				"playPause": "Afspelen / Pauzeren",
+				"focusSearch": "Zoeken activeren",
+				"clearSelection": "Selectie wissen",
+				"selectAll": "Alles selecteren",
+				"openSettings": "Instellingen openen",
+				"newPlaylist": "Nieuwe afspeellijst",
+				"newFolder": "Nieuwe map",
+				"import": "Nummers importeren",
+				"quickExport": "Snelle export",
+				"jumpToPlayingTrack": "Naar huidig nummer springen",
+				"deleteSelected": "Geselecteerde nummers verwijderen",
+				"deleteSelectedBackspace": "Geselecteerde nummers verwijderen (Backspace)",
+				"playSelected": "Geselecteerd nummer afspelen",
+				"seekBackward": "10 s terugspoelen",
+				"seekForward": "10 s vooruitspoelen",
+				"fineSeekBackward": "1 s terugspoelen",
+				"fineSeekForward": "1 s vooruitspoelen",
+				"previousTrack": "Vorig nummer",
+				"nextTrack": "Volgend nummer",
+				"volumeUp": "Volume verhogen",
+				"volumeDown": "Volume verlagen",
+				"toggleMute": "Dempen in-/uitschakelen",
+				"selectPreviousTrack": "Vorig nummer selecteren",
+				"selectNextTrack": "Volgend nummer selecteren"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +734,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "M3U-afspeellijst",
+		"m3uFileFilter": "M3U-afspeellijst",
 		"exporting": "Exporteren...",
 		"title": "Exporteren naar apparaat",
 		"quickExport": "Snelle export",

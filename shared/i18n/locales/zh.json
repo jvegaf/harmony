@@ -66,7 +66,8 @@
 			"sound": "声音",
 			"storage": "存储",
 			"diagnostics": "诊断",
-			"about": "关于"
+			"about": "关于",
+			"shortcuts": "快捷键"
 		},
 		"general": {
 			"language": "语言",
@@ -262,6 +263,44 @@
 			"upToDate": "已是最新版本",
 			"updateAvailable": "{version} 可用",
 			"project": "项目"
+		},
+		"shortcuts": {
+			"title": "键盘快捷键",
+			"description": "点击某个快捷键以录制新的按键组合。更改会自动保存。",
+			"capture": "录制 {action} 的快捷键",
+			"recording": "请按键...",
+			"reset": "恢复 {action} 的默认快捷键",
+			"resetAll": "恢复全部默认设置",
+			"invalid": "无效的快捷键组合",
+			"invalidCapture": "此按键不能用作快捷键",
+			"conflict": "已分配给 {action}",
+			"saveFailed": "无法保存快捷键",
+			"actions": {
+				"playPause": "播放 / 暂停",
+				"focusSearch": "聚焦搜索",
+				"clearSelection": "清除选择",
+				"selectAll": "全选",
+				"openSettings": "打开设置",
+				"newPlaylist": "新建播放列表",
+				"newFolder": "新建文件夹",
+				"import": "导入曲目",
+				"quickExport": "快速导出",
+				"jumpToPlayingTrack": "跳转到正在播放的曲目",
+				"deleteSelected": "删除选中的曲目",
+				"deleteSelectedBackspace": "删除选中的曲目 (Backspace)",
+				"playSelected": "播放选中的曲目",
+				"seekBackward": "后退 10 秒",
+				"seekForward": "前进 10 秒",
+				"fineSeekBackward": "后退 1 秒",
+				"fineSeekForward": "前进 1 秒",
+				"previousTrack": "上一首",
+				"nextTrack": "下一首",
+				"volumeUp": "提高音量",
+				"volumeDown": "降低音量",
+				"toggleMute": "切换静音",
+				"selectPreviousTrack": "选择上一首",
+				"selectNextTrack": "选择下一首"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +734,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "M3U 播放列表",
+		"m3uFileFilter": "M3U 播放列表",
 		"exporting": "导出中...",
 		"title": "导出到设备",
 		"quickExport": "快速导出",

@@ -66,7 +66,8 @@
 			"sound": "Dźwięk",
 			"storage": "Magazyn",
 			"diagnostics": "Diagnostyka",
-			"about": "Informacje"
+			"about": "Informacje",
+			"shortcuts": "Skróty"
 		},
 		"general": {
 			"language": "Język",
@@ -262,6 +263,44 @@
 			"upToDate": "Aktualna",
 			"updateAvailable": "Dostępna wersja {version}",
 			"project": "Projekt"
+		},
+		"shortcuts": {
+			"title": "Skróty klawiaturowe",
+			"description": "Kliknij skrót, aby nagrać nową kombinację klawiszy. Zmiany są zapisywane automatycznie.",
+			"capture": "Nagraj skrót dla {action}",
+			"recording": "Naciśnij klawisze...",
+			"reset": "Przywróć domyślny dla {action}",
+			"resetAll": "Przywróć wszystkie domyślne",
+			"invalid": "Nieprawidłowa kombinacja klawiszy",
+			"invalidCapture": "Tego klawisza nie można użyć jako skrótu",
+			"conflict": "Już przypisano do {action}",
+			"saveFailed": "Nie udało się zapisać skrótów",
+			"actions": {
+				"playPause": "Odtwórz / Pauza",
+				"focusSearch": "Przejdź do wyszukiwania",
+				"clearSelection": "Wyczyść zaznaczenie",
+				"selectAll": "Zaznacz wszystko",
+				"openSettings": "Otwórz ustawienia",
+				"newPlaylist": "Nowa playlista",
+				"newFolder": "Nowy folder",
+				"import": "Importuj utwory",
+				"quickExport": "Szybki eksport",
+				"jumpToPlayingTrack": "Przejdź do odtwarzanego utworu",
+				"deleteSelected": "Usuń zaznaczone utwory",
+				"deleteSelectedBackspace": "Usuń zaznaczone utwory (Backspace)",
+				"playSelected": "Odtwórz zaznaczony utwór",
+				"seekBackward": "Cofnij o 10 s",
+				"seekForward": "Przewiń o 10 s",
+				"fineSeekBackward": "Cofnij o 1 s",
+				"fineSeekForward": "Przewiń o 1 s",
+				"previousTrack": "Poprzedni utwór",
+				"nextTrack": "Następny utwór",
+				"volumeUp": "Zwiększ głośność",
+				"volumeDown": "Zmniejsz głośność",
+				"toggleMute": "Włącz/wyłącz wyciszenie",
+				"selectPreviousTrack": "Zaznacz poprzedni utwór",
+				"selectNextTrack": "Zaznacz następny utwór"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +734,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "Lista odtwarzania M3U",
+		"m3uFileFilter": "Lista odtwarzania M3U",
 		"exporting": "Eksportowanie...",
 		"title": "Eksportuj na urządzenie",
 		"quickExport": "Szybki eksport",

@@ -66,7 +66,8 @@
 			"sound": "Son",
 			"storage": "Stockage",
 			"diagnostics": "Diagnostics",
-			"about": "À propos"
+			"about": "À propos",
+			"shortcuts": "Raccourcis"
 		},
 		"general": {
 			"language": "Langue",
@@ -262,6 +263,44 @@
 			"upToDate": "À jour",
 			"updateAvailable": "{version} disponible",
 			"project": "Projet"
+		},
+		"shortcuts": {
+			"title": "Raccourcis clavier",
+			"description": "Cliquez sur un raccourci pour enregistrer une nouvelle combinaison de touches. Les modifications sont enregistrées automatiquement.",
+			"capture": "Enregistrer un raccourci pour {action}",
+			"recording": "Appuyez sur les touches...",
+			"reset": "Restaurer la valeur par défaut pour {action}",
+			"resetAll": "Tout restaurer par défaut",
+			"invalid": "Combinaison de touches invalide",
+			"invalidCapture": "Cette touche ne peut pas être utilisée pour un raccourci",
+			"conflict": "Déjà attribué à {action}",
+			"saveFailed": "Impossible d'enregistrer les raccourcis",
+			"actions": {
+				"playPause": "Lecture / Pause",
+				"focusSearch": "Activer la recherche",
+				"clearSelection": "Effacer la sélection",
+				"selectAll": "Tout sélectionner",
+				"openSettings": "Ouvrir les paramètres",
+				"newPlaylist": "Nouvelle playlist",
+				"newFolder": "Nouveau dossier",
+				"import": "Importer des pistes",
+				"quickExport": "Export rapide",
+				"jumpToPlayingTrack": "Aller à la piste en cours",
+				"deleteSelected": "Supprimer les pistes sélectionnées",
+				"deleteSelectedBackspace": "Supprimer les pistes sélectionnées (Retour arrière)",
+				"playSelected": "Lire la piste sélectionnée",
+				"seekBackward": "Reculer de 10 s",
+				"seekForward": "Avancer de 10 s",
+				"fineSeekBackward": "Reculer de 1 s",
+				"fineSeekForward": "Avancer de 1 s",
+				"previousTrack": "Piste précédente",
+				"nextTrack": "Piste suivante",
+				"volumeUp": "Augmenter le volume",
+				"volumeDown": "Diminuer le volume",
+				"toggleMute": "Activer / couper le son",
+				"selectPreviousTrack": "Sélectionner la piste précédente",
+				"selectNextTrack": "Sélectionner la piste suivante"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +734,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "Liste de lecture M3U",
+		"m3uFileFilter": "Liste de lecture M3U",
 		"exporting": "Exportation...",
 		"title": "Exporter vers l'appareil",
 		"quickExport": "Export rapide",

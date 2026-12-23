@@ -66,7 +66,8 @@
 			"sound": "Ses",
 			"storage": "Depolama",
 			"diagnostics": "Tanılamalar",
-			"about": "Hakkında"
+			"about": "Hakkında",
+			"shortcuts": "Kısayollar"
 		},
 		"general": {
 			"language": "Dil",
@@ -262,6 +263,44 @@
 			"upToDate": "Güncel",
 			"updateAvailable": "{version} mevcut",
 			"project": "Proje"
+		},
+		"shortcuts": {
+			"title": "Klavye Kısayolları",
+			"description": "Yeni bir tuş bileşimi kaydetmek için bir kısayola tıklayın. Değişiklikler otomatik olarak kaydedilir.",
+			"capture": "{action} için kısayol kaydet",
+			"recording": "Tuşlara basın...",
+			"reset": "{action} için varsayılanı geri yükle",
+			"resetAll": "Tüm varsayılanları geri yükle",
+			"invalid": "Geçersiz kısayol bileşimi",
+			"invalidCapture": "Bu tuş bir kısayol için kullanılamaz",
+			"conflict": "{action} için zaten atanmış",
+			"saveFailed": "Kısayollar kaydedilemedi",
+			"actions": {
+				"playPause": "Oynat / Duraklat",
+				"focusSearch": "Aramaya odaklan",
+				"clearSelection": "Seçimi temizle",
+				"selectAll": "Tümünü seç",
+				"openSettings": "Ayarları aç",
+				"newPlaylist": "Yeni çalma listesi",
+				"newFolder": "Yeni klasör",
+				"import": "Parçaları içe aktar",
+				"quickExport": "Hızlı dışa aktarma",
+				"jumpToPlayingTrack": "Çalınan parçaya git",
+				"deleteSelected": "Seçili parçaları sil",
+				"deleteSelectedBackspace": "Seçili parçaları sil (Backspace)",
+				"playSelected": "Seçili parçayı oynat",
+				"seekBackward": "10 sn geri sar",
+				"seekForward": "10 sn ileri sar",
+				"fineSeekBackward": "1 sn geri sar",
+				"fineSeekForward": "1 sn ileri sar",
+				"previousTrack": "Önceki parça",
+				"nextTrack": "Sonraki parça",
+				"volumeUp": "Sesi artır",
+				"volumeDown": "Sesi azalt",
+				"toggleMute": "Sessizi aç/kapat",
+				"selectPreviousTrack": "Önceki parçayı seç",
+				"selectNextTrack": "Sonraki parçayı seç"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +734,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "M3U çalma listesi",
+		"m3uFileFilter": "M3U çalma listesi",
 		"exporting": "Dışa aktarılıyor...",
 		"title": "Cihaza Dışa Aktar",
 		"quickExport": "Hızlı Dışa Aktar",

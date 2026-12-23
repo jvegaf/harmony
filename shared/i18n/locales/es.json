@@ -66,7 +66,8 @@
 			"sound": "Sonido",
 			"storage": "Almacenamiento",
 			"diagnostics": "Diagnósticos",
-			"about": "Acerca de"
+			"about": "Acerca de",
+			"shortcuts": "Atajos"
 		},
 		"general": {
 			"language": "Idioma",
@@ -267,6 +268,44 @@
 			"upToDate": "Al día",
 			"updateAvailable": "{version} disponible",
 			"project": "Proyecto"
+		},
+		"shortcuts": {
+			"title": "Atajos de teclado",
+			"description": "Haz clic en un atajo para grabar una nueva combinación de teclas. Los cambios se guardan automáticamente.",
+			"capture": "Grabar atajo para {action}",
+			"recording": "Pulsa las teclas...",
+			"reset": "Restaurar predeterminado para {action}",
+			"resetAll": "Restaurar todos los predeterminados",
+			"invalid": "Combinación de teclas no válida",
+			"invalidCapture": "Esta tecla no se puede usar para un atajo",
+			"conflict": "Ya está asignado a {action}",
+			"saveFailed": "No se pudieron guardar los atajos",
+			"actions": {
+				"playPause": "Reproducir / Pausar",
+				"focusSearch": "Enfocar búsqueda",
+				"clearSelection": "Borrar selección",
+				"selectAll": "Seleccionar todo",
+				"openSettings": "Abrir ajustes",
+				"newPlaylist": "Nueva lista de reproducción",
+				"newFolder": "Nueva carpeta",
+				"import": "Importar pistas",
+				"quickExport": "Exportación rápida",
+				"jumpToPlayingTrack": "Ir a la pista en reproducción",
+				"deleteSelected": "Eliminar pistas seleccionadas",
+				"deleteSelectedBackspace": "Eliminar pistas seleccionadas (Retroceso)",
+				"playSelected": "Reproducir pista seleccionada",
+				"seekBackward": "Retroceder 10 s",
+				"seekForward": "Avanzar 10 s",
+				"fineSeekBackward": "Retroceder 1 s",
+				"fineSeekForward": "Avanzar 1 s",
+				"previousTrack": "Pista anterior",
+				"nextTrack": "Pista siguiente",
+				"volumeUp": "Subir volumen",
+				"volumeDown": "Bajar volumen",
+				"toggleMute": "Activar/desactivar silencio",
+				"selectPreviousTrack": "Seleccionar pista anterior",
+				"selectNextTrack": "Seleccionar pista siguiente"
+			}
 		}
 	},
 	"player": {
@@ -741,7 +780,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "Lista de reproducción M3U",
+		"m3uFileFilter": "Lista de reproducción M3U",
 		"exporting": "Exportando...",
 		"title": "Exportar a dispositivo",
 		"quickExport": "Exportación rápida",

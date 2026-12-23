@@ -17,6 +17,7 @@
 		TaggerTab,
 		TraktorTab,
 		DuplicateFinderTab,
+		ShortcutsTab,
 	} from './tabs'
 
 	type Props = {
@@ -38,6 +39,7 @@
 		{ page: 'sound', icon: 'volume-full', fill: true },
 		{ page: 'tagger', icon: 'tag' },
 		{ page: 'duplicateFinder', icon: 'copy' },
+		{ page: 'shortcuts', icon: 'bolt' },
 		{ page: 'diagnostics', icon: 'terminal' },
 		{ page: 'about', icon: 'info' },
 	]
@@ -73,8 +75,8 @@
 	})
 </script>
 
-<Modal {open} {onClose} size="xl" flush>
-	<div class="flex h-[500px]">
+<Modal {open} {onClose} size="settings" flush>
+	<div class="flex h-[max(500px,calc(85vh_-_4rem))]">
 		<!-- Sidebar -->
 		<div class="flex w-48 flex-col border-r border-stroke bg-surface-0 p-4">
 			<Text variant="header-1" class="mb-4">{$translate('settings.title')}</Text>
@@ -115,6 +117,8 @@
 				<TraktorTab />
 			{:else if activePage === 'duplicateFinder'}
 				<DuplicateFinderTab />
+			{:else if activePage === 'shortcuts'}
+				<ShortcutsTab />
 			{/if}
 		</div>
 	</div>

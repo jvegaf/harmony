@@ -66,7 +66,8 @@
 			"sound": "Sunet",
 			"storage": "Stocare",
 			"diagnostics": "Diagnosticare",
-			"about": "Despre"
+			"about": "Despre",
+			"shortcuts": "Comenzi rapide"
 		},
 		"general": {
 			"language": "Limbă",
@@ -262,6 +263,44 @@
 			"upToDate": "Actualizat",
 			"updateAvailable": "{version} disponibil",
 			"project": "Proiect"
+		},
+		"shortcuts": {
+			"title": "Comenzi rapide de tastatură",
+			"description": "Faceți clic pe o comandă rapidă pentru a înregistra o nouă combinație de taste. Modificările se salvează automat.",
+			"capture": "Înregistrează comandă rapidă pentru {action}",
+			"recording": "Apăsați tastele...",
+			"reset": "Restaurează implicit pentru {action}",
+			"resetAll": "Restaurează toate valorile implicite",
+			"invalid": "Combinație de taste invalidă",
+			"invalidCapture": "Această tastă nu poate fi folosită pentru o comandă rapidă",
+			"conflict": "Deja atribuită lui {action}",
+			"saveFailed": "Comenzile rapide nu au putut fi salvate",
+			"actions": {
+				"playPause": "Redare / Pauză",
+				"focusSearch": "Focusare căutare",
+				"clearSelection": "Șterge selecția",
+				"selectAll": "Selectează tot",
+				"openSettings": "Deschide setările",
+				"newPlaylist": "Listă de redare nouă",
+				"newFolder": "Dosar nou",
+				"import": "Importă piese",
+				"quickExport": "Export rapid",
+				"jumpToPlayingTrack": "Mergi la piesa în redare",
+				"deleteSelected": "Șterge piesele selectate",
+				"deleteSelectedBackspace": "Șterge piesele selectate (Backspace)",
+				"playSelected": "Redă piesa selectată",
+				"seekBackward": "Înapoi cu 10 s",
+				"seekForward": "Înainte cu 10 s",
+				"fineSeekBackward": "Înapoi cu 1 s",
+				"fineSeekForward": "Înainte cu 1 s",
+				"previousTrack": "Piesa anterioară",
+				"nextTrack": "Piesa următoare",
+				"volumeUp": "Crește volumul",
+				"volumeDown": "Scade volumul",
+				"toggleMute": "Comută dezactivarea sunetului",
+				"selectPreviousTrack": "Selectează piesa anterioară",
+				"selectNextTrack": "Selectează piesa următoare"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +734,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "Listă de redare M3U",
+		"m3uFileFilter": "Listă de redare M3U",
 		"exporting": "Se exportează...",
 		"title": "Exportă pe Dispozitiv",
 		"quickExport": "Export Rapid",

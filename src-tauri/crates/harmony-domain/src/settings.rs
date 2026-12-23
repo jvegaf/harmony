@@ -439,6 +439,335 @@ impl std::str::FromStr for AutoFollowOnImport {
     }
 }
 
+/// Device-local shortcut binding: a stable action id and its canonical key combination
+/// (`M`, `Space`, `Cmd+Left`, `Shift+Right`, …). Modifiers are ordered `Cmd`, `Alt`, `Shift`,
+/// where `Cmd` means Meta on macOS and Control elsewhere.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortcutBinding {
+    pub action: String,
+    pub binding: String,
+}
+
+pub const SHORTCUTS_SETTING_KEY: &str = "shortcuts";
+
+/// Authoritative modifier aliases (`alias` -> `cmd` / `alt` / `shift`), exported to TS by
+/// `pnpm gen:types` so validation, UI and dispatch cannot drift apart.
+pub const SHORTCUT_MODIFIER_ALIASES: &[(&str, &str)] = &[
+    ("cmd", "cmd"),
+    ("command", "cmd"),
+    ("meta", "cmd"),
+    ("ctrl", "cmd"),
+    ("control", "cmd"),
+    ("alt", "alt"),
+    ("option", "alt"),
+    ("shift", "shift"),
+];
+
+/// Authoritative named-key aliases (`alias` -> canonical key), also exported to TS.
+pub const SHORTCUT_NAMED_KEYS: &[(&str, &str)] = &[
+    ("space", "Space"),
+    ("spacebar", "Space"),
+    ("escape", "Escape"),
+    ("esc", "Escape"),
+    ("enter", "Enter"),
+    ("return", "Enter"),
+    ("delete", "Delete"),
+    ("backspace", "Backspace"),
+    ("tab", "Tab"),
+    ("left", "Left"),
+    ("arrowleft", "Left"),
+    ("right", "Right"),
+    ("arrowright", "Right"),
+    ("up", "Up"),
+    ("arrowup", "Up"),
+    ("down", "Down"),
+    ("arrowdown", "Down"),
+    ("home", "Home"),
+    ("end", "End"),
+    ("pageup", "PageUp"),
+    ("pagedown", "PageDown"),
+    ("plus", "Plus"),
+];
+
+/// Single punctuation characters accepted as shortcut keys, also exported to TS.
+pub const SHORTCUT_SINGLE_PUNCTUATION: &[char] =
+    &[',', '.', '/', ';', '\'', '[', ']', '\\', '-', '=', '`'];
+
+/// Bare modifier key names rejected as standalone captures, also exported to TS.
+pub const SHORTCUT_BARE_MODIFIER_KEYS: &[&str] = &[
+    "Shift", "Control", "Alt", "Meta", "Command", "Cmd", "Option",
+];
+
+impl ShortcutBinding {
+    /// Defaults matching every key currently handled by `useKeyboardShortcuts`.
+    /// `deleteSelected` and `deleteSelectedBackspace` both invoke `onDeleteSelected`.
+    pub fn default_bindings() -> Vec<Self> {
+        [
+            ("playPause", "Space"),
+            ("focusSearch", "Cmd+F"),
+            ("clearSelection", "Escape"),
+            ("selectAll", "Cmd+A"),
+            ("openSettings", "Cmd+,"),
+            ("newPlaylist", "Cmd+N"),
+            ("newFolder", "Cmd+Shift+N"),
+            ("import", "Cmd+L"),
+            ("quickExport", "Cmd+E"),
+            ("jumpToPlayingTrack", "Cmd+J"),
+            ("deleteSelected", "Delete"),
+            ("deleteSelectedBackspace", "Backspace"),
+            ("playSelected", "Enter"),
+            ("seekBackward", "Left"),
+            ("seekForward", "Right"),
+            ("fineSeekBackward", "Cmd+Left"),
+            ("fineSeekForward", "Cmd+Right"),
+            ("previousTrack", "Shift+Left"),
+            ("nextTrack", "Shift+Right"),
+            ("volumeUp", "Up"),
+            ("volumeDown", "Down"),
+            ("toggleMute", "M"),
+            ("selectPreviousTrack", "Cmd+Up"),
+            ("selectNextTrack", "Cmd+Down"),
+        ]
+        .into_iter()
+        .map(|(action, binding)| Self {
+            action: action.to_string(),
+            binding: binding.to_string(),
+        })
+        .collect()
+    }
+}
+
+fn canonical_shortcut_key(token: &str) -> Option<String> {
+    let named = SHORTCUT_NAMED_KEYS
+        .iter()
+        .find(|(alias, _)| *alias == token.to_ascii_lowercase().as_str())
+        .map(|(_, canonical)| *canonical);
+    if let Some(named) = named {
+        return Some(named.to_string());
+    }
+    let mut chars = token.chars();
+    let ch = chars.next()?;
+    if chars.next().is_some() {
+        return None;
+    }
+    if ch.is_ascii_alphanumeric() {
+        return Some(ch.to_ascii_uppercase().to_string());
+    }
+    if SHORTCUT_SINGLE_PUNCTUATION.contains(&ch) {
+        return Some(ch.to_string());
+    }
+    None
+}
+
+/// Parses a binding string into its canonical form (`ctrl+shift+arrowleft` -> `Cmd+Shift+Left`).
+/// Returns None for empty, whitespace-containing, malformed or modifier-only bindings.
+pub fn canonical_shortcut_binding(raw: &str) -> Option<String> {
+    if raw.is_empty() || raw.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let tokens: Vec<&str> = raw.split('+').collect();
+    if tokens.iter().any(|t| t.is_empty()) {
+        return None;
+    }
+    let (key_token, modifier_tokens) = tokens.split_last()?;
+    let key = canonical_shortcut_key(key_token)?;
+    let mut cmd = false;
+    let mut alt = false;
+    let mut shift = false;
+    for token in modifier_tokens {
+        let canonical = SHORTCUT_MODIFIER_ALIASES
+            .iter()
+            .find(|(alias, _)| *alias == token.to_ascii_lowercase().as_str())
+            .map(|(_, canonical)| *canonical)?;
+        match canonical {
+            "cmd" if !cmd => cmd = true,
+            "alt" if !alt => alt = true,
+            "shift" if !shift => shift = true,
+            _ => return None,
+        }
+    }
+    let mut canonical = String::new();
+    if cmd {
+        canonical.push_str("Cmd+");
+    }
+    if alt {
+        canonical.push_str("Alt+");
+    }
+    if shift {
+        canonical.push_str("Shift+");
+    }
+    canonical.push_str(&key);
+    Some(canonical)
+}
+
+/// Rejects empty/partial/duplicate-action lists, malformed bindings and duplicate key
+/// combinations (S4). A stored list is always complete: one entry per default action.
+pub fn validate_shortcuts(bindings: &[ShortcutBinding]) -> std::result::Result<(), String> {
+    let defaults = ShortcutBinding::default_bindings();
+    let default_actions: std::collections::HashSet<&str> =
+        defaults.iter().map(|entry| entry.action.as_str()).collect();
+    if bindings.is_empty() {
+        return Err("shortcuts must contain a binding for every action".to_string());
+    }
+    let mut actions = std::collections::HashSet::new();
+    let mut seen = std::collections::HashSet::new();
+    for entry in bindings {
+        if !actions.insert(entry.action.as_str()) {
+            return Err(format!("duplicate shortcut action '{}'", entry.action));
+        }
+        if !default_actions.contains(entry.action.as_str()) {
+            return Err(format!("unknown shortcut action '{}'", entry.action));
+        }
+        let combination = canonical_shortcut_binding(&entry.binding).ok_or_else(|| {
+            format!(
+                "invalid shortcut binding '{}' for action '{}'",
+                entry.binding, entry.action
+            )
+        })?;
+        if !seen.insert(combination.clone()) {
+            return Err(format!(
+                "duplicate shortcut binding '{combination}' for action '{}'",
+                entry.action
+            ));
+        }
+    }
+    if actions.len() != default_actions.len() {
+        let missing: Vec<&str> = defaults
+            .iter()
+            .filter(|entry| !actions.contains(entry.action.as_str()))
+            .map(|entry| entry.action.as_str())
+            .collect();
+        return Err(format!(
+            "shortcuts are missing bindings for actions: {}",
+            missing.join(", ")
+        ));
+    }
+    Ok(())
+}
+
+/// Emits the authoritative defaults and grammar into `shared/types/generated/shortcuts.ts`
+/// as part of `pnpm gen:types`. Rust is the single source of truth; TS only consumes this file.
+#[cfg(all(test, feature = "ts"))]
+#[test]
+fn export_bindings_shortcut_grammar() {
+    fn ts_str(raw: &str) -> String {
+        let quote = if raw.contains('\'') && !raw.contains('"') {
+            '"'
+        } else {
+            '\''
+        };
+        let mut out = String::new();
+        out.push(quote);
+        for ch in raw.chars() {
+            match ch {
+                '\\' => out.push_str("\\\\"),
+                c if c == quote => {
+                    out.push('\\');
+                    out.push(c);
+                }
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                _ => out.push(ch),
+            }
+        }
+        out.push(quote);
+        out
+    }
+    fn ts_key(raw: &str) -> String {
+        let identifier = !raw.is_empty()
+            && !raw.starts_with(|ch: char| ch.is_ascii_digit())
+            && raw
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || ch == '_');
+        if identifier {
+            raw.to_string()
+        } else {
+            ts_str(raw)
+        }
+    }
+    fn emit_string_array(out: &mut String, label: &str, name: &str, items: &[String]) {
+        let inline = format!("export const {name}: string[] = [{}]", items.join(", "));
+        out.push_str(label);
+        out.push('\n');
+        if inline.len() <= 120 {
+            out.push_str(&inline);
+        } else {
+            out.push_str(&format!("export const {name}: string[] = [\n"));
+            for item in items {
+                out.push_str(&format!("\t{item},\n"));
+            }
+            out.push(']');
+        }
+        out.push_str("\n\n");
+    }
+
+    let mut out = String::new();
+    out.push_str("// Generated from `harmony-domain/src/settings.rs` by `pnpm gen:types`. Do not edit manually.\n");
+    out.push_str("import type { ShortcutBinding } from './ShortcutBinding'\n\n");
+    out.push_str(
+        "/** Authoritative default bindings for every global shortcut action (Rust-owned). */\n",
+    );
+    out.push_str("export const DEFAULT_SHORTCUT_BINDINGS: ShortcutBinding[] = [\n");
+    for entry in ShortcutBinding::default_bindings() {
+        out.push_str(&format!(
+            "\t{{ action: {}, binding: {} }},\n",
+            ts_str(&entry.action),
+            ts_str(&entry.binding)
+        ));
+    }
+    out.push_str("]\n\n");
+
+    out.push_str(
+        "/** Authoritative modifier aliases -> canonical modifier name (Rust-owned). */\n",
+    );
+    out.push_str("export const SHORTCUT_MODIFIER_ALIASES: { [key in string]: 'cmd' | 'alt' | 'shift' } = {\n");
+    for (alias, canonical) in SHORTCUT_MODIFIER_ALIASES {
+        out.push_str(&format!("\t{}: {},\n", ts_key(alias), ts_str(canonical)));
+    }
+    out.push_str("}\n\n");
+
+    out.push_str("/** Authoritative named-key aliases -> canonical key (Rust-owned). */\n");
+    out.push_str("export const SHORTCUT_NAMED_KEYS: { [key in string]: string } = {\n");
+    for (alias, canonical) in SHORTCUT_NAMED_KEYS {
+        out.push_str(&format!("\t{}: {},\n", ts_key(alias), ts_str(canonical)));
+    }
+    out.push_str("}\n\n");
+
+    let punctuation: Vec<String> = SHORTCUT_SINGLE_PUNCTUATION
+        .iter()
+        .map(|ch| ts_str(&ch.to_string()))
+        .collect();
+    emit_string_array(
+        &mut out,
+        "/** Authoritative single punctuation characters accepted as shortcut keys (Rust-owned). */",
+        "SHORTCUT_SINGLE_PUNCTUATION",
+        &punctuation,
+    );
+
+    let modifiers: Vec<String> = SHORTCUT_BARE_MODIFIER_KEYS
+        .iter()
+        .map(|name| ts_str(name))
+        .collect();
+    emit_string_array(
+        &mut out,
+        "/** Authoritative bare modifier key names rejected as captures (Rust-owned). */",
+        "SHORTCUT_BARE_MODIFIER_KEYS",
+        &modifiers,
+    );
+    out.truncate(out.trim_end().len() + 1);
+
+    // `TS_RS_EXPORT_DIR` is relative to this crate's manifest dir, so ts-rs drops its
+    // raw output in a stray `shared/` subdir. Write the formatted grammar directly to
+    // the workspace's tracked generated-types directory instead.
+    let target = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../shared/types/generated/shortcuts.ts");
+    std::fs::write(target, out).expect("could not export shortcut grammar");
+}
+
 /// Storage keys for the optional duplicate-matching criteria (S3-S5). Raw values live in
 /// the generic `settings` table, so validation lives alongside the DTO that exposes them.
 pub const DUPLICATE_DURATION_ENABLED_KEY: &str = "duplicate_duration_enabled";
@@ -593,6 +922,8 @@ pub struct AppSettings {
     pub tagger_providers_enabled: HashMap<String, bool>,
     /// Device-local list of context-menu search engines (defaults plus user-added ones).
     pub search_engines: Vec<SearchEngineConfig>,
+    /// Device-local configurable global shortcut bindings (defaults for every hook action).
+    pub shortcuts: Vec<ShortcutBinding>,
 }
 
 impl Default for AppSettings {
@@ -636,6 +967,7 @@ impl Default for AppSettings {
             duplicate_similarity_threshold: 85,
             tagger_providers_enabled: HashMap::new(),
             search_engines: SearchEngineConfig::default_engines(),
+            shortcuts: ShortcutBinding::default_bindings(),
         }
     }
 }
@@ -675,6 +1007,70 @@ mod tests {
             "Unknown library organization: techno"
         );
         assert!("genre ".parse::<LibraryOrganization>().is_err());
+    }
+
+    #[test]
+    fn validate_shortcuts_requires_a_complete_list_with_unique_actions() {
+        let defaults = ShortcutBinding::default_bindings();
+        assert!(validate_shortcuts(&defaults).is_ok());
+
+        let err = validate_shortcuts(&[]).unwrap_err();
+        assert!(err.contains("every action"), "{err}");
+
+        let err = validate_shortcuts(&defaults[..1]).unwrap_err();
+        assert!(err.contains("missing"), "{err}");
+
+        let mut duplicate_action = defaults.clone();
+        duplicate_action.pop();
+        duplicate_action.push(ShortcutBinding {
+            action: "playPause".to_string(),
+            binding: "Alt+9".to_string(),
+        });
+        let err = validate_shortcuts(&duplicate_action).unwrap_err();
+        assert!(err.contains("duplicate shortcut action"), "{err}");
+
+        let mut unknown_action = defaults.clone();
+        unknown_action.pop();
+        unknown_action.push(ShortcutBinding {
+            action: "unknownAction".to_string(),
+            binding: "Alt+9".to_string(),
+        });
+        let err = validate_shortcuts(&unknown_action).unwrap_err();
+        assert!(err.contains("unknown shortcut action"), "{err}");
+    }
+
+    #[test]
+    fn default_shortcuts_cover_every_hook_action_with_the_current_keys() {
+        let defaults = serde_json::to_value(AppSettings::default()).unwrap();
+        assert_eq!(
+            defaults["shortcuts"],
+            serde_json::json!([
+                { "action": "playPause", "binding": "Space" },
+                { "action": "focusSearch", "binding": "Cmd+F" },
+                { "action": "clearSelection", "binding": "Escape" },
+                { "action": "selectAll", "binding": "Cmd+A" },
+                { "action": "openSettings", "binding": "Cmd+," },
+                { "action": "newPlaylist", "binding": "Cmd+N" },
+                { "action": "newFolder", "binding": "Cmd+Shift+N" },
+                { "action": "import", "binding": "Cmd+L" },
+                { "action": "quickExport", "binding": "Cmd+E" },
+                { "action": "jumpToPlayingTrack", "binding": "Cmd+J" },
+                { "action": "deleteSelected", "binding": "Delete" },
+                { "action": "deleteSelectedBackspace", "binding": "Backspace" },
+                { "action": "playSelected", "binding": "Enter" },
+                { "action": "seekBackward", "binding": "Left" },
+                { "action": "seekForward", "binding": "Right" },
+                { "action": "fineSeekBackward", "binding": "Cmd+Left" },
+                { "action": "fineSeekForward", "binding": "Cmd+Right" },
+                { "action": "previousTrack", "binding": "Shift+Left" },
+                { "action": "nextTrack", "binding": "Shift+Right" },
+                { "action": "volumeUp", "binding": "Up" },
+                { "action": "volumeDown", "binding": "Down" },
+                { "action": "toggleMute", "binding": "M" },
+                { "action": "selectPreviousTrack", "binding": "Cmd+Up" },
+                { "action": "selectNextTrack", "binding": "Cmd+Down" },
+            ])
+        );
     }
 
     #[test]

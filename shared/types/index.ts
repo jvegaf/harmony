@@ -13,6 +13,7 @@ import type {
 	LibraryOrganization,
 	Playlist,
 	SearchEngineConfig,
+	ShortcutBinding,
 	Tag,
 	TagCategory,
 	Theme,
@@ -115,6 +116,7 @@ export type {
 	ScoredTagCandidate,
 	ScrapedCollectionItem,
 	SearchEngineConfig,
+	ShortcutBinding,
 	SmartCondition,
 	SmartLimit,
 	SmartRules,
@@ -492,6 +494,7 @@ export type SettingsPage =
 	| 'tagger'
 	| 'traktor'
 	| 'duplicateFinder'
+	| 'shortcuts'
 
 // The Rust AppSettings DTO has no `exportFormat` (it is a frontend-only setting),
 // so this one stays hand-written until the backend stores it.
@@ -542,6 +545,8 @@ export interface AppSettings {
 	duplicateSimilarityThreshold: number
 	/** Device-local list of context-menu search engines (defaults plus user-added ones). */
 	searchEngines: SearchEngineConfig[]
+	/** Device-local configurable global shortcut bindings (defaults for every hook action). */
+	shortcuts: ShortcutBinding[]
 }
 
 // =============================================================================
