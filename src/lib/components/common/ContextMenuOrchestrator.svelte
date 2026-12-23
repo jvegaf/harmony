@@ -54,7 +54,6 @@
 		onTrackRemoveFromLibrary: (tracks: Track[]) => void
 		onTrackDeleteFromDisk: (tracks: Track[]) => void
 		onTrackRelocate: (track: Track) => void
-		onTrackEditMetadata: (track: Track) => void
 		onTrackFindTags: (tracks: Track[]) => void
 		onTrackBeatportRecommendations?: (track: Track) => void
 		onTrackSetColor: (color: TrackColor | null, tracks: Track[]) => void
@@ -132,7 +131,6 @@
 		onTrackRemoveFromLibrary,
 		onTrackDeleteFromDisk,
 		onTrackRelocate,
-		onTrackEditMetadata,
 		onTrackFindTags,
 		onTrackBeatportRecommendations,
 		onTrackSetColor,
@@ -386,11 +384,6 @@
 	function handleTrackRelocate(track: Track) {
 		closeAll()
 		onTrackRelocate(track)
-	}
-
-	function handleTrackEditMetadata(track: Track) {
-		closeAll()
-		onTrackEditMetadata(track)
 	}
 
 	function handleTrackFindTags(tracks: Track[]) {
@@ -674,7 +667,6 @@
 		onRemoveFromLibrary={handleTrackRemoveFromLibrary}
 		onDeleteFromDisk={handleTrackDeleteFromDisk}
 		onRelocate={handleTrackRelocate}
-		onEditMetadata={handleTrackEditMetadata}
 		onFindTags={handleTrackFindTags}
 		onShowBeatportRecommendations={handleTrackBeatportRecommendations}
 		onSetColor={handleTrackSetColor}

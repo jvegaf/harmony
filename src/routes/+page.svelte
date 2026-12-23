@@ -46,7 +46,7 @@
 	import { toastStore } from '$shared/stores/toast'
 	import { RightSidebar, OrchestratorLayer } from '$lib/components/layout'
 	import { LibraryView } from '$lib/components/library'
-	import { TrackEditor } from '$lib/components/editor'
+	import { TrackInfoPanel } from '$lib/components/editor'
 	import { PlaylistView, FolderView } from '$lib/components/playlists'
 	import { DuplicateFinderView } from '$lib/components/duplicateFinder'
 	import { duplicateFinderNavigation } from '$lib/stores/duplicateFinder'
@@ -295,14 +295,6 @@
 		orchestratorLayer?.getContextMenuOrchestrator()?.openTrackMenu(e, tracks)
 	}
 
-	async function handleEditorSave() {
-		const playlist = playlists.find((p) => p.id === selectedPlaylistId)
-		if (playlist?.is_smart) {
-			await libraryStore.loadSmartPlaylistTracks(playlist.id)
-			await playlistsStore.load()
-		}
-	}
-
 	function handleBreadcrumbNavigate(item: BreadcrumbItem) {
 		if (item.id === null) {
 			playlistController.handleLibraryClick()
@@ -466,13 +458,13 @@
 </div>
 
 <RightSidebar
-	hasContent={selectedTracksArray.length > 0}
+	hasContent={true}
 	isVisible={$rightSidebarVisible}
 	width={$rightSidebarWidth}
 	onResize={handleRightSidebarResize}
 >
 	<div class="h-full" in:fade={{ duration: 150 }}>
-		<TrackEditor selectedTracks={selectedTracksArray} onSave={handleEditorSave} />
+		<TrackInfoPanel {tagCategories} />
 	</div>
 </RightSidebar>
 
@@ -488,5 +480,4 @@
 	{deviceController}
 	{exportController}
 	{playlistController}
-	onEditorSave={handleEditorSave}
 />

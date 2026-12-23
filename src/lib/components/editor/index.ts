@@ -1,4 +1,4 @@
-export { default as TrackEditor } from './TrackEditor.svelte'
+export { default as TrackInfoPanel } from './TrackInfoPanel.svelte'
 export { default as EditorField } from './EditorField.svelte'
 export { default as EditorDateField } from './EditorDateField.svelte'
 export { default as EditorTextArea } from './EditorTextArea.svelte'
