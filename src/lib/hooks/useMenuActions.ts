@@ -34,6 +34,29 @@ export interface MenuActionHandlers {
 }
 
 // =============================================================================
+// Helpers
+// =============================================================================
+
+function isContentEditable(element: Element): boolean {
+	for (let current: Element | null = element; current; current = current.parentElement) {
+		const value = current.getAttribute('contenteditable')?.toLowerCase()
+		if (!value || value === 'inherit') continue
+		return value !== 'false'
+	}
+	return false
+}
+
+function selectEditableContents(element: HTMLElement): void {
+	if (typeof window.getSelection !== 'function' || typeof document.createRange !== 'function') return
+	const selection = window.getSelection()
+	if (!selection) return
+	const range = document.createRange()
+	range.selectNodeContents(element)
+	selection.removeAllRanges()
+	selection.addRange(range)
+}
+
+// =============================================================================
 // Hook
 // =============================================================================
 
@@ -115,14 +138,23 @@ export async function useMenuActions(handlers: MenuActionHandlers): Promise<() =
 				break
 
 			// Edit menu
-			case 'select_all':
-				if (isInputFocused()) {
-					const input = document.activeElement as HTMLInputElement | HTMLTextAreaElement
-					input.select()
-				} else {
+			case 'select_all': {
+				const active = document.activeElement
+				if (!isInputFocused()) {
 					onSelectAll()
+					break
+				}
+				try {
+					if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
+						active.select()
+					} else if (active instanceof HTMLElement && isContentEditable(active)) {
+						selectEditableContents(active)
+					}
+				} catch {
+					// Editable hosts without a selectable text range must not crash the menu action.
 				}
 				break
+			}
 
 			// Playback menu
 			case 'play_pause':
