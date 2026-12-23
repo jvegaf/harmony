@@ -387,8 +387,8 @@ fn resample_block_maxima(
         let end = start.saturating_add(block_frames).min(total_frames);
         let first = (start * bucket_count_u64 / total_frames) as usize;
         let last = ((end - 1) * bucket_count_u64 / total_frames) as usize;
-        for bucket in first..=last.min(bucket_count - 1) {
-            peaks[bucket] = peaks[bucket].max(block_peak);
+        for peak in &mut peaks[first..=last.min(bucket_count - 1)] {
+            *peak = peak.max(block_peak);
         }
     }
     peaks
@@ -1146,11 +1146,11 @@ impl AnalysisService {
 
     /// Reuse one [`SampleBuffer`] across packets while the decoded signal spec and frame
     /// count still fit, so a stream does not allocate a fresh buffer per packet.
-    fn reusable_sample_buffer<'a>(
-        slot: &'a mut Option<(SignalSpec, SampleBuffer<f32>)>,
+    fn reusable_sample_buffer(
+        slot: &mut Option<(SignalSpec, SampleBuffer<f32>)>,
         spec: SignalSpec,
         frames: usize,
-    ) -> &'a mut SampleBuffer<f32> {
+    ) -> &mut SampleBuffer<f32> {
         let reusable = slot.as_ref().is_some_and(|(cached_spec, buffer)| {
             *cached_spec == spec && buffer.capacity() >= frames * spec.channels.count()
         });
