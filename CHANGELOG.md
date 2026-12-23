@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-23
+
+### Added
+
+- Configure search engines for looking up a track's artist and title in an external browser, with Beatport, Traxsource and Google as defaults.
+- Open the selected track on any configured engine from a new Search submenu in the tracklist context menu.
+- Add, edit and remove custom engines in a new Search Engines section of Settings, with inline validation of the URL template.
+
 ## [1.9.0] - 2026-12-23
 
 ### Added
@@ -67,7 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade rusqlite to clear the SQLCipher advisory RUSTSEC-2026-0459.
 - Grant runtime asset access only to the configured music library root and revoke every stale grant when the folder changes, so replaced roots no longer stay readable for the session.
 
-[Unreleased]: https://github.com/jvegaf/harmony/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/jvegaf/harmony/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/jvegaf/harmony/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/jvegaf/harmony/compare/v1.8.1...v1.9.0
 [1.8.1]: https://github.com/jvegaf/harmony/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/jvegaf/harmony/compare/v1.6.5...v1.8.0
