@@ -769,6 +769,7 @@
 		"additional": "Adicional",
 		"tags": "Etiquetas",
 		"addTags": "Añadir etiquetas",
+		"cleanRating": "Limpiar valoración",
 		"searchTags": "Buscar etiquetas",
 		"createTag": "Crear «{name}»",
 		"noTagsYet": "Sin etiquetas",

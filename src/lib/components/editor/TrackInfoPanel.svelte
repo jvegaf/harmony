@@ -47,8 +47,11 @@
 		url: 'url',
 		bpm: 'bpm',
 		key: 'key',
-		rating: 'rating',
 	}
+	// Button.svelte does not forward event handlers or aria-* attributes, so the artwork
+	// actions use native buttons with its secondary/sm styling to expose the tooltip.
+	const artworkActionClass =
+		'inline-flex items-center justify-center font-medium rounded-md transition-[background-color,color,filter,opacity] duration-150 hover:cursor-pointer focus:ring-1 focus:ring-brand-primary focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed bg-surface-2 text-text-primary hover:brightness-95 px-2.5 py-1.5 text-xs'
 	const imageMimes: Record<string, string> = {
 		bmp: 'image/bmp',
 		gif: 'image/gif',
@@ -69,7 +72,6 @@
 		| 'url'
 		| 'bpm'
 		| 'key'
-		| 'rating'
 
 	// The panel follows currentTrack, but keeps showing the last loaded track
 	// while a discard confirmation is pending.
@@ -82,6 +84,8 @@
 	let harmonyArtwork = $state<HarmonyArtworkChange>({ type: 'unchanged' })
 	let embeddedArtwork = $state<EmbeddedArtwork | null>(null)
 	let embeddedArtworkCleared = $state(false)
+	let pendingRating = $state<number | null>(null)
+	let artworkTooltipVisible = $state(false)
 	let saving = $state(false)
 	let validationError = $state<string | null>(null)
 	let saveErrors = $state<string[]>([])
@@ -102,6 +106,16 @@
 	})
 
 	const track = $derived(displayedTrack)
+	const currentRating = $derived(pendingRating ?? track?.rating ?? 0)
+	const hasHarmonyTags = $derived((track?.tags.length ?? 0) > 0)
+	const artworkTooltipLines = $derived.by(() => {
+		const lines = [$translate('modals.trackMetadata.artworkHint')]
+		if (harmonyArtwork.type === 'set') lines.push(harmonyArtwork.filePath)
+		else if (harmonyArtwork.type === 'clear' || embeddedArtworkCleared)
+			lines.push($translate('modals.trackMetadata.artworkWillClear'))
+		if (embeddedArtwork) lines.push($translate('modals.trackMetadata.artworkReady'))
+		return lines
+	})
 
 	const allTags = $derived.by(() => {
 		if (!track) return []
@@ -132,6 +146,7 @@
 		harmonyArtwork = { type: 'unchanged' }
 		embeddedArtwork = null
 		embeddedArtworkCleared = false
+		pendingRating = null
 		validationError = null
 		saveErrors = []
 		pendingChange = null
@@ -147,10 +162,6 @@
 	}
 
 	function clearField(field: EditableField) {
-		if (field === 'rating') {
-			draft = { ...draft, rating: '0' }
-			return
-		}
 		clearedFields = clearedFields.includes(field) ? clearedFields : [...clearedFields, field]
 	}
 
@@ -184,17 +195,6 @@
 				Object.assign(patch, { [field]: draftValue })
 			}
 		}
-		const ratingValue = draft.rating
-		const rating = Number(ratingValue ?? track.rating)
-		if (
-			ratingValue !== undefined &&
-			Number.isInteger(rating) &&
-			rating >= 0 &&
-			rating <= 5 &&
-			rating !== track.rating
-		) {
-			patch.rating = rating
-		}
 		return patch
 	}
 
@@ -207,12 +207,6 @@
 			if (!Number.isFinite(value) || (field === 'year' && (!Number.isInteger(value) || value < 0))) {
 				errors.push(get(translate)(`modals.trackMetadata.invalid.${field}`))
 			}
-		}
-		if (
-			draft.rating !== undefined &&
-			(!Number.isInteger(Number(draft.rating)) || Number(draft.rating) < 0 || Number(draft.rating) > 5)
-		) {
-			errors.push(get(translate)('modals.trackMetadata.invalid.rating'))
 		}
 		return errors
 	}
@@ -269,6 +263,32 @@
 		}
 	}
 
+	async function submitPatch(
+		current: Track,
+		patch: TrackMetadataPatch,
+		tagIds: string[] = selectedTagIds ?? current.tags.map((tag) => tag.id),
+		artwork: HarmonyArtworkChange = harmonyArtwork
+	): Promise<{ errors: string[] } | null> {
+		if (saving) return null
+		saving = true
+		validationError = null
+		saveErrors = []
+		try {
+			const result = await saveTrackMetadata(current, patch, tagIds, artwork)
+			saveErrors = result.errors
+			if (displayedTrack?.id === current.id) {
+				const refreshed = get(libraryStore).tracks.find((item) => item.id === current.id)
+				if (refreshed) displayedTrack = refreshed
+			}
+			return result
+		} catch (error) {
+			saveErrors = [error instanceof Error ? error.message : String(error)]
+			return null
+		} finally {
+			saving = false
+		}
+	}
+
 	async function handleSave() {
 		if (!track || saving) return
 		const current = track
@@ -282,32 +302,32 @@
 		else if (embeddedArtworkCleared) patch.embedded_artwork = null
 		if (Object.keys(patch).length === 0 && !hasChanges) return
 
-		saving = true
-		validationError = null
-		saveErrors = []
-		try {
-			const result = await saveTrackMetadata(
-				current,
-				patch,
-				selectedTagIds ?? current.tags.map((tag) => tag.id),
-				harmonyArtwork
-			)
-			saveErrors = result.errors
-			if (displayedTrack?.id === current.id) {
-				const refreshed = get(libraryStore).tracks.find((item) => item.id === current.id)
-				if (refreshed) displayedTrack = refreshed
-				draft = {}
-				clearedFields = []
-				selectedTagIds = null
-				harmonyArtwork = { type: 'unchanged' }
-				embeddedArtwork = null
-				embeddedArtworkCleared = false
-			}
-		} catch (error) {
-			saveErrors = [error instanceof Error ? error.message : String(error)]
-		} finally {
-			saving = false
+		const result = await submitPatch(current, patch)
+		if (result && displayedTrack?.id === current.id) {
+			draft = {}
+			clearedFields = []
+			selectedTagIds = null
+			harmonyArtwork = { type: 'unchanged' }
+			embeddedArtwork = null
+			embeddedArtworkCleared = false
 		}
+	}
+
+	async function handleRatingChange(nextRating: number) {
+		if (!track || saving || nextRating === currentRating) return
+		const current = track
+		pendingRating = nextRating
+		const result = await submitPatch(
+			current,
+			{ rating: nextRating },
+			current.tags.map((tag) => tag.id),
+			{ type: 'unchanged' }
+		)
+		if (result && result.errors.length === 0 && displayedTrack?.id === current.id) {
+			const refreshed = get(libraryStore).tracks.find((item) => item.id === current.id)
+			if (!refreshed) displayedTrack = { ...current, rating: nextRating }
+		}
+		pendingRating = null
 	}
 
 	function formatDuration(milliseconds: number): string {
@@ -383,77 +403,103 @@
 				<Text size="xs" weight="semibold" color="secondary" as="h3">
 					{$translate('modals.trackMetadata.artwork')}
 				</Text>
-				<div class="w-44 shrink-0">
-					<AlbumArt size="lg" artworkPath={track.artwork_path} />
-				</div>
-				<div class="space-y-3 text-sm text-text-secondary">
-					<p>{$translate('modals.trackMetadata.artworkHint')}</p>
-					{#if harmonyArtwork.type === 'set'}
-						<p class="truncate text-xs">{harmonyArtwork.filePath}</p>
-					{:else if harmonyArtwork.type === 'clear' || embeddedArtworkCleared}
-						<p class="text-xs">{$translate('modals.trackMetadata.artworkWillClear')}</p>
-					{/if}
-					{#if embeddedArtwork}
-						<p class="text-xs">{$translate('modals.trackMetadata.artworkReady')}</p>
-					{/if}
-					<div class="flex flex-wrap gap-2">
-						<Button variant="secondary" size="sm" disabled={saving} onclick={handleSelectArtwork}>
-							{$translate('modals.trackMetadata.chooseArtwork')}
-						</Button>
-						<Button
-							variant="secondary"
-							size="sm"
-							disabled={saving || (track.artwork_path === null && harmonyArtwork.type !== 'set')}
-							onclick={() => {
-								harmonyArtwork = { type: 'clear' }
-								embeddedArtwork = null
-								embeddedArtworkCleared = true
-							}}
-						>
-							{$translate('modals.trackMetadata.clearArtwork')}
-						</Button>
-						{#if harmonyArtwork.type !== 'unchanged' || embeddedArtwork !== null || embeddedArtworkCleared}
-							<Button
-								variant="secondary"
-								size="sm"
+				<div class="group relative p-1">
+					<AlbumArt size="lg" class="max-w-none!" artworkPath={track.artwork_path} />
+					<div
+						class="absolute inset-x-3 bottom-3 flex flex-col items-center gap-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+					>
+						{#if artworkTooltipVisible}
+							<div
+								id="artwork-tooltip"
+								role="tooltip"
+								class="max-w-full rounded border border-stroke bg-surface-1 px-2 py-1 text-center text-xs text-text-primary shadow-lg"
+							>
+								{#each artworkTooltipLines as line (line)}
+									<p class="break-all">{line}</p>
+								{/each}
+							</div>
+						{/if}
+						<div class="flex flex-wrap justify-center gap-2">
+							<button
+								type="button"
+								class={artworkActionClass}
 								disabled={saving}
+								aria-describedby="artwork-tooltip"
+								onmouseenter={() => (artworkTooltipVisible = true)}
+								onmouseleave={() => (artworkTooltipVisible = false)}
+								onfocus={() => (artworkTooltipVisible = true)}
+								onblur={() => (artworkTooltipVisible = false)}
+								onclick={handleSelectArtwork}
+							>
+								{$translate('modals.trackMetadata.chooseArtwork')}
+							</button>
+							<button
+								type="button"
+								class={artworkActionClass}
+								disabled={saving || (track.artwork_path === null && harmonyArtwork.type !== 'set')}
+								aria-describedby="artwork-tooltip"
+								onmouseenter={() => (artworkTooltipVisible = true)}
+								onmouseleave={() => (artworkTooltipVisible = false)}
+								onfocus={() => (artworkTooltipVisible = true)}
+								onblur={() => (artworkTooltipVisible = false)}
 								onclick={() => {
-									harmonyArtwork = { type: 'unchanged' }
+									harmonyArtwork = { type: 'clear' }
 									embeddedArtwork = null
-									embeddedArtworkCleared = false
+									embeddedArtworkCleared = true
 								}}
 							>
-								{$translate('modals.trackMetadata.undoArtworkChange')}
-							</Button>
-						{/if}
+								{$translate('modals.trackMetadata.clearArtwork')}
+							</button>
+							{#if harmonyArtwork.type !== 'unchanged' || embeddedArtwork !== null || embeddedArtworkCleared}
+								<button
+									type="button"
+									class={artworkActionClass}
+									disabled={saving}
+									aria-describedby="artwork-tooltip"
+									onmouseenter={() => (artworkTooltipVisible = true)}
+									onmouseleave={() => (artworkTooltipVisible = false)}
+									onfocus={() => (artworkTooltipVisible = true)}
+									onblur={() => (artworkTooltipVisible = false)}
+									onclick={() => {
+										harmonyArtwork = { type: 'unchanged' }
+										embeddedArtwork = null
+										embeddedArtworkCleared = false
+									}}
+								>
+									{$translate('modals.trackMetadata.undoArtworkChange')}
+								</button>
+							{/if}
+						</div>
 					</div>
 				</div>
 			</section>
 
-			<section class="space-y-3 border-t border-stroke pt-5">
-				<h3 class="text-sm font-semibold text-text-primary">{$translate('modals.trackMetadata.harmonyTags')}</h3>
-				{#if allTags.length === 0}
-					<p class="text-sm text-text-secondary">{$translate('modals.trackMetadata.noTags')}</p>
-				{:else}
-					<div class="max-h-40 space-y-2 overflow-y-auto rounded-md border border-stroke bg-surface-0 p-3">
-						{#each allTags as tag (tag.id)}
-							<label class="flex items-center gap-2 text-sm text-text-primary">
-								<input
-									type="checkbox"
-									checked={(selectedTagIds ?? track.tags.map((item) => item.id)).includes(tag.id)}
-									disabled={saving}
-									onchange={(event) => toggleTag(tag, event.currentTarget.checked)}
-								/>
-								<span>{tag.name}</span>
-								<span class="text-xs text-text-tertiary">
-									{tagCategories.find((category) => category.id === tag.category_id)?.name ?? ''}
-								</span>
-							</label>
-						{/each}
-					</div>
-				{/if}
-				<p class="text-xs text-text-secondary">{$translate('modals.trackMetadata.harmonyTagsHint')}</p>
-			</section>
+			{#if hasHarmonyTags}
+				<section class="space-y-3 border-t border-stroke pt-5">
+					<h3 class="text-sm font-semibold text-text-primary">{$translate('modals.trackMetadata.harmonyTags')}</h3>
+					{#if allTags.length === 0}
+						<p class="text-sm text-text-secondary">{$translate('modals.trackMetadata.noTags')}</p>
+					{:else}
+						<div class="max-h-40 space-y-2 overflow-y-auto rounded-md border border-stroke bg-surface-0 p-3">
+							{#each allTags as tag (tag.id)}
+								<label class="flex items-center gap-2 text-sm text-text-primary">
+									<input
+										type="checkbox"
+										checked={(selectedTagIds ?? track.tags.map((item) => item.id)).includes(tag.id)}
+										disabled={saving}
+										onchange={(event) => toggleTag(tag, event.currentTarget.checked)}
+									/>
+									<span>{tag.name}</span>
+									<span class="text-xs text-text-tertiary">
+										{tagCategories.find((category) => category.id === tag.category_id)?.name ?? ''}
+									</span>
+								</label>
+							{/each}
+						</div>
+					{/if}
+					<p class="text-xs text-text-secondary">{$translate('modals.trackMetadata.harmonyTagsHint')}</p>
+				</section>
+			{/if}
 
 			<section class="space-y-4 border-t border-stroke pt-5">
 				<Text size="xs" weight="semibold" color="secondary" as="h3">
@@ -543,21 +589,25 @@
 				</label>
 				<div class="space-y-1 text-sm text-text-secondary">
 					<span>{$translate('modals.trackMetadata.fields.rating')}</span>
-					<div class="flex items-center gap-1 text-3xl leading-none">
-						{#each [1, 2, 3, 4, 5] as star (star)}
-							<button
-								type="button"
-								disabled={saving}
-								aria-label={`${star}/5`}
-								class={star <= Number(draft.rating ?? track.rating) ? 'text-warning' : 'text-text-tertiary/50'}
-								onclick={() => {
-									const rating = Number(draft.rating ?? track.rating)
-									draft = { ...draft, rating: String(star === rating ? 0 : star) }
-								}}
-							>
-								★
-							</button>
-						{/each}
+					<div class="flex items-center gap-3">
+						<div class="flex items-center gap-1 text-3xl leading-none">
+							{#each [1, 2, 3, 4, 5] as star (star)}
+								<button
+									type="button"
+									disabled={saving}
+									aria-label={`${star}/5`}
+									class={star <= currentRating ? 'text-warning' : 'text-text-tertiary/50'}
+									onclick={() => handleRatingChange(star === currentRating ? 0 : star)}
+								>
+									★
+								</button>
+							{/each}
+						</div>
+						{#if currentRating > 0}
+							<Button variant="secondary" size="sm" disabled={saving} onclick={() => handleRatingChange(0)}>
+								{$translate('editor.cleanRating')}
+							</Button>
+						{/if}
 					</div>
 				</div>
 			</section>
