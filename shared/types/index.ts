@@ -407,6 +407,7 @@ export type TracklistColumnId =
 	| 'bpm'
 	| 'key'
 	| 'duration_ms'
+	| 'waveform'
 	| 'bitrate'
 	| 'year'
 	| 'date_added'

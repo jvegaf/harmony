@@ -215,4 +215,67 @@ impl AnalysisRepository for SqliteAnalysisRepository {
         ))?;
         Ok(())
     }
+
+    fn update_waveform(&self, track_id: &str, waveform: &[u8]) -> Result<()> {
+        let conn = self.lock()?;
+        // The emptiness guard is the same idempotence rule the service applies, enforced
+        // here as well so two concurrent extractions can never overwrite each other.
+        db(conn.execute(
+            "UPDATE tracks SET waveform_data = ?1 \
+             WHERE id = ?2 AND (waveform_data IS NULL OR length(waveform_data) = 0)",
+            params![waveform, track_id],
+        ))?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn migrated_conn() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        for migration in crate::schema::get_migrations() {
+            conn.execute_batch(migration.sql).unwrap();
+        }
+        conn
+    }
+
+    fn insert_track(conn: &Connection, id: &str, waveform: Option<&[u8]>) {
+        conn.execute(
+            "INSERT INTO tracks (id, file_path, duration_ms, format, date_added, date_modified, bpm, key, waveform_data) \
+             VALUES (?1, ?2, 1000, 'mp3', 'now', 'now', 120.0, 'Am', ?3)",
+            params![id, format!("/music/{id}.mp3"), waveform],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn update_waveform_persists_peaks_without_touching_other_columns() {
+        let conn = Arc::new(Mutex::new(migrated_conn()));
+        insert_track(&conn.lock().unwrap(), "t1", None);
+        let repo = SqliteAnalysisRepository::new(conn);
+
+        repo.update_waveform("t1", &[0, 128, 255]).unwrap();
+
+        let track = repo.track("t1").unwrap();
+        assert_eq!(track.waveform_data.as_deref(), Some(&[0u8, 128, 255][..]));
+        assert_eq!(track.bpm, Some(120.0));
+        assert_eq!(track.key.as_deref(), Some("Am"));
+    }
+
+    #[test]
+    fn update_waveform_never_overwrites_existing_peaks() {
+        let conn = Arc::new(Mutex::new(migrated_conn()));
+        insert_track(&conn.lock().unwrap(), "t1", Some(&[1, 2, 3]));
+        let repo = SqliteAnalysisRepository::new(conn);
+
+        repo.update_waveform("t1", &[9, 9]).unwrap();
+
+        assert_eq!(
+            repo.track("t1").unwrap().waveform_data.as_deref(),
+            Some(&[1u8, 2, 3][..])
+        );
+    }
 }

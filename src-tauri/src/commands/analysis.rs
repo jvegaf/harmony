@@ -55,3 +55,14 @@ pub async fn get_analyzed_tracks(
     }
     Ok(tracks)
 }
+
+/// Compute and persist shallow waveform peaks for tracks that have none yet.
+/// Returns the tracks that were found, with `waveform_data` populated when extraction
+/// succeeded. Missing or undecodable tracks are skipped rather than failing the batch.
+#[tauri::command]
+pub async fn compute_track_waveforms(
+    track_ids: Vec<String>,
+    analysis: State<'_, AnalysisService>,
+) -> Result<Vec<Track>> {
+    analysis.compute_track_waveforms(track_ids).await
+}

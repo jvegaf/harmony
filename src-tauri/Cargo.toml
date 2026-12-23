@@ -12,7 +12,7 @@ members = [
 
 [package]
 description = "Music manager for old-school DJs"
-version = "2.0.0"
+version = "2.1.0"
 name = "harmony"
 authors = ["Jose Vega"]
 edition = "2021"
@@ -129,3 +129,55 @@ base85 = { version = "2.0" }
 
 [dev-dependencies]
 tempfile = "3"
+
+# `pnpm exec tauri dev` builds dependencies at opt-level 0 by default, which makes
+# Symphonia's audio decode an order of magnitude slower than release. Optimize only
+# the audio decode dependencies; everything else keeps the debuggable default dev
+# profile.
+[profile.dev.package.symphonia]
+opt-level = 2
+
+[profile.dev.package.symphonia-bundle-flac]
+opt-level = 2
+
+[profile.dev.package.symphonia-bundle-mp3]
+opt-level = 2
+
+[profile.dev.package.symphonia-codec-aac]
+opt-level = 2
+
+[profile.dev.package.symphonia-codec-adpcm]
+opt-level = 2
+
+[profile.dev.package.symphonia-codec-alac]
+opt-level = 2
+
+[profile.dev.package.symphonia-codec-pcm]
+opt-level = 2
+
+[profile.dev.package.symphonia-codec-vorbis]
+opt-level = 2
+
+[profile.dev.package.symphonia-core]
+opt-level = 2
+
+[profile.dev.package.symphonia-format-caf]
+opt-level = 2
+
+[profile.dev.package.symphonia-format-isomp4]
+opt-level = 2
+
+[profile.dev.package.symphonia-format-mkv]
+opt-level = 2
+
+[profile.dev.package.symphonia-format-ogg]
+opt-level = 2
+
+[profile.dev.package.symphonia-format-riff]
+opt-level = 2
+
+[profile.dev.package.symphonia-metadata]
+opt-level = 2
+
+[profile.dev.package.symphonia-utils-xiph]
+opt-level = 2

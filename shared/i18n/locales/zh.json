@@ -363,6 +363,7 @@
 			"bpm": "BPM",
 			"key": "调性",
 			"time": "时长",
+			"preview": "预览",
 			"bitrate": "比特率",
 			"year": "年份",
 			"dateAdded": "添加日期",

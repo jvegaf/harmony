@@ -29,6 +29,7 @@
 	import { translate } from '$shared/i18n'
 	import { DRAG_THRESHOLD, getDistance } from '$shared/utils/drag'
 	import TrackColorCell from './TrackColorCell.svelte'
+	import WaveformCell from './WaveformCell.svelte'
 
 	type Props = {
 		track: Track
@@ -256,6 +257,9 @@
 			<div class="{columnTextClass} tabular-nums">
 				{formatDurationCompact(track.duration_ms)}
 			</div>
+		{:else if column.id === 'waveform'}
+			<!-- Waveform player: draws its own colors, never inherits the row text color -->
+			<WaveformCell {track} {playing} />
 		{:else if column.id === 'bitrate'}
 			<div class="{columnTextClass} tabular-nums">
 				{formatBitrate(track.bitrate)}

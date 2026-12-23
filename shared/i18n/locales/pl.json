@@ -363,6 +363,7 @@
 			"bpm": "BPM",
 			"key": "Tonacja",
 			"time": "Czas",
+			"preview": "Podgląd",
 			"bitrate": "Bitrate",
 			"year": "Rok",
 			"dateAdded": "Data dodania",

@@ -469,6 +469,7 @@
 			"bpm": "BPM",
 			"key": "Key",
 			"time": "Time",
+			"preview": "Preview",
 			"tags": "Tags",
 			"album": "Album",
 			"genre": "Genre",

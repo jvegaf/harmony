@@ -24,6 +24,7 @@ const columnIds: TracklistColumnId[] = [
 	'bpm',
 	'key',
 	'duration_ms',
+	'waveform',
 	'bitrate',
 	'year',
 	'date_added',
@@ -73,6 +74,28 @@ function makeTrack(overrides: Partial<Track> = {}): Track {
 }
 
 describe('tracklist column definitions', () => {
+	it('registers the preview column after duration as non-sortable and visible by default', () => {
+		const ids = TRACKLIST_COLUMN_DEFINITIONS.map(({ id }) => id)
+		const preview = TRACKLIST_COLUMN_DEFINITIONS.find(({ id }) => id === 'waveform')
+
+		expect(preview).toMatchObject({
+			id: 'waveform',
+			labelKey: 'library.columns.preview',
+			width: '220px',
+			sortable: false,
+			defaultVisible: true,
+		})
+		expect(ids.indexOf('waveform')).toBe(ids.indexOf('duration_ms') + 1)
+		expect(defaultTracklistColumns()).toContainEqual({ id: 'waveform', visible: true })
+	})
+
+	it('hides the tags column by default', () => {
+		const tags = TRACKLIST_COLUMN_DEFINITIONS.find(({ id }) => id === 'tags')
+
+		expect(tags).toMatchObject({ id: 'tags', sortable: false, defaultVisible: false })
+		expect(defaultTracklistColumns()).toContainEqual({ id: 'tags', visible: false })
+	})
+
 	it('provides the canonical definitions and default preference shape', () => {
 		const defaults = defaultTracklistColumns()
 
@@ -139,7 +162,16 @@ describe('normalizeTracklistColumns', () => {
 		const ids = normalized.map(({ id }) => id)
 
 		expect(ids.indexOf('genre')).toBe(ids.indexOf('album') + 1)
-		expect(normalized.find(({ id }) => id === 'genre')?.visible).toBe(false)
+		expect(normalized.find(({ id }) => id === 'genre')?.visible).toBe(true)
+	})
+
+	it('backfills the waveform column at its canonical position for a legacy layout', () => {
+		const legacyPrefs = defaultTracklistColumns().filter(({ id }) => id !== 'waveform')
+		const normalized = normalizeTracklistColumns(legacyPrefs)
+		const ids = normalized.map(({ id }) => id)
+
+		expect(ids.indexOf('waveform')).toBe(ids.indexOf('duration_ms') + 1)
+		expect(normalized.find(({ id }) => id === 'waveform')?.visible).toBe(true)
 	})
 
 	it('anchors inserted columns to the nearest canonical neighbor in a reordered preference list', () => {
@@ -168,8 +200,10 @@ describe('normalizeTracklistColumns', () => {
 })
 
 describe('tracklistGridTemplate', () => {
-	it('preserves the existing tracklist layout for defaults', () => {
-		expect(tracklistGridTemplate(defaultTracklistColumns())).toBe('24px 40px 1fr 1fr 80px 60px 80px 100px 1fr 72px')
+	it('builds the default tracklist layout from the visible columns', () => {
+		expect(tracklistGridTemplate(defaultTracklistColumns())).toBe(
+			'24px 40px 1fr 1fr 1fr 80px 60px 80px 220px 100px 72px'
+		)
 	})
 
 	it('always retains a fluid track for representative hide and show combinations', () => {
@@ -330,7 +364,7 @@ describe('moveTracklistColumn', () => {
 	})
 
 	it('moves a default hidden-inclusive header preference into the target slot', () => {
-		const prefs = defaultTracklistColumns()
+		const prefs = defaultTracklistColumns().map((pref) => (pref.id === 'tags' ? { ...pref, visible: true } : pref))
 		const moved = moveTracklistColumn(prefs, 'tags', 'bpm')
 		const expectedVisibleIds = prefs.filter(({ visible }) => visible).map(({ id }) => id)
 		expectedVisibleIds.splice(expectedVisibleIds.indexOf('tags'), 1)
@@ -338,7 +372,7 @@ describe('moveTracklistColumn', () => {
 		const definitionById = new Map(TRACKLIST_COLUMN_DEFINITIONS.map(({ id, width }) => [id, width]))
 		const expectedTemplate = expectedVisibleIds.map((id) => definitionById.get(id)).join(' ')
 
-		expect(prefs).toHaveLength(17)
+		expect(prefs).toHaveLength(18)
 		expect(tracklistGridTemplate(moved)).toBe(expectedTemplate)
 	})
 

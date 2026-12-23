@@ -54,3 +54,12 @@ export async function cancelAnalysis(): Promise<void> {
 export async function getAnalyzedTracks(trackIds: string[]): Promise<Track[]> {
 	return invoke<Track[]>('get_analyzed_tracks', { trackIds })
 }
+
+/**
+ * Compute and persist shallow waveform peaks for tracks that have none yet.
+ * Tracks that already carry waveform data are returned untouched. Missing or
+ * undecodable tracks are skipped by the backend instead of failing the batch.
+ */
+export async function computeTrackWaveforms(trackIds: string[]): Promise<Track[]> {
+	return invoke<Track[]>('compute_track_waveforms', { trackIds })
+}

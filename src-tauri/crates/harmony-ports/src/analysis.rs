@@ -26,4 +26,7 @@ pub trait AnalysisRepository: Send + Sync {
     /// `(id, stored key)` page in `rowid` order, for `LIMIT`/`OFFSET` migration batches.
     fn key_batch(&self, limit: u32, offset: u32) -> Result<Vec<(String, String)>>;
     fn update_key(&self, track_id: &str, key: &str) -> Result<()>;
+    /// Store shallow waveform peaks, but only when the track has no non-empty waveform
+    /// yet. Existing peak data is never overwritten.
+    fn update_waveform(&self, track_id: &str, waveform: &[u8]) -> Result<()>;
 }
