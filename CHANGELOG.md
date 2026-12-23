@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-23
+
+### Added
+
+- Show each track's waveform in a new Preview tracklist column that doubles as a player: click any point to start playback from there and watch playback progress drawn on the waveform, with peaks extracted lazily on demand and cached in the track.
+- Log waveform extraction metrics (timings, parameters and peaks) to diagnose latency.
+
+### Changed
+
+- Hide the Tags column by default and widen the Preview column.
+- Speed up waveform extraction with streaming peak accumulation, concurrent batch processing and optimized dev-profile dependencies.
+
 ## [2.0.0] - 2026-12-23
 
 ### Added
@@ -83,7 +95,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade rusqlite to clear the SQLCipher advisory RUSTSEC-2026-0459.
 - Grant runtime asset access only to the configured music library root and revoke every stale grant when the folder changes, so replaced roots no longer stay readable for the session.
 
-[Unreleased]: https://github.com/jvegaf/harmony/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/jvegaf/harmony/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/jvegaf/harmony/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/jvegaf/harmony/compare/v1.10.0...v2.0.0
 [1.10.0]: https://github.com/jvegaf/harmony/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/jvegaf/harmony/compare/v1.8.1...v1.9.0
