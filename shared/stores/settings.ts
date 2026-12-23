@@ -18,6 +18,13 @@ import type {
 	ShortcutBinding,
 } from '../types'
 import * as settingsApi from '../api/settings'
+import {
+	DEFAULT_SHORTCUT_BINDINGS,
+	SHORTCUT_BARE_MODIFIER_KEYS,
+	SHORTCUT_MODIFIER_ALIASES,
+	SHORTCUT_NAMED_KEYS,
+	SHORTCUT_SINGLE_PUNCTUATION,
+} from '../types/generated/shortcuts'
 import { defaultTracklistColumns, normalizeTracklistColumns } from '../utils/tracklistColumns'
 import { rebuildMenu, type MenuTranslations } from '../api/app'
 import { setLanguage as setI18nLanguage, translate } from '../i18n'
@@ -174,44 +181,7 @@ export interface ShortcutKeyEvent {
 	shiftKey?: boolean
 }
 
-const SHORTCUT_MODIFIER_ALIASES: Record<string, keyof Omit<ParsedShortcutBinding, 'key'>> = {
-	cmd: 'cmd',
-	command: 'cmd',
-	meta: 'cmd',
-	ctrl: 'cmd',
-	control: 'cmd',
-	alt: 'alt',
-	option: 'alt',
-	shift: 'shift',
-}
-
-const SHORTCUT_NAMED_KEYS: Record<string, string> = {
-	space: 'Space',
-	spacebar: 'Space',
-	escape: 'Escape',
-	esc: 'Escape',
-	enter: 'Enter',
-	return: 'Enter',
-	delete: 'Delete',
-	backspace: 'Backspace',
-	tab: 'Tab',
-	left: 'Left',
-	arrowleft: 'Left',
-	right: 'Right',
-	arrowright: 'Right',
-	up: 'Up',
-	arrowup: 'Up',
-	down: 'Down',
-	arrowdown: 'Down',
-	home: 'Home',
-	end: 'End',
-	pageup: 'PageUp',
-	pagedown: 'PageDown',
-	plus: 'Plus',
-}
-
-const SHORTCUT_SINGLE_PUNCTUATION = new Set([',', '.', '/', ';', "'", '[', ']', '\\', '-', '=', '`'])
-const SHORTCUT_BARE_MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'Command', 'Cmd', 'Option'])
+type ShortcutModifier = keyof Omit<ParsedShortcutBinding, 'key'>
 
 function canonicalShortcutKey(token: string): string | null {
 	const named = SHORTCUT_NAMED_KEYS[token.toLowerCase()]
@@ -219,7 +189,7 @@ function canonicalShortcutKey(token: string): string | null {
 	if (token.length === 1) {
 		const ch = token
 		if (/[a-z0-9]/i.test(ch)) return ch.toUpperCase()
-		if (SHORTCUT_SINGLE_PUNCTUATION.has(ch)) return ch
+		if (SHORTCUT_SINGLE_PUNCTUATION.includes(ch)) return ch
 	}
 	return null
 }
@@ -233,7 +203,7 @@ export function parseShortcutBinding(raw: string): ParsedShortcutBinding | null 
 	if (!key) return null
 	const parts: ParsedShortcutBinding = { cmd: false, alt: false, shift: false, key }
 	for (const token of tokens.slice(0, -1)) {
-		const modifier = SHORTCUT_MODIFIER_ALIASES[token.toLowerCase()]
+		const modifier = SHORTCUT_MODIFIER_ALIASES[token.toLowerCase()] as ShortcutModifier | undefined
 		if (!modifier || parts[modifier]) return null
 		parts[modifier] = true
 	}
@@ -249,11 +219,64 @@ export function formatShortcutBinding(parts: ParsedShortcutBinding): string {
 	return prefix + parts.key
 }
 
+/** Physical `event.code` names whose canonical key is stable under macOS Option. */
+const SHORTCUT_CODE_NAMED_KEYS: Record<string, string> = {
+	Space: 'Space',
+	ArrowLeft: 'Left',
+	ArrowRight: 'Right',
+	ArrowUp: 'Up',
+	ArrowDown: 'Down',
+	Escape: 'Escape',
+	Enter: 'Enter',
+	Backspace: 'Backspace',
+	Delete: 'Delete',
+	Tab: 'Tab',
+	Home: 'Home',
+	End: 'End',
+	PageUp: 'PageUp',
+	PageDown: 'PageDown',
+	Comma: ',',
+	Period: '.',
+	Slash: '/',
+	Semicolon: ';',
+	Quote: "'",
+	BracketLeft: '[',
+	BracketRight: ']',
+	Backslash: '\\',
+	Minus: '-',
+	Equal: '=',
+	Backquote: '`',
+}
+
+function isMacKeyboard(): boolean {
+	if (typeof navigator === 'undefined') return false
+	const platform =
+		(navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform
+	return /mac/i.test(platform ?? '')
+}
+
+/** On macOS, Option rewrites `event.key` to symbols; use the physical `event.code` instead. */
+function keyFromMacAltEvent(event: ShortcutKeyEvent): string | null {
+	const code = event.code
+	if (!code) return null
+	const letter = /^Key([A-Z])$/.exec(code)
+	if (letter) return letter[1]
+	const digit = /^Digit([0-9])$/.exec(code)
+	if (digit) return digit[1]
+	return SHORTCUT_CODE_NAMED_KEYS[code] ?? null
+}
+
 /** Formats a captured KeyboardEvent-like object into a canonical binding; null for bare modifiers. */
 export function bindingFromKeyEvent(event: ShortcutKeyEvent): string | null {
-	if (SHORTCUT_BARE_MODIFIER_KEYS.has(event.key)) return null
+	const macAltKey = event.altKey && isMacKeyboard() ? keyFromMacAltEvent(event) : null
+	if (!macAltKey && SHORTCUT_BARE_MODIFIER_KEYS.includes(event.key)) return null
 	const key =
-		event.code === 'Space' || event.key === ' ' ? 'Space' : event.key === '+' ? 'Plus' : canonicalShortcutKey(event.key)
+		macAltKey ??
+		(event.code === 'Space' || event.key === ' '
+			? 'Space'
+			: event.key === '+'
+				? 'Plus'
+				: canonicalShortcutKey(event.key))
 	if (!key) return null
 	return formatShortcutBinding({
 		cmd: Boolean(event.metaKey || event.ctrlKey),
@@ -270,47 +293,36 @@ export function shortcutMatchesEvent(binding: string, event: ShortcutKeyEvent): 
 	return bindingFromKeyEvent(event) === formatShortcutBinding(parsed)
 }
 
-/** Human-readable reason why a list cannot be saved, or null when all bindings are valid and unique. */
+/**
+ * Human-readable reason why a list cannot be saved, or null when it is complete (one entry
+ * per default action), has unique actions and canonical, unique key combinations.
+ * Mirrors `validate_shortcuts` in `harmony-domain/src/settings.rs`.
+ */
 export function validateShortcutBindings(bindings: ShortcutBinding[]): string | null {
+	const defaults = defaultShortcutBindings()
+	if (bindings.length === 0) return 'shortcuts must contain a binding for every action'
+	const actions = new Set<string>()
 	const seen = new Set<string>()
 	for (const { action, binding } of bindings) {
+		if (actions.has(action)) return `duplicate shortcut action '${action}'`
+		actions.add(action)
+		if (!defaults.some((entry) => entry.action === action)) return `unknown shortcut action '${action}'`
 		const parsed = parseShortcutBinding(binding)
 		if (!parsed) return `Invalid shortcut binding '${binding}' for action '${action}'`
 		const combination = formatShortcutBinding(parsed)
 		if (seen.has(combination)) return `Duplicate shortcut binding '${combination}' for action '${action}'`
 		seen.add(combination)
 	}
+	if (actions.size !== defaults.length) {
+		const missing = defaults.filter((entry) => !actions.has(entry.action)).map((entry) => entry.action)
+		return `shortcuts are missing bindings for actions: ${missing.join(', ')}`
+	}
 	return null
 }
 
-/** Mirrors `ShortcutBinding::default_bindings()` in `harmony-domain/src/settings.rs`. */
+/** Consumes the Rust-owned defaults generated into `shared/types/generated/shortcuts.ts`. */
 export function defaultShortcutBindings(): ShortcutBinding[] {
-	return [
-		{ action: 'playPause', binding: 'Space' },
-		{ action: 'focusSearch', binding: 'Cmd+F' },
-		{ action: 'clearSelection', binding: 'Escape' },
-		{ action: 'selectAll', binding: 'Cmd+A' },
-		{ action: 'openSettings', binding: 'Cmd+,' },
-		{ action: 'newPlaylist', binding: 'Cmd+N' },
-		{ action: 'newFolder', binding: 'Cmd+Shift+N' },
-		{ action: 'import', binding: 'Cmd+L' },
-		{ action: 'quickExport', binding: 'Cmd+E' },
-		{ action: 'jumpToPlayingTrack', binding: 'Cmd+J' },
-		{ action: 'deleteSelected', binding: 'Delete' },
-		{ action: 'deleteSelectedBackspace', binding: 'Backspace' },
-		{ action: 'playSelected', binding: 'Enter' },
-		{ action: 'seekBackward', binding: 'Left' },
-		{ action: 'seekForward', binding: 'Right' },
-		{ action: 'fineSeekBackward', binding: 'Cmd+Left' },
-		{ action: 'fineSeekForward', binding: 'Cmd+Right' },
-		{ action: 'previousTrack', binding: 'Shift+Left' },
-		{ action: 'nextTrack', binding: 'Shift+Right' },
-		{ action: 'volumeUp', binding: 'Up' },
-		{ action: 'volumeDown', binding: 'Down' },
-		{ action: 'toggleMute', binding: 'M' },
-		{ action: 'selectPreviousTrack', binding: 'Cmd+Up' },
-		{ action: 'selectNextTrack', binding: 'Cmd+Down' },
-	]
+	return DEFAULT_SHORTCUT_BINDINGS.map(({ action, binding }) => ({ action, binding }))
 }
 
 function createSettingsStore() {
@@ -1194,4 +1206,3 @@ export const shortcuts = derived(settingsStore, ($s) => $s.shortcuts)
 
 /** True while the Shortcuts tab is recording a key, so the global hook stays inert. */
 export const shortcutCaptureActive = writable(false)
-

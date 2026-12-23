@@ -129,6 +129,33 @@ describe('bindingFromKeyEvent / shortcutMatchesEvent', () => {
 		expect(bindingFromKeyEvent({ key: 'Control', code: 'ControlLeft', ctrlKey: true })).toBeNull()
 	})
 
+	it('captures macOS Option+letter and other Alt combinations from event.code', () => {
+		const originalPlatform = window.navigator.platform
+		Object.defineProperty(window.navigator, 'platform', { value: 'MacIntel', configurable: true })
+		try {
+			expect(bindingFromKeyEvent({ key: 'å', code: 'KeyM', altKey: true })).toBe('Alt+M')
+			expect(bindingFromKeyEvent({ key: '≈', code: 'KeyK', altKey: true })).toBe('Alt+K')
+			expect(bindingFromKeyEvent({ key: '˚', code: 'Digit1', altKey: true, shiftKey: true })).toBe('Alt+Shift+1')
+			expect(bindingFromKeyEvent({ key: '∑', code: 'Comma', altKey: true })).toBe('Alt+,')
+			expect(bindingFromKeyEvent({ key: '∆', code: 'ArrowLeft', altKey: true })).toBe('Alt+Left')
+			expect(shortcutMatchesEvent('Alt+M', { key: 'å', code: 'KeyM', altKey: true })).toBe(true)
+			expect(shortcutMatchesEvent('Alt+M', { key: 'm', code: 'KeyM' })).toBe(false)
+		} finally {
+			Object.defineProperty(window.navigator, 'platform', { value: originalPlatform, configurable: true })
+		}
+	})
+
+	it('keeps the existing event.key derivation on non-macOS platforms', () => {
+		const originalPlatform = window.navigator.platform
+		Object.defineProperty(window.navigator, 'platform', { value: 'Win32', configurable: true })
+		try {
+			expect(bindingFromKeyEvent({ key: 'å', code: 'KeyM', altKey: true })).toBeNull()
+			expect(bindingFromKeyEvent({ key: 'k', code: 'KeyK', altKey: true })).toBe('Alt+K')
+		} finally {
+			Object.defineProperty(window.navigator, 'platform', { value: originalPlatform, configurable: true })
+		}
+	})
+
 	it('matches only the exact key and modifier combination', () => {
 		expect(shortcutMatchesEvent('Space', { key: ' ', code: 'Space' })).toBe(true)
 		expect(shortcutMatchesEvent('M', { key: 'm', code: 'KeyM' })).toBe(true)
@@ -169,6 +196,18 @@ describe('validateShortcutBindings', () => {
 				{ action: 'newPlaylist', binding: 'ctrl+shift+n' },
 			])
 		).toBeTruthy()
+	})
+
+	it('rejects empty, partial, duplicate-action, unknown-action and extra-action lists', () => {
+		expect(validateShortcutBindings([])).toContain('every action')
+		expect(validateShortcutBindings(defaultBindings.slice(0, 1))).toContain('missing')
+		expect(validateShortcutBindings(defaultBindings.slice(0, -1))).toContain('missing')
+
+		const duplicateAction = [...defaultBindings.slice(0, -1), { action: 'playPause', binding: 'Alt+9' }]
+		expect(validateShortcutBindings(duplicateAction)).toContain('duplicate shortcut action')
+
+		const unknownAction = [...defaultBindings.slice(0, -1), { action: 'unknownAction', binding: 'Alt+9' }]
+		expect(validateShortcutBindings(unknownAction)).toContain('unknown shortcut action')
 	})
 })
 
@@ -305,6 +344,17 @@ describe('settingsStore.setShortcuts', () => {
 				{ action: 'toggleMute', binding: 'Space' },
 			],
 		]) {
+			const ok = await settingsStore.setShortcuts(invalid)
+			expect(ok).toBe(false)
+			expect(get(shortcuts)).toEqual(defaultBindings)
+			expect(mocks.setSetting).not.toHaveBeenCalled()
+			expect(mocks.toastError).toHaveBeenCalled()
+		}
+	})
+
+	it('rejects empty, partial and duplicate-action lists without writing or mutating state', async () => {
+		const duplicateAction = [...defaultBindings.slice(0, -1), { action: 'playPause', binding: 'Alt+9' }]
+		for (const invalid of [[], defaultBindings.slice(0, 1), defaultBindings.slice(0, -1), duplicateAction]) {
 			const ok = await settingsStore.setShortcuts(invalid)
 			expect(ok).toBe(false)
 			expect(get(shortcuts)).toEqual(defaultBindings)

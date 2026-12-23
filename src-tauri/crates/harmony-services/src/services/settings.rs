@@ -766,4 +766,45 @@ mod tests {
             );
         }
     }
+
+    fn incomplete_or_duplicate_action_shortcuts_json() -> Vec<String> {
+        let partial = serde_json::json!([{ "action": "playPause", "binding": "Space" }]).to_string();
+        let mut duplicate = default_shortcuts_json().as_array().unwrap().clone();
+        duplicate.pop();
+        duplicate.push(serde_json::json!({ "action": "playPause", "binding": "Alt+9" }));
+        vec![
+            "[]".to_string(),
+            partial,
+            serde_json::Value::Array(duplicate).to_string(),
+        ]
+    }
+
+    #[test]
+    fn set_setting_rejects_empty_partial_and_duplicate_action_shortcuts_without_writing() {
+        let valid = default_shortcuts_json().to_string();
+        let (service, repo) = service_and_repo_with(&[("shortcuts", &valid)]);
+
+        for invalid in incomplete_or_duplicate_action_shortcuts_json() {
+            assert!(
+                service.set_setting("shortcuts", &invalid).is_err(),
+                "accepted {invalid}"
+            );
+            assert_eq!(
+                repo.read_setting("shortcuts").unwrap().as_deref(),
+                Some(valid.as_str())
+            );
+        }
+    }
+
+    #[test]
+    fn get_settings_falls_back_to_default_shortcuts_for_partial_or_duplicate_action_lists() {
+        for raw in incomplete_or_duplicate_action_shortcuts_json() {
+            let settings = service_with(&[("shortcuts", &raw)]).get_settings().unwrap();
+            assert_eq!(
+                setting_as_json(&settings, "shortcuts"),
+                default_shortcuts_json(),
+                "unexpected value for {raw}"
+            );
+        }
+    }
 }
