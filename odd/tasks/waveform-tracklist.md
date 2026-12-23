@@ -9,6 +9,10 @@ Spike branch: `spike/waveform-tracklist-player`. Goal: add a tracklist waveform 
 - S3 (L1): «haciendo click en una parte de la waveform se pueda empezar a reproducir esa cancion por ese momento determinado» — Clicking at a horizontal position on a track's waveform starts playback of that track at the time corresponding to that fraction of its duration, whether or not it is already the current track; clicking the currently playing track seeks to that position. The waveform cell must not trigger the row's own click/selection handler.
 - S4 (L1): «debe de haber una manera de que se visualice el progreso de reproduccion en esa visualizacion» — The waveform of the currently playing track displays playback progress from the player position store, visually distinct from the unplayed part; non-playing rows show no progress.
 - S5 (L1): «optimizar lo maximo posible ese analisis para que sea lo mas inmediato posible» — Tracks without stored waveform data request extraction lazily on demand when their row becomes visible, without blocking the UI; failures or missing data degrade gracefully (cell stays rendered, no crash).
+- S6 (L9): «Necesitamos las métricas, como por ejemplo, cuánto tarda en analizarse una canción, los parametros de analisis, peaks» — Waveform extraction emits timing and parameter metrics (per track and per batch) through the project's `log` convention: total/decode/peak-finish timings, frame/sample counts, sample rate, channels, file bytes, bucket count, peak max, and requested/computed/skipped/failed batch counts.
+- S7 (L9): «acabo de probarlo y tarda bastante todavia, por lo que tenemos que optimizar» — Reduce extraction latency and memory: accumulate peaks in a streaming/bounded-memory pass instead of decoding the whole file into a `Vec<f32>`, process batch track ids concurrently up to the shared analysis concurrency limit, avoid redundant DB re-reads, and ensure dev builds (`pnpm exec tauri dev`) run the audio decode dependencies optimized rather than at `opt-level = 0`. Frontend lazy requests must not re-fire for ids that already completed or failed without waveform data until the queue resets.
+- S8 (L9): «vamos a mostrar media onda en lugar de la onda completa» — The preview cell renders a single-sided half waveform (amplitude on one side of a baseline, no mirrored lower half), keeping the progress overlay and its data attributes.
+- S9 (L9): «vamos a quitar el mostrar por default la columna tags.Por lo que podemos darle mas ancho a la columna de preview, que por cierto, cambia el nombre que pone waveform, y pon preview» — `tags` column is hidden by default; the preview column is wider (220px instead of 140px); its visible label is `Preview` (i18n key `library.columns.preview`) localized in all 15 locale files, replacing the `library.columns.waveform` label.
 
 ## Acceptance
 
@@ -16,6 +20,9 @@ Spike branch: `spike/waveform-tracklist-player`. Goal: add a tracklist waveform 
 - `shared/utils/tracklistColumns.test.ts` covers the `waveform` column definition, default visibility and normalization; `src/lib/components/library/TrackRow.test.ts` covers rendering the waveform cell, playing/progress state and click-to-seek wiring.
 - `pnpm exec vitest run` and targeted Rust tests pass; `pnpm check:svelte` and `pnpm lint:check` are reported.
 - Manual desktop verification is unavailable in this environment and must be recorded as a known gap.
+- Metrics are logged for a waveform extraction batch with timing and parameter fields.
+- Rust tests cover streaming peak extraction equivalence/behavior (no full-file sample buffer) and concurrent batch results; frontend tests cover queue no-retry caching and half-wave path geometry.
+- `shared/utils/tracklistColumns.test.ts` covers `tags` default hidden, preview width 220px and the `library.columns.preview` labelKey; `WaveformCell.test.ts` covers the half-wave path; all 15 locale files contain `library.columns.preview`.
 
 ## Tasks
 
@@ -24,6 +31,8 @@ Spike branch: `spike/waveform-tracklist-player`. Goal: add a tracklist waveform 
 | T1 | S2 | writer | 385cd24 |
 | T2 | S1 | writer | c286118 |
 | T3 | S1, S3, S4, S5 | writer | bfd243b |
+| T4 | S6, S7 | writer | none |
+| T5 | S7, S8, S9 | writer | none |
 
 ## Log
 
@@ -35,3 +44,4 @@ Spike branch: `spike/waveform-tracklist-player`. Goal: add a tracklist waveform 
 - L6 (known gap): Manual desktop verification unavailable in this environment: click-to-seek, progress overlay and visual fit in the 33px row were verified only in jsdom; no real audio playback or Tauri command invocation ran. Pre-existing clippy warnings in unrelated modules remain; waveform display uses absolute full-scale peaks, so quiet tracks render small.
 - L7 (delivery shape): Work-unit commits on the spike branch total ~1,062 authored changed lines across 4 commits (feature doc d8bdfb6, T2 c286118, T1 385cd24, T3 bfd243b), past the ~400-line single-review slice; publishing and any PR slicing remain a human decision.
 - L8 (closure evidence): Follow-up commit c0565a9 fixed two `toHaveAttribute` assertions in `src/lib/components/library/TrackRow.test.ts` (jest-dom matchers are not installed) so `pnpm check:svelte` reports 0 errors and 0 warnings. Final full suite: `pnpm exec vitest run` 43 files / 410 tests passed; `pnpm lint:check` exit 0; `cargo test --locked --manifest-path src-tauri/Cargo.toml --workspace` exit 0 (all targets passed, 11 ignored); `pnpm format:check` fails only on untracked local `.atl/.skill-registry.cache.json` outside the diff (all changed files pass Prettier); targeted re-run after c0565a9: 3 files / 55 tests passed. Manual desktop verification remains the known gap from L6.
+- L9 (user, verbatim): «Necesitamos las métricas, como por ejemplo, cuánto tarda en analizarse una canción, los parametros de analisis, peaks .... por que acabo de probarlo y tarda bastante todavia, por lo que tenemos que optimizar. Por otro lado vamos a hacer otra cosa. vamos a mostrar media onda en lugar de la onda completa. y vamos a quitar el mostrar por default la columna tags.Por lo que podemos darle mas ancho a la columna de preview, que por cierto, cambia el nombre que pone waveform, y pon preview»
