@@ -117,6 +117,7 @@
 	}
 
 	const isMissing = $derived($missingTrackIds.has(track.id))
+	const columnTextClass = $derived(playing ? 'text-brand-primary' : 'text-text-secondary')
 	const columns = $derived(visibleTracklistColumns($tracklistColumns))
 	const gridTemplate = $derived(tracklistGridTemplate($tracklistColumns))
 	const folder = $derived(getTrackOriginFolder(track.file_path))
@@ -131,9 +132,9 @@
 	data-track-id={track.id}
 	class="relative grid cursor-pointer items-center gap-2 border-b border-stroke-subtle px-3 py-1 text-sm transition-colors select-none {selected
 		? 'bg-brand-muted'
-		: 'hover:bg-surface-2/50'} {playing ? 'text-brand-primary' : 'text-text-secondary'} {isMissing
-		? 'bg-red-500/5'
-		: ''} {isTagDragHovered ? 'bg-brand-primary/10 ring-1 ring-brand-primary ring-inset' : ''}"
+		: 'hover:bg-surface-2/50'} {columnTextClass} {isMissing ? 'bg-red-500/5' : ''} {isTagDragHovered
+		? 'bg-brand-primary/10 ring-1 ring-brand-primary ring-inset'
+		: ''}"
 	style="grid-template-columns: {gridTemplate}"
 	{onclick}
 	{ondblclick}
@@ -212,33 +213,33 @@
 			</div>
 		{:else if column.id === 'artist'}
 			<!-- Artist -->
-			<div class="truncate text-text-secondary">
+			<div class="truncate {columnTextClass}">
 				{getTrackDisplayArtist(track)}
 			</div>
 		{:else if column.id === 'album'}
-			<div class="truncate text-text-secondary">
+			<div class="truncate {columnTextClass}">
 				{track.album ?? ''}
 			</div>
 		{:else if column.id === 'genre'}
-			<div class="truncate text-text-secondary">
+			<div class="truncate {columnTextClass}">
 				{track.genre ?? ''}
 			</div>
 		{:else if column.id === 'label'}
-			<div class="truncate text-text-secondary">
+			<div class="truncate {columnTextClass}">
 				{track.label ?? ''}
 			</div>
 		{:else if column.id === 'origin'}
-			<div class="truncate text-text-secondary" title={folder}>
+			<div class="truncate {columnTextClass}" title={folder}>
 				{folder}
 			</div>
 		{:else if column.id === 'bpm'}
 			<!-- BPM -->
-			<div class="text-text-secondary tabular-nums">
+			<div class="{columnTextClass} tabular-nums">
 				{formatBpm(track.bpm)}
 			</div>
 		{:else if column.id === 'key'}
 			<!-- Key -->
-			<div class="flex items-center text-text-secondary">
+			<div class="flex items-center {columnTextClass}">
 				{#if keyHex}
 					<span
 						class="rounded px-1.5 py-0.5 text-xs font-medium"
@@ -252,24 +253,24 @@
 			</div>
 		{:else if column.id === 'duration_ms'}
 			<!-- Duration -->
-			<div class="text-text-secondary tabular-nums">
+			<div class="{columnTextClass} tabular-nums">
 				{formatDurationCompact(track.duration_ms)}
 			</div>
 		{:else if column.id === 'bitrate'}
-			<div class="text-text-secondary tabular-nums">
+			<div class="{columnTextClass} tabular-nums">
 				{formatBitrate(track.bitrate)}
 			</div>
 		{:else if column.id === 'year'}
-			<div class="text-text-secondary tabular-nums">
+			<div class="{columnTextClass} tabular-nums">
 				{track.year ?? ''}
 			</div>
 		{:else if column.id === 'date_added'}
-			<div class="text-text-secondary tabular-nums">
+			<div class="{columnTextClass} tabular-nums">
 				{formatDate(track.date_added, $dateFormat, $language)}
 			</div>
 		{:else if column.id === 'provider'}
 			<!-- Provider (store name from WOAR URL) -->
-			<div class="truncate text-text-secondary">
+			<div class="truncate {columnTextClass}">
 				{getStoreName(track.url) ?? ''}
 			</div>
 		{:else if column.id === 'tags'}
