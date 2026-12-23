@@ -623,7 +623,9 @@ mod tests {
     #[test]
     fn get_settings_falls_back_to_default_search_engines_for_an_invalid_stored_value() {
         for raw in ["not json", r#"[{"id":1}]"#, r#"{}"#] {
-            let settings = service_with(&[("search_engines", raw)]).get_settings().unwrap();
+            let settings = service_with(&[("search_engines", raw)])
+                .get_settings()
+                .unwrap();
             assert_eq!(
                 setting_as_json(&settings, "searchEngines"),
                 default_search_engines_json(),
