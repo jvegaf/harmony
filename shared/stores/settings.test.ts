@@ -215,6 +215,37 @@ describe('settingsStore.setShortcuts', () => {
 		expect(get(shortcuts)).toEqual(second)
 	})
 
+	it('keeps the last persisted bindings when two overlapping writes both fail', async () => {
+		let rejectFirst!: (reason: unknown) => void
+		let rejectSecond!: (reason: unknown) => void
+		mocks.setSetting.mockImplementationOnce(
+			() =>
+				new Promise<void>((_resolve, reject) => {
+					rejectFirst = reject
+				})
+		)
+		mocks.setSetting.mockImplementationOnce(
+			() =>
+				new Promise<void>((_resolve, reject) => {
+					rejectSecond = reject
+				})
+		)
+		const first = defaultBindings.map((b) => (b.action === 'playPause' ? { ...b, binding: 'P' } : b))
+		const second = defaultBindings.map((b) => (b.action === 'toggleMute' ? { ...b, binding: 'Alt+K' } : b))
+
+		const firstWrite = settingsStore.setShortcuts(first)
+		const secondWrite = settingsStore.setShortcuts(second)
+
+		rejectSecond('second write failed')
+		expect(await secondWrite).toBe(false)
+		expect(get(shortcuts)).toEqual(defaultBindings)
+
+		rejectFirst('first write failed')
+		expect(await firstWrite).toBe(false)
+		expect(get(shortcuts)).toEqual(defaultBindings)
+		expect(mocks.toastError).toHaveBeenCalledTimes(2)
+	})
+
 	it('rejects an empty or duplicate binding list without writing or mutating state', async () => {
 		for (const invalid of [
 			[{ action: 'toggleMute', binding: '' }],

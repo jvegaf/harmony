@@ -482,6 +482,8 @@ function createSettingsStore() {
 					settingsApi.getAudioDevices().catch(() => [] as AudioDevice[]),
 				])
 				const resolvedTheme = resolveTheme(settings.theme)
+				const loadedShortcuts = settings.shortcuts ?? defaultShortcutBindings()
+				lastPersistedShortcuts = loadedShortcuts
 
 				update((s) => ({
 					...s,
@@ -523,7 +525,7 @@ function createSettingsStore() {
 					duplicateDurationToleranceSecs: settings.duplicateDurationToleranceSecs ?? 2,
 					duplicateSimilarityThreshold: settings.duplicateSimilarityThreshold ?? 85,
 					searchEngines: settings.searchEngines ?? [],
-					shortcuts: settings.shortcuts ?? defaultShortcutBindings(),
+					shortcuts: loadedShortcuts,
 					resolvedTheme,
 					loading: false,
 				}))
@@ -949,14 +951,13 @@ function createSettingsStore() {
 				toastStore.error(validationError)
 				return false
 			}
-			const generation = ++shortcutWriteGeneration
-			const previous = get({ subscribe }).shortcuts
 			update((s) => ({ ...s, shortcuts: bindings }))
 			try {
 				await settingsApi.setSetting('shortcuts', JSON.stringify(bindings))
+				lastPersistedShortcuts = bindings
 				return true
 			} catch (error) {
-				if (generation === shortcutWriteGeneration) update((s) => ({ ...s, shortcuts: previous }))
+				update((s) => ({ ...s, shortcuts: lastPersistedShortcuts }))
 				toastStore.error(errMsg(error, 'Failed to save shortcut bindings'))
 				return false
 			}
@@ -1104,6 +1105,7 @@ function createSettingsStore() {
 		 * Reset store to initial state
 		 */
 		reset() {
+			lastPersistedShortcuts = initialState.shortcuts
 			set(initialState)
 		},
 	}
@@ -1197,5 +1199,5 @@ export const shortcuts = derived(settingsStore, ($s) => $s.shortcuts)
 /** True while the Shortcuts tab is recording a key, so the global hook stays inert. */
 export const shortcutCaptureActive = writable(false)
 
-/** Guards `setShortcuts` rollback so an older failed write cannot restore stale bindings. */
-let shortcutWriteGeneration = 0
+/** Last successfully persisted shortcut bindings; rollback baseline for overlapping writes. */
+let lastPersistedShortcuts: ShortcutBinding[] = defaultShortcutBindings()
