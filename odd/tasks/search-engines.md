@@ -70,6 +70,8 @@ L5 (evidence, old_harm at ~/Code/old_harm):
 - `src/renderer/src/views/Settings/SettingsGeneral.tsx:41` validation (name, URL, `{query}`, `new URL()`).
 - `src/renderer/src/views/Details/Details.tsx:237-249` a second hardcoded `enum SearchEngine` path; the new implementation must not duplicate it.
 
+L9 (slice boundary): the feature landed as 1341 authored changed lines in 2 commits on `feature/search-engines` since `origin/master` (lock files excluded), past the ~400-line review slice. Delivery shape: one PR, as the user asked, not chained PRs; most of the volume is tests and the 15-locale i18n keys.
+
 L8 (verbatim user request): «sube la minor version, y comitea en una rama. cuando pase los reviews subes la rama, y creas pr».
 Branch: `feature/search-engines`. Push and PR only after the reviews pass.
 
