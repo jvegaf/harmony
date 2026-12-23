@@ -439,6 +439,155 @@ impl std::str::FromStr for AutoFollowOnImport {
     }
 }
 
+/// Device-local shortcut binding: a stable action id and its canonical key combination
+/// (`M`, `Space`, `Cmd+Left`, `Shift+Right`, …). Modifiers are ordered `Cmd`, `Alt`, `Shift`,
+/// where `Cmd` means Meta on macOS and Control elsewhere.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortcutBinding {
+    pub action: String,
+    pub binding: String,
+}
+
+pub const SHORTCUTS_SETTING_KEY: &str = "shortcuts";
+
+impl ShortcutBinding {
+    /// Defaults matching every key currently handled by `useKeyboardShortcuts`.
+    /// `deleteSelected` and `deleteSelectedBackspace` both invoke `onDeleteSelected`.
+    pub fn default_bindings() -> Vec<Self> {
+        [
+            ("playPause", "Space"),
+            ("focusSearch", "Cmd+F"),
+            ("clearSelection", "Escape"),
+            ("selectAll", "Cmd+A"),
+            ("openSettings", "Cmd+,"),
+            ("newPlaylist", "Cmd+N"),
+            ("newFolder", "Cmd+Shift+N"),
+            ("import", "Cmd+L"),
+            ("quickExport", "Cmd+E"),
+            ("jumpToPlayingTrack", "Cmd+J"),
+            ("deleteSelected", "Delete"),
+            ("deleteSelectedBackspace", "Backspace"),
+            ("playSelected", "Enter"),
+            ("seekBackward", "Left"),
+            ("seekForward", "Right"),
+            ("fineSeekBackward", "Cmd+Left"),
+            ("fineSeekForward", "Cmd+Right"),
+            ("previousTrack", "Shift+Left"),
+            ("nextTrack", "Shift+Right"),
+            ("volumeUp", "Up"),
+            ("volumeDown", "Down"),
+            ("toggleMute", "M"),
+            ("selectPreviousTrack", "Cmd+Up"),
+            ("selectNextTrack", "Cmd+Down"),
+        ]
+        .into_iter()
+        .map(|(action, binding)| Self {
+            action: action.to_string(),
+            binding: binding.to_string(),
+        })
+        .collect()
+    }
+}
+
+fn canonical_shortcut_key(token: &str) -> Option<String> {
+    let named = match token.to_ascii_lowercase().as_str() {
+        "space" | "spacebar" => "Space",
+        "escape" | "esc" => "Escape",
+        "enter" | "return" => "Enter",
+        "delete" => "Delete",
+        "backspace" => "Backspace",
+        "tab" => "Tab",
+        "left" | "arrowleft" => "Left",
+        "right" | "arrowright" => "Right",
+        "up" | "arrowup" => "Up",
+        "down" | "arrowdown" => "Down",
+        "home" => "Home",
+        "end" => "End",
+        "pageup" => "PageUp",
+        "pagedown" => "PageDown",
+        "plus" => "Plus",
+        _ => "",
+    };
+    if !named.is_empty() {
+        return Some(named.to_string());
+    }
+    let mut chars = token.chars();
+    let ch = chars.next()?;
+    if chars.next().is_some() {
+        return None;
+    }
+    if ch.is_ascii_alphanumeric() {
+        return Some(ch.to_ascii_uppercase().to_string());
+    }
+    if matches!(
+        ch,
+        ',' | '.' | '/' | ';' | '\'' | '[' | ']' | '\\' | '-' | '=' | '`'
+    ) {
+        return Some(ch.to_string());
+    }
+    None
+}
+
+/// Parses a binding string into its canonical form (`ctrl+shift+arrowleft` -> `Cmd+Shift+Left`).
+/// Returns None for empty, whitespace-containing, malformed or modifier-only bindings.
+pub fn canonical_shortcut_binding(raw: &str) -> Option<String> {
+    if raw.is_empty() || raw.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let tokens: Vec<&str> = raw.split('+').collect();
+    if tokens.iter().any(|t| t.is_empty()) {
+        return None;
+    }
+    let (key_token, modifier_tokens) = tokens.split_last()?;
+    let key = canonical_shortcut_key(key_token)?;
+    let mut cmd = false;
+    let mut alt = false;
+    let mut shift = false;
+    for token in modifier_tokens {
+        match token.to_ascii_lowercase().as_str() {
+            "cmd" | "command" | "meta" | "ctrl" | "control" if !cmd => cmd = true,
+            "alt" | "option" if !alt => alt = true,
+            "shift" if !shift => shift = true,
+            _ => return None,
+        }
+    }
+    let mut canonical = String::new();
+    if cmd {
+        canonical.push_str("Cmd+");
+    }
+    if alt {
+        canonical.push_str("Alt+");
+    }
+    if shift {
+        canonical.push_str("Shift+");
+    }
+    canonical.push_str(&key);
+    Some(canonical)
+}
+
+/// Rejects empty/malformed bindings and duplicate key combinations (S4).
+pub fn validate_shortcuts(bindings: &[ShortcutBinding]) -> std::result::Result<(), String> {
+    let mut seen = std::collections::HashSet::new();
+    for entry in bindings {
+        let combination = canonical_shortcut_binding(&entry.binding).ok_or_else(|| {
+            format!(
+                "invalid shortcut binding '{}' for action '{}'",
+                entry.binding, entry.action
+            )
+        })?;
+        if !seen.insert(combination.clone()) {
+            return Err(format!(
+                "duplicate shortcut binding '{combination}' for action '{}'",
+                entry.action
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Storage keys for the optional duplicate-matching criteria (S3-S5). Raw values live in
 /// the generic `settings` table, so validation lives alongside the DTO that exposes them.
 pub const DUPLICATE_DURATION_ENABLED_KEY: &str = "duplicate_duration_enabled";
@@ -593,6 +742,8 @@ pub struct AppSettings {
     pub tagger_providers_enabled: HashMap<String, bool>,
     /// Device-local list of context-menu search engines (defaults plus user-added ones).
     pub search_engines: Vec<SearchEngineConfig>,
+    /// Device-local configurable global shortcut bindings (defaults for every hook action).
+    pub shortcuts: Vec<ShortcutBinding>,
 }
 
 impl Default for AppSettings {
@@ -636,6 +787,7 @@ impl Default for AppSettings {
             duplicate_similarity_threshold: 85,
             tagger_providers_enabled: HashMap::new(),
             search_engines: SearchEngineConfig::default_engines(),
+            shortcuts: ShortcutBinding::default_bindings(),
         }
     }
 }
@@ -675,6 +827,40 @@ mod tests {
             "Unknown library organization: techno"
         );
         assert!("genre ".parse::<LibraryOrganization>().is_err());
+    }
+
+    #[test]
+    fn default_shortcuts_cover_every_hook_action_with_the_current_keys() {
+        let defaults = serde_json::to_value(AppSettings::default()).unwrap();
+        assert_eq!(
+            defaults["shortcuts"],
+            serde_json::json!([
+                { "action": "playPause", "binding": "Space" },
+                { "action": "focusSearch", "binding": "Cmd+F" },
+                { "action": "clearSelection", "binding": "Escape" },
+                { "action": "selectAll", "binding": "Cmd+A" },
+                { "action": "openSettings", "binding": "Cmd+," },
+                { "action": "newPlaylist", "binding": "Cmd+N" },
+                { "action": "newFolder", "binding": "Cmd+Shift+N" },
+                { "action": "import", "binding": "Cmd+L" },
+                { "action": "quickExport", "binding": "Cmd+E" },
+                { "action": "jumpToPlayingTrack", "binding": "Cmd+J" },
+                { "action": "deleteSelected", "binding": "Delete" },
+                { "action": "deleteSelectedBackspace", "binding": "Backspace" },
+                { "action": "playSelected", "binding": "Enter" },
+                { "action": "seekBackward", "binding": "Left" },
+                { "action": "seekForward", "binding": "Right" },
+                { "action": "fineSeekBackward", "binding": "Cmd+Left" },
+                { "action": "fineSeekForward", "binding": "Cmd+Right" },
+                { "action": "previousTrack", "binding": "Shift+Left" },
+                { "action": "nextTrack", "binding": "Shift+Right" },
+                { "action": "volumeUp", "binding": "Up" },
+                { "action": "volumeDown", "binding": "Down" },
+                { "action": "toggleMute", "binding": "M" },
+                { "action": "selectPreviousTrack", "binding": "Cmd+Up" },
+                { "action": "selectNextTrack", "binding": "Cmd+Down" },
+            ])
+        );
     }
 
     #[test]

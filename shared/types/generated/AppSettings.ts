@@ -9,6 +9,7 @@ import type { KeyNotationFormat } from './KeyNotationFormat'
 import type { Language } from './Language'
 import type { LibraryOrganization } from './LibraryOrganization'
 import type { SearchEngineConfig } from './SearchEngineConfig'
+import type { ShortcutBinding } from './ShortcutBinding'
 import type { Theme } from './Theme'
 import type { TracklistColumnPref } from './TracklistColumnPref'
 
@@ -91,4 +92,8 @@ export type AppSettings = {
 	 * Device-local list of context-menu search engines (defaults plus user-added ones).
 	 */
 	searchEngines: Array<SearchEngineConfig>
+	/**
+	 * Device-local configurable global shortcut bindings (defaults for every hook action).
+	 */
+	shortcuts: Array<ShortcutBinding>
 }

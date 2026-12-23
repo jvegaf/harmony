@@ -15,6 +15,7 @@ import type {
 	AutoFollowOnImport,
 	TracklistColumnPref,
 	SearchEngineConfig,
+	ShortcutBinding,
 } from '../types'
 import * as settingsApi from '../api/settings'
 import { defaultTracklistColumns, normalizeTracklistColumns } from '../utils/tracklistColumns'
@@ -77,6 +78,8 @@ interface SettingsState {
 	duplicateSimilarityThreshold: number
 	/** Device-local context-menu search engines (defaults plus user-added ones). */
 	searchEngines: SearchEngineConfig[]
+	/** Device-local configurable global shortcut bindings (defaults for every hook action). */
+	shortcuts: ShortcutBinding[]
 	loading: boolean
 	error: string | null
 }
@@ -121,6 +124,7 @@ const initialState: SettingsState = {
 	duplicateDurationToleranceSecs: 2,
 	duplicateSimilarityThreshold: 85,
 	searchEngines: [],
+	shortcuts: defaultShortcutBindings(),
 	loading: false,
 	error: null,
 }
@@ -141,6 +145,172 @@ function getSystemTheme(): 'light' | 'dark' {
 /** Rust `HarmonyError` rejections surface as plain strings; mirror the collection-store unwrap. */
 function errMsg(error: unknown, fallback: string): string {
 	return typeof error === 'string' ? error : error instanceof Error ? error.message : fallback
+}
+
+// =============================================================================
+// Shortcut binding format and shared helpers (T3 hook, T4 UI)
+// =============================================================================
+
+/**
+ * A binding is a canonical `Modifiers+Key` string with modifiers ordered `Cmd`, `Alt`, `Shift`
+ * (`Cmd` = Meta on macOS, Control elsewhere) and no whitespace: `M`, `Space`, `Cmd+Left`,
+ * `Shift+Right`, `Cmd+Shift+N`, `Cmd+,`. Parse accepts common aliases (`ctrl`, `arrowleft`, `esc`)
+ * and normalizes letter case; the canonical string is the identity for duplicate detection.
+ */
+export interface ParsedShortcutBinding {
+	cmd: boolean
+	alt: boolean
+	shift: boolean
+	key: string
+}
+
+/** Minimal KeyboardEvent shape consumed by `bindingFromKeyEvent` / `shortcutMatchesEvent`. */
+export interface ShortcutKeyEvent {
+	key: string
+	code?: string
+	ctrlKey?: boolean
+	metaKey?: boolean
+	altKey?: boolean
+	shiftKey?: boolean
+}
+
+const SHORTCUT_MODIFIER_ALIASES: Record<string, keyof Omit<ParsedShortcutBinding, 'key'>> = {
+	cmd: 'cmd',
+	command: 'cmd',
+	meta: 'cmd',
+	ctrl: 'cmd',
+	control: 'cmd',
+	alt: 'alt',
+	option: 'alt',
+	shift: 'shift',
+}
+
+const SHORTCUT_NAMED_KEYS: Record<string, string> = {
+	space: 'Space',
+	spacebar: 'Space',
+	escape: 'Escape',
+	esc: 'Escape',
+	enter: 'Enter',
+	return: 'Enter',
+	delete: 'Delete',
+	backspace: 'Backspace',
+	tab: 'Tab',
+	left: 'Left',
+	arrowleft: 'Left',
+	right: 'Right',
+	arrowright: 'Right',
+	up: 'Up',
+	arrowup: 'Up',
+	down: 'Down',
+	arrowdown: 'Down',
+	home: 'Home',
+	end: 'End',
+	pageup: 'PageUp',
+	pagedown: 'PageDown',
+	plus: 'Plus',
+}
+
+const SHORTCUT_SINGLE_PUNCTUATION = new Set([',', '.', '/', ';', "'", '[', ']', '\\', '-', '=', '`'])
+const SHORTCUT_BARE_MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'Command', 'Cmd', 'Option'])
+
+function canonicalShortcutKey(token: string): string | null {
+	const named = SHORTCUT_NAMED_KEYS[token.toLowerCase()]
+	if (named) return named
+	if (token.length === 1) {
+		const ch = token
+		if (/[a-z0-9]/i.test(ch)) return ch.toUpperCase()
+		if (SHORTCUT_SINGLE_PUNCTUATION.has(ch)) return ch
+	}
+	return null
+}
+
+/** Parses a binding string into canonical parts, or null when empty or malformed. */
+export function parseShortcutBinding(raw: string): ParsedShortcutBinding | null {
+	if (!raw || /\s/.test(raw)) return null
+	const tokens = raw.split('+')
+	if (tokens.some((t) => !t)) return null
+	const key = canonicalShortcutKey(tokens[tokens.length - 1])
+	if (!key) return null
+	const parts: ParsedShortcutBinding = { cmd: false, alt: false, shift: false, key }
+	for (const token of tokens.slice(0, -1)) {
+		const modifier = SHORTCUT_MODIFIER_ALIASES[token.toLowerCase()]
+		if (!modifier || parts[modifier]) return null
+		parts[modifier] = true
+	}
+	return parts
+}
+
+/** Formats canonical parts back into a binding string. */
+export function formatShortcutBinding(parts: ParsedShortcutBinding): string {
+	let prefix = ''
+	if (parts.cmd) prefix += 'Cmd+'
+	if (parts.alt) prefix += 'Alt+'
+	if (parts.shift) prefix += 'Shift+'
+	return prefix + parts.key
+}
+
+/** Formats a captured KeyboardEvent-like object into a canonical binding; null for bare modifiers. */
+export function bindingFromKeyEvent(event: ShortcutKeyEvent): string | null {
+	if (SHORTCUT_BARE_MODIFIER_KEYS.has(event.key)) return null
+	const key =
+		event.code === 'Space' || event.key === ' ' ? 'Space' : event.key === '+' ? 'Plus' : canonicalShortcutKey(event.key)
+	if (!key) return null
+	return formatShortcutBinding({
+		cmd: Boolean(event.metaKey || event.ctrlKey),
+		alt: Boolean(event.altKey),
+		shift: Boolean(event.shiftKey),
+		key,
+	})
+}
+
+/** True when the event matches the exact key and modifier combination of `binding`. */
+export function shortcutMatchesEvent(binding: string, event: ShortcutKeyEvent): boolean {
+	const parsed = parseShortcutBinding(binding)
+	if (!parsed) return false
+	return bindingFromKeyEvent(event) === formatShortcutBinding(parsed)
+}
+
+/** Human-readable reason why a list cannot be saved, or null when all bindings are valid and unique. */
+export function validateShortcutBindings(bindings: ShortcutBinding[]): string | null {
+	const seen = new Set<string>()
+	for (const { action, binding } of bindings) {
+		const parsed = parseShortcutBinding(binding)
+		if (!parsed) return `Invalid shortcut binding '${binding}' for action '${action}'`
+		const combination = formatShortcutBinding(parsed)
+		if (seen.has(combination)) return `Duplicate shortcut binding '${combination}' for action '${action}'`
+		seen.add(combination)
+	}
+	return null
+}
+
+/** Mirrors `ShortcutBinding::default_bindings()` in `harmony-domain/src/settings.rs`. */
+export function defaultShortcutBindings(): ShortcutBinding[] {
+	return [
+		{ action: 'playPause', binding: 'Space' },
+		{ action: 'focusSearch', binding: 'Cmd+F' },
+		{ action: 'clearSelection', binding: 'Escape' },
+		{ action: 'selectAll', binding: 'Cmd+A' },
+		{ action: 'openSettings', binding: 'Cmd+,' },
+		{ action: 'newPlaylist', binding: 'Cmd+N' },
+		{ action: 'newFolder', binding: 'Cmd+Shift+N' },
+		{ action: 'import', binding: 'Cmd+L' },
+		{ action: 'quickExport', binding: 'Cmd+E' },
+		{ action: 'jumpToPlayingTrack', binding: 'Cmd+J' },
+		{ action: 'deleteSelected', binding: 'Delete' },
+		{ action: 'deleteSelectedBackspace', binding: 'Backspace' },
+		{ action: 'playSelected', binding: 'Enter' },
+		{ action: 'seekBackward', binding: 'Left' },
+		{ action: 'seekForward', binding: 'Right' },
+		{ action: 'fineSeekBackward', binding: 'Cmd+Left' },
+		{ action: 'fineSeekForward', binding: 'Cmd+Right' },
+		{ action: 'previousTrack', binding: 'Shift+Left' },
+		{ action: 'nextTrack', binding: 'Shift+Right' },
+		{ action: 'volumeUp', binding: 'Up' },
+		{ action: 'volumeDown', binding: 'Down' },
+		{ action: 'toggleMute', binding: 'M' },
+		{ action: 'selectPreviousTrack', binding: 'Cmd+Up' },
+		{ action: 'selectNextTrack', binding: 'Cmd+Down' },
+	]
 }
 
 function createSettingsStore() {
@@ -353,6 +523,7 @@ function createSettingsStore() {
 					duplicateDurationToleranceSecs: settings.duplicateDurationToleranceSecs ?? 2,
 					duplicateSimilarityThreshold: settings.duplicateSimilarityThreshold ?? 85,
 					searchEngines: settings.searchEngines ?? [],
+					shortcuts: settings.shortcuts ?? defaultShortcutBindings(),
 					resolvedTheme,
 					loading: false,
 				}))
@@ -771,6 +942,25 @@ function createSettingsStore() {
 			}
 		},
 
+		/** Persist configurable shortcut bindings (S2, S4); rolls back and notifies on failure. */
+		async setShortcuts(bindings: ShortcutBinding[]): Promise<boolean> {
+			const validationError = validateShortcutBindings(bindings)
+			if (validationError) {
+				toastStore.error(validationError)
+				return false
+			}
+			const previous = get({ subscribe }).shortcuts
+			update((s) => ({ ...s, shortcuts: bindings }))
+			try {
+				await settingsApi.setSetting('shortcuts', JSON.stringify(bindings))
+				return true
+			} catch (error) {
+				update((s) => ({ ...s, shortcuts: previous }))
+				toastStore.error(errMsg(error, 'Failed to save shortcut bindings'))
+				return false
+			}
+		},
+
 		/**
 		 * Refresh the list of available audio devices
 		 */
@@ -1000,3 +1190,5 @@ export const duplicateDurationToleranceSecs = derived(settingsStore, ($s) => $s.
 export const duplicateSimilarityThreshold = derived(settingsStore, ($s) => $s.duplicateSimilarityThreshold)
 
 export const searchEngines = derived(settingsStore, ($s) => $s.searchEngines)
+
+export const shortcuts = derived(settingsStore, ($s) => $s.shortcuts)
