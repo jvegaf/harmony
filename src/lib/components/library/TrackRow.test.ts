@@ -105,7 +105,7 @@ describe('TrackRow waveform column', () => {
 		})
 
 		const waveformCell = cells(container).waveform
-		expect(waveformCell).toHaveAttribute('data-waveform-cell')
+		expect(waveformCell.hasAttribute('data-waveform-cell')).toBe(true)
 		expect(waveformCell.querySelector('[data-waveform-bars]')).not.toBeNull()
 	})
 
@@ -113,7 +113,7 @@ describe('TrackRow waveform column', () => {
 		const { container } = render(TrackRow, { props: { track: makeTrack({ waveform_data: null }) } })
 
 		const waveformCell = cells(container).waveform
-		expect(waveformCell).toHaveAttribute('data-waveform-cell')
+		expect(waveformCell.hasAttribute('data-waveform-cell')).toBe(true)
 		expect(waveformCell.querySelector('[data-waveform-placeholder]')).not.toBeNull()
 	})
 })
