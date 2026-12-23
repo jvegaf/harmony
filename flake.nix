@@ -49,6 +49,7 @@
           name = "harmony-dev";
           packages = with pkgs; [
             pkg-config
+            patchelf
             glib
             gtk3
             webkitgtk_4_1
