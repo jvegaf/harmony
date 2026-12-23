@@ -2,17 +2,19 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
 use harmony_ports::AnalysisRepository;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use stratum_dsp::{analyze_audio, AnalysisConfig};
-use symphonia::core::audio::SampleBuffer;
+use symphonia::core::audio::{SampleBuffer, SignalSpec};
 use symphonia::core::codecs::DecoderOptions;
 use symphonia::core::formats::FormatOptions;
 use symphonia::core::io::MediaSourceStream;
@@ -232,10 +234,367 @@ pub fn compute_peaks(samples: &[f32], bucket_count: usize) -> Vec<u8> {
         }
     }
 
+    peaks.into_iter().map(quantize_peak).collect()
+}
+
+/// Quantize one raw peak to the stored u8 range (0..=255), clamping instead of wrapping.
+fn quantize_peak(peak: f32) -> u8 {
+    (peak.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+/// Mono frames accumulated into one block maximum by the streaming waveform pass.
+///
+/// Block maxima are the bounded-memory fallback used only when the decoder cannot
+/// report the total frame count up front: a 10-minute 44.1 kHz track keeps ~26k f32
+/// (~100 KiB) instead of the ~100 MiB full sample buffer.
+const WAVEFORM_BLOCK_FRAMES: usize = 1024;
+
+/// Peaks produced by [`WaveformAccumulator::finish`], plus the counters the metrics
+/// line reports.
+struct WaveformPeaks {
+    peaks: Vec<u8>,
+    frames: u64,
+    blocks: usize,
+}
+
+/// Streaming reduction of decoded mono samples to shallow waveform peaks.
+///
+/// Two reductions run side by side over one pass:
+/// - exact `bucket_count` buckets while the total frame count is known before decoding
+///   (the common case, matching [`compute_peaks`] exactly);
+/// - fixed-size block maxima as a bounded-memory fallback for formats that do not
+///   report a length, resampled to `bucket_count` buckets afterwards.
+///
+/// Memory is `O(bucket_count + frames / WAVEFORM_BLOCK_FRAMES)`: the full track is
+/// never retained.
+struct WaveformAccumulator {
+    bucket_count: usize,
+    expected_frames: Option<u64>,
+    /// `boundaries[b]` is the first frame index assigned to bucket `b`
+    /// (`ceil(b * expected / bucket_count)`); empty when the length is unknown.
+    boundaries: Vec<u64>,
+    bucket: usize,
+    buckets: Vec<f32>,
+    blocks: Vec<f32>,
+    block_max: f32,
+    block_fill: usize,
+    frames: u64,
+}
+
+impl WaveformAccumulator {
+    fn new(bucket_count: usize, expected_frames: Option<u64>) -> Self {
+        let boundaries = match expected_frames {
+            Some(total) if total > 0 && bucket_count > 0 => (0..=bucket_count)
+                .map(|index| (index as u64 * total).div_ceil(bucket_count as u64))
+                .collect(),
+            _ => Vec::new(),
+        };
+        Self {
+            bucket_count,
+            expected_frames,
+            boundaries,
+            bucket: 0,
+            buckets: vec![0.0; bucket_count],
+            blocks: Vec::new(),
+            block_max: 0.0,
+            block_fill: 0,
+            frames: 0,
+        }
+    }
+
+    /// Fold one mono sample into both reductions. NaN contributes nothing (as in
+    /// [`compute_peaks`]); infinities clamp only at quantization time.
+    fn push(&mut self, sample: f32) {
+        let amplitude = sample.abs();
+        if !amplitude.is_nan() {
+            if !self.boundaries.is_empty() {
+                // `bucket` only moves forward, so the whole track costs at most
+                // `bucket_count` boundary advances.
+                while self.bucket + 1 < self.bucket_count
+                    && self.frames >= self.boundaries[self.bucket + 1]
+                {
+                    self.bucket += 1;
+                }
+                self.buckets[self.bucket] = self.buckets[self.bucket].max(amplitude);
+            }
+            self.block_max = self.block_max.max(amplitude);
+        }
+
+        self.frames += 1;
+        self.block_fill += 1;
+        if self.block_fill == WAVEFORM_BLOCK_FRAMES {
+            self.blocks.push(self.block_max);
+            self.block_max = 0.0;
+            self.block_fill = 0;
+        }
+    }
+
+    /// Close the last partial block and quantize: exact buckets when the decoded
+    /// length matched the reported one, block resampling otherwise. No audio means no
+    /// waveform (callers must not persist a fake all-zero one).
+    fn finish(mut self) -> WaveformPeaks {
+        if self.block_fill > 0 {
+            self.blocks.push(self.block_max);
+        }
+        let blocks = self.blocks.len();
+        let exact = self
+            .expected_frames
+            .is_some_and(|expected| expected == self.frames);
+        let raw = if self.frames == 0 || self.bucket_count == 0 {
+            Vec::new()
+        } else if exact {
+            self.buckets
+        } else {
+            resample_block_maxima(
+                &self.blocks,
+                WAVEFORM_BLOCK_FRAMES,
+                self.frames,
+                self.bucket_count,
+            )
+        };
+
+        WaveformPeaks {
+            peaks: raw.into_iter().map(quantize_peak).collect(),
+            frames: self.frames,
+            blocks,
+        }
+    }
+}
+
+/// Spread fixed-size block maxima over the buckets they overlap.
+///
+/// Used only when the total frame count was not known while decoding, so a block that
+/// straddles a bucket boundary contributes to both neighbours: no bucket is left empty
+/// and the error is bounded by one block.
+fn resample_block_maxima(
+    blocks: &[f32],
+    block_frames: usize,
+    total_frames: u64,
+    bucket_count: usize,
+) -> Vec<f32> {
+    let mut peaks = vec![0f32; bucket_count];
+    if blocks.is_empty() || block_frames == 0 || total_frames == 0 || bucket_count == 0 {
+        return peaks;
+    }
+
+    let block_frames = block_frames as u64;
+    let bucket_count_u64 = bucket_count as u64;
+    for (index, &block_peak) in blocks.iter().enumerate() {
+        let start = index as u64 * block_frames;
+        if start >= total_frames {
+            break;
+        }
+        let end = start.saturating_add(block_frames).min(total_frames);
+        let first = (start * bucket_count_u64 / total_frames) as usize;
+        let last = ((end - 1) * bucket_count_u64 / total_frames) as usize;
+        for bucket in first..=last.min(bucket_count - 1) {
+            peaks[bucket] = peaks[bucket].max(block_peak);
+        }
+    }
     peaks
-        .into_iter()
-        .map(|peak| (peak.clamp(0.0, 1.0) * 255.0).round() as u8)
-        .collect()
+}
+
+/// Outcome of one track's waveform extraction, as reported by the metrics line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WaveformStatus {
+    Computed,
+    Skipped,
+    Failed,
+}
+
+impl WaveformStatus {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Computed => "computed",
+            Self::Skipped => "skipped",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// Flatten an error into one key=value-safe token: whitespace becomes `_` and long
+/// messages are truncated so a profile line always stays a single readable line.
+fn compact_reason(reason: &str) -> String {
+    const MAX_CHARS: usize = 80;
+
+    let joined = reason.split_whitespace().collect::<Vec<_>>().join("_");
+    if joined.chars().count() > MAX_CHARS {
+        let truncated: String = joined.chars().take(MAX_CHARS).collect();
+        format!("{truncated}...")
+    } else {
+        joined
+    }
+}
+
+/// Timing and parameter metrics for one track's waveform extraction.
+#[derive(Debug, Clone)]
+struct WaveformTrackMetrics {
+    track_id: String,
+    status: WaveformStatus,
+    reason: Option<String>,
+    total: Duration,
+    decode: Duration,
+    finish: Duration,
+    frames: u64,
+    sample_rate: u32,
+    channels: usize,
+    file_bytes: u64,
+    buckets: usize,
+    blocks: usize,
+    peak_max: u8,
+}
+
+impl WaveformTrackMetrics {
+    fn new(track_id: &str, status: WaveformStatus) -> Self {
+        Self {
+            track_id: track_id.to_string(),
+            status,
+            reason: None,
+            total: Duration::ZERO,
+            decode: Duration::ZERO,
+            finish: Duration::ZERO,
+            frames: 0,
+            sample_rate: 0,
+            channels: 0,
+            file_bytes: 0,
+            buckets: 0,
+            blocks: 0,
+            peak_max: 0,
+        }
+    }
+
+    fn duration_ms(&self) -> u64 {
+        if self.sample_rate == 0 {
+            0
+        } else {
+            self.frames * 1000 / u64::from(self.sample_rate)
+        }
+    }
+
+    /// One compact key=value log line: computed tracks carry the full timing and
+    /// parameter set, skipped or failed tracks stay short but always say why.
+    fn line(&self) -> String {
+        match self.status {
+            WaveformStatus::Computed => format!(
+                "waveform profile: track={} status=computed total_ms={} decode_ms={} finish_ms={} frames={} sample_rate={} channels={} file_bytes={} buckets={} blocks={} peak_max={} duration_ms={}",
+                self.track_id,
+                self.total.as_millis(),
+                self.decode.as_millis(),
+                self.finish.as_millis(),
+                self.frames,
+                self.sample_rate,
+                self.channels,
+                self.file_bytes,
+                self.buckets,
+                self.blocks,
+                self.peak_max,
+                self.duration_ms(),
+            ),
+            _ => format!(
+                "waveform profile: track={} status={} reason={} total_ms={}",
+                self.track_id,
+                self.status.as_str(),
+                self.reason
+                    .as_deref()
+                    .filter(|reason| !reason.is_empty())
+                    .unwrap_or("unknown"),
+                self.total.as_millis(),
+            ),
+        }
+    }
+}
+
+/// Aggregate counts and timings for one `compute_track_waveforms` batch.
+#[derive(Debug)]
+struct WaveformBatchSummary {
+    requested: usize,
+    computed: usize,
+    skipped: usize,
+    failed: usize,
+    concurrency: usize,
+    total: Duration,
+    computed_total_ms: u64,
+    max_ms: u64,
+}
+
+impl WaveformBatchSummary {
+    fn new(requested: usize, concurrency: usize) -> Self {
+        Self {
+            requested,
+            computed: 0,
+            skipped: 0,
+            failed: 0,
+            concurrency,
+            total: Duration::ZERO,
+            computed_total_ms: 0,
+            max_ms: 0,
+        }
+    }
+
+    fn record(&mut self, metrics: &WaveformTrackMetrics) {
+        match metrics.status {
+            WaveformStatus::Computed => {
+                self.computed += 1;
+                let elapsed = metrics.total.as_millis() as u64;
+                self.computed_total_ms += elapsed;
+                self.max_ms = self.max_ms.max(elapsed);
+            }
+            WaveformStatus::Skipped => self.skipped += 1,
+            WaveformStatus::Failed => self.failed += 1,
+        }
+    }
+
+    /// Average extraction time over computed tracks only: skips and failures never
+    /// dilute what the decode actually cost.
+    fn avg_ms(&self) -> u64 {
+        if self.computed == 0 {
+            0
+        } else {
+            self.computed_total_ms / self.computed as u64
+        }
+    }
+
+    fn line(&self) -> String {
+        format!(
+            "waveform summary: requested={} computed={} skipped={} failed={} total_ms={} avg_ms={} max_ms={} concurrency={}",
+            self.requested,
+            self.computed,
+            self.skipped,
+            self.failed,
+            self.total.as_millis(),
+            self.avg_ms(),
+            self.max_ms,
+            self.concurrency,
+        )
+    }
+}
+
+/// One track's batch contribution: the track to return (if any) and its metrics.
+struct WaveformTrackOutcome {
+    track: Option<Track>,
+    metrics: WaveformTrackMetrics,
+}
+
+/// Format, decoder and stream parameters shared by the full-buffer analysis decode and
+/// the bounded-memory waveform decode.
+struct OpenedAudio {
+    format: Box<dyn symphonia::core::formats::FormatReader>,
+    decoder: Box<dyn symphonia::core::codecs::Decoder>,
+    track_id: u32,
+    sample_rate: u32,
+    channels: usize,
+    total_frames: Option<u64>,
+}
+
+/// Timings and parameters from the streaming waveform decode.
+#[derive(Debug, Clone, Copy, Default)]
+struct WaveformDecodeStats {
+    frames: u64,
+    blocks: usize,
+    sample_rate: u32,
+    channels: usize,
+    decode: Duration,
+    finish: Duration,
 }
 
 #[derive(Clone)]
@@ -675,40 +1034,14 @@ impl AnalysisService {
         path: &Path,
         cancel_token: &CancellationToken,
     ) -> Result<(Vec<f32>, u32)> {
-        let file = File::open(path).map_err(|e| HarmonyError::Analysis(e.to_string()))?;
-        let mss = MediaSourceStream::new(Box::new(file), Default::default());
-
-        let mut hint = Hint::new();
-        if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-            hint.with_extension(ext);
-        }
-
-        let format_opts = FormatOptions::default();
-        let metadata_opts = MetadataOptions::default();
-        let decoder_opts = DecoderOptions::default();
-
-        let probed = symphonia::default::get_probe()
-            .format(&hint, mss, &format_opts, &metadata_opts)
-            .map_err(|e| HarmonyError::Analysis(format!("Failed to probe audio: {e}")))?;
-
-        let mut format = probed.format;
-
-        let track = format
-            .default_track()
-            .ok_or_else(|| HarmonyError::Analysis("No audio track found".to_string()))?;
-
-        let sample_rate = track
-            .codec_params
-            .sample_rate
-            .ok_or_else(|| HarmonyError::Analysis("Unknown sample rate".to_string()))?;
-
-        let channels = track.codec_params.channels.map(|c| c.count()).unwrap_or(2);
-
-        let track_id = track.id;
-
-        let mut decoder = symphonia::default::get_codecs()
-            .make(&track.codec_params, &decoder_opts)
-            .map_err(|e| HarmonyError::Analysis(format!("Failed to create decoder: {e}")))?;
+        let OpenedAudio {
+            mut format,
+            mut decoder,
+            track_id,
+            sample_rate,
+            channels,
+            ..
+        } = Self::open_audio_decoder(path)?;
 
         let mut samples: Vec<f32> = Vec::new();
         let mut packet_count: u32 = 0;
@@ -766,16 +1099,174 @@ impl AnalysisService {
         Ok((samples, sample_rate))
     }
 
-    /// Decode a file and reduce it to shallow peaks.
+    /// Open a file, probe its container and build the decoder for its default track.
+    fn open_audio_decoder(path: &Path) -> Result<OpenedAudio> {
+        let file = File::open(path).map_err(|e| HarmonyError::Analysis(e.to_string()))?;
+        let mss = MediaSourceStream::new(Box::new(file), Default::default());
+
+        let mut hint = Hint::new();
+        if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+            hint.with_extension(ext);
+        }
+
+        let probed = symphonia::default::get_probe()
+            .format(
+                &hint,
+                mss,
+                &FormatOptions::default(),
+                &MetadataOptions::default(),
+            )
+            .map_err(|e| HarmonyError::Analysis(format!("Failed to probe audio: {e}")))?;
+
+        let format = probed.format;
+        let track = format
+            .default_track()
+            .ok_or_else(|| HarmonyError::Analysis("No audio track found".to_string()))?;
+
+        let sample_rate = track
+            .codec_params
+            .sample_rate
+            .ok_or_else(|| HarmonyError::Analysis("Unknown sample rate".to_string()))?;
+        let channels = track.codec_params.channels.map(|c| c.count()).unwrap_or(2);
+        let total_frames = track.codec_params.n_frames;
+        let track_id = track.id;
+        let decoder = symphonia::default::get_codecs()
+            .make(&track.codec_params, &DecoderOptions::default())
+            .map_err(|e| HarmonyError::Analysis(format!("Failed to create decoder: {e}")))?;
+
+        Ok(OpenedAudio {
+            format,
+            decoder,
+            track_id,
+            sample_rate,
+            channels,
+            total_frames,
+        })
+    }
+
+    /// Reuse one [`SampleBuffer`] across packets while the decoded signal spec and frame
+    /// count still fit, so a stream does not allocate a fresh buffer per packet.
+    fn reusable_sample_buffer<'a>(
+        slot: &'a mut Option<(SignalSpec, SampleBuffer<f32>)>,
+        spec: SignalSpec,
+        frames: usize,
+    ) -> &'a mut SampleBuffer<f32> {
+        let reusable = slot.as_ref().is_some_and(|(cached_spec, buffer)| {
+            *cached_spec == spec && buffer.capacity() >= frames * spec.channels.count()
+        });
+        if !reusable {
+            *slot = Some((spec, SampleBuffer::new(frames as u64, spec)));
+        }
+        &mut slot.as_mut().expect("sample buffer was just filled").1
+    }
+
+    /// Feed interleaved f32 samples to the accumulator, converting to mono exactly like
+    /// the full-buffer decode (average of the channels).
+    fn push_interleaved_mono(
+        accumulator: &mut WaveformAccumulator,
+        samples: &[f32],
+        channels: usize,
+    ) {
+        match channels {
+            1 => samples.iter().for_each(|&sample| accumulator.push(sample)),
+            2 => samples.chunks(2).for_each(|frame| {
+                let mono = match frame {
+                    [left, right] => (*left + *right) / 2.0,
+                    [only] => *only / 2.0,
+                    _ => unreachable!("chunks(2) yields one or two samples"),
+                };
+                accumulator.push(mono);
+            }),
+            _ => samples
+                .chunks(channels)
+                .for_each(|frame| accumulator.push(frame.iter().sum::<f32>() / channels as f32)),
+        }
+    }
+
+    /// Decode a file once and reduce it to shallow peaks without ever holding the whole
+    /// track: `O(bucket_count + frames / WAVEFORM_BLOCK_FRAMES)` memory.
     ///
     /// Deliberately does NOT call `stratum_dsp::analyze_audio`: a waveform only needs the
-    /// amplitude envelope, so the expensive BPM/key DSP is skipped entirely.
-    fn extract_waveform_peaks(path: &Path, cancel_token: &CancellationToken) -> Result<Vec<u8>> {
-        let (samples, _sample_rate) = Self::decode_audio_with_cancellation(path, cancel_token)?;
+    /// amplitude envelope, so the expensive BPM/key DSP is skipped entirely. Cancellation
+    /// keeps the same 100-packet cadence as the full decode.
+    fn extract_waveform_peaks(
+        path: &Path,
+        cancel_token: &CancellationToken,
+    ) -> Result<(Vec<u8>, WaveformDecodeStats)> {
+        let OpenedAudio {
+            mut format,
+            mut decoder,
+            track_id,
+            sample_rate,
+            channels,
+            total_frames,
+        } = Self::open_audio_decoder(path)?;
+
+        let mut accumulator = WaveformAccumulator::new(WAVEFORM_BUCKET_COUNT, total_frames);
+        let mut sample_buffer: Option<(SignalSpec, SampleBuffer<f32>)> = None;
+        let mut packet_count: u32 = 0;
+        let decode_started = Instant::now();
+
+        loop {
+            // Same 100-packet cancellation cadence as the full-buffer decode.
+            packet_count += 1;
+            if packet_count.is_multiple_of(100) && cancel_token.is_cancelled() {
+                return Err(HarmonyError::Analysis("Cancelled".to_string()));
+            }
+
+            let packet = match format.next_packet() {
+                Ok(packet) => packet,
+                Err(symphonia::core::errors::Error::IoError(ref e))
+                    if e.kind() == std::io::ErrorKind::UnexpectedEof =>
+                {
+                    break;
+                }
+                Err(e) => {
+                    log::warn!("Error reading packet: {e}");
+                    break;
+                }
+            };
+
+            // Skip packets from other tracks
+            if packet.track_id() != track_id {
+                continue;
+            }
+
+            let decoded = match decoder.decode(&packet) {
+                Ok(d) => d,
+                Err(e) => {
+                    log::warn!("Error decoding packet: {e}");
+                    continue;
+                }
+            };
+
+            let spec = *decoded.spec();
+            let num_frames = decoded.frames();
+            let buffer = Self::reusable_sample_buffer(&mut sample_buffer, spec, num_frames);
+            buffer.copy_interleaved_ref(decoded);
+            Self::push_interleaved_mono(&mut accumulator, buffer.samples(), channels);
+        }
+
+        let decode = decode_started.elapsed();
         if cancel_token.is_cancelled() {
             return Err(HarmonyError::Analysis("Cancelled".to_string()));
         }
-        Ok(compute_peaks(&samples, WAVEFORM_BUCKET_COUNT))
+
+        let finish_started = Instant::now();
+        let peaks = accumulator.finish();
+        let finish = finish_started.elapsed();
+
+        Ok((
+            peaks.peaks,
+            WaveformDecodeStats {
+                frames: peaks.frames,
+                blocks: peaks.blocks,
+                sample_rate,
+                channels,
+                decode,
+                finish,
+            },
+        ))
     }
 
     /// Persist a completed analysis through the repository port.
@@ -848,33 +1339,100 @@ impl AnalysisService {
         self.get_track(track_id)
     }
 
-    /// Compute shallow waveform peaks for the requested tracks.
+    /// Compute shallow waveform peaks for the requested tracks concurrently.
     ///
-    /// Each id is processed in order. Tracks that already carry non-empty waveform data
-    /// are returned untouched (never recomputed), missing or undecodable tracks are
-    /// logged and skipped, and every other track is decoded without BPM/key DSP and its
-    /// peaks persisted. Only tracks that were found are returned.
+    /// Every decode still takes a shared worker slot, so parallelism is bounded by the
+    /// same semaphore as BPM/key analysis. Results keep the requested order: tracks that
+    /// already carry waveform data are returned untouched (never recomputed), missing or
+    /// undecodable tracks are logged and omitted, and every other track is decoded
+    /// without BPM/key DSP and its peaks persisted. A summary line records the batch
+    /// counts and timings.
     pub async fn compute_track_waveforms(&self, track_ids: Vec<String>) -> Result<Vec<Track>> {
-        let mut tracks = Vec::with_capacity(track_ids.len());
-        for track_id in track_ids {
-            match self.compute_track_waveform(&track_id).await {
-                Ok(track) => tracks.push(track),
-                Err(error) => log::warn!("Failed to compute waveform for {track_id}: {error}"),
+        let started = Instant::now();
+        let requested = track_ids.len();
+        let concurrency = analysis_worker_limit().min(requested);
+        let window = concurrency.max(1);
+        let mut summary = WaveformBatchSummary::new(requested, concurrency);
+        let mut outcomes: Vec<Option<WaveformTrackOutcome>> =
+            (0..requested).map(|_| None).collect();
+        let mut pending = track_ids.into_iter().enumerate();
+        let mut set: JoinSet<(usize, WaveformTrackOutcome)> = JoinSet::new();
+
+        // Bounded window: never more than the worker limit of tasks in flight, and each
+        // one still acquires the shared semaphore inside.
+        while set.len() < window {
+            match pending.next() {
+                Some((index, track_id)) => {
+                    let service = self.clone();
+                    set.spawn(
+                        async move { (index, service.compute_track_waveform(&track_id).await) },
+                    );
+                }
+                None => break,
             }
         }
-        Ok(tracks)
+
+        while let Some(joined) = set.join_next().await {
+            match joined {
+                Ok((index, outcome)) => {
+                    log::info!("{}", outcome.metrics.line());
+                    summary.record(&outcome.metrics);
+                    outcomes[index] = Some(outcome);
+                }
+                Err(error) => {
+                    // A panicked task leaves no outcome; count it as failed and keep the
+                    // rest of the batch running.
+                    summary.failed += 1;
+                    log::warn!("Waveform task failed: {error}");
+                }
+            }
+
+            if let Some((index, track_id)) = pending.next() {
+                let service = self.clone();
+                set.spawn(async move { (index, service.compute_track_waveform(&track_id).await) });
+            }
+        }
+
+        summary.total = started.elapsed();
+        log::info!("{}", summary.line());
+
+        Ok(outcomes
+            .into_iter()
+            .flatten()
+            .filter_map(|outcome| outcome.track)
+            .collect())
     }
 
-    /// One track's waveform extraction: bounded by the shared worker semaphore and with
-    /// the decode running on the blocking pool.
-    async fn compute_track_waveform(&self, track_id: &str) -> Result<Track> {
-        let track = self.repo.track(track_id)?;
+    /// One track's waveform extraction: bounded by the shared worker semaphore, decoded
+    /// on the blocking pool, and reported as a metrics-carrying outcome.
+    async fn compute_track_waveform(&self, track_id: &str) -> WaveformTrackOutcome {
+        let started = Instant::now();
+        let mut metrics = WaveformTrackMetrics::new(track_id, WaveformStatus::Failed);
+
+        let track = match self.repo.track(track_id) {
+            Ok(track) => track,
+            Err(error) => {
+                metrics.reason = Some(compact_reason(&error.to_string()));
+                metrics.total = started.elapsed();
+                return WaveformTrackOutcome {
+                    track: None,
+                    metrics,
+                };
+            }
+        };
+
         if track
             .waveform_data
             .as_ref()
             .is_some_and(|data| !data.is_empty())
         {
-            return Ok(track);
+            metrics.status = WaveformStatus::Skipped;
+            metrics.reason = Some("already_has_waveform".to_string());
+            metrics.total = started.elapsed();
+            return WaveformTrackOutcome {
+                track: Some(track),
+                metrics,
+            };
         }
 
         let path = Path::new(&track.file_path);
@@ -883,15 +1441,28 @@ impl AnalysisService {
                 "Cannot compute waveform for {track_id}: file not found: {}",
                 track.file_path
             );
-            return Ok(track);
+            metrics.reason = Some("file_not_found".to_string());
+            metrics.total = started.elapsed();
+            return WaveformTrackOutcome {
+                track: Some(track),
+                metrics,
+            };
         }
+        metrics.file_bytes = std::fs::metadata(path)
+            .map(|metadata| metadata.len())
+            .unwrap_or(0);
 
-        let _slot = self
-            .slots
-            .clone()
-            .acquire_owned()
-            .await
-            .map_err(|_| HarmonyError::Analysis("Analysis worker queue closed".to_string()))?;
+        let _slot = match self.slots.clone().acquire_owned().await {
+            Ok(slot) => slot,
+            Err(_) => {
+                metrics.reason = Some("worker_queue_closed".to_string());
+                metrics.total = started.elapsed();
+                return WaveformTrackOutcome {
+                    track: None,
+                    metrics,
+                };
+            }
+        };
 
         // Cancelling this future (for example when the command is aborted) cancels the
         // decode loop on the blocking thread as well.
@@ -899,17 +1470,80 @@ impl AnalysisService {
         let _cancel_guard = cancel_token.clone().drop_guard();
         let path = path.to_path_buf();
         let token = cancel_token.clone();
-        let peaks =
-            tokio::task::spawn_blocking(move || Self::extract_waveform_peaks(&path, &token))
-                .await
-                .map_err(|e| HarmonyError::Analysis(format!("Waveform task failed: {e}")))??;
+        let decoded =
+            tokio::task::spawn_blocking(move || Self::extract_waveform_peaks(&path, &token)).await;
+
+        let (peaks, stats) = match decoded {
+            Ok(Ok(result)) => result,
+            Ok(Err(error)) => {
+                metrics.reason = Some(compact_reason(&error.to_string()));
+                metrics.total = started.elapsed();
+                return WaveformTrackOutcome {
+                    track: None,
+                    metrics,
+                };
+            }
+            Err(error) => {
+                metrics.reason = Some(compact_reason(&format!("waveform task failed: {error}")));
+                metrics.total = started.elapsed();
+                return WaveformTrackOutcome {
+                    track: None,
+                    metrics,
+                };
+            }
+        };
+
+        metrics.decode = stats.decode;
+        metrics.finish = stats.finish;
+        metrics.frames = stats.frames;
+        metrics.sample_rate = stats.sample_rate;
+        metrics.channels = stats.channels;
+        metrics.blocks = stats.blocks;
+        metrics.buckets = peaks.len();
+        metrics.peak_max = peaks.iter().copied().max().unwrap_or(0);
 
         if peaks.is_empty() {
-            return Ok(track);
+            metrics.status = WaveformStatus::Skipped;
+            metrics.reason = Some("no_decoded_audio".to_string());
+            metrics.total = started.elapsed();
+            return WaveformTrackOutcome {
+                track: Some(track),
+                metrics,
+            };
         }
 
-        self.repo.update_waveform(track_id, &peaks)?;
-        self.get_track(track_id)
+        if let Err(error) = self.repo.update_waveform(track_id, &peaks) {
+            metrics.reason = Some(compact_reason(&error.to_string()));
+            metrics.total = started.elapsed();
+            return WaveformTrackOutcome {
+                track: None,
+                metrics,
+            };
+        }
+
+        // Return the track we already read with the new peaks instead of re-reading the
+        // row; only the tags still come from the repository.
+        let mut track = track;
+        track.waveform_data = Some(peaks);
+        let mut tracks = match self.fetch_tags_for_tracks(vec![track]) {
+            Ok(tracks) => tracks,
+            Err(error) => {
+                metrics.reason = Some(compact_reason(&error.to_string()));
+                metrics.total = started.elapsed();
+                return WaveformTrackOutcome {
+                    track: None,
+                    metrics,
+                };
+            }
+        };
+
+        metrics.status = WaveformStatus::Computed;
+        metrics.reason = None;
+        metrics.total = started.elapsed();
+        WaveformTrackOutcome {
+            track: tracks.pop(),
+            metrics,
+        }
     }
 
     /// Recalculate all track keys in the library to the target notation format.
@@ -1456,6 +2090,172 @@ mod tests {
         assert_eq!(compute_peaks(&[f32::NEG_INFINITY], 1), vec![255]);
         assert_eq!(compute_peaks(&[f32::NAN], 1), vec![0]);
     }
+
+    // --- Streaming peak extraction: bounded memory, same envelope ---
+
+    /// Deterministic pseudo-audio for equivalence cases: signed amplitudes in
+    /// `-0.5..=0.5` with no dependence on the test framework's RNG.
+    fn synthetic_samples(len: usize) -> Vec<f32> {
+        (0..len)
+            .map(|index| ((index * 37 % 211) as f32 / 210.0) - 0.5)
+            .collect()
+    }
+
+    /// When the decoder reports the total frame count (the common case) the streaming
+    /// accumulator must reproduce `compute_peaks` exactly for every input length,
+    /// including lengths shorter than the bucket count.
+    #[test]
+    fn streaming_accumulator_matches_compute_peaks_when_length_is_known() {
+        for len in [0, 1, 2, 3, 7, 199, 200, 201, 1000, 4000] {
+            let samples = synthetic_samples(len);
+            let mut accumulator = WaveformAccumulator::new(WAVEFORM_BUCKET_COUNT, Some(len as u64));
+            for &sample in &samples {
+                accumulator.push(sample);
+            }
+
+            assert_eq!(
+                accumulator.finish().peaks,
+                compute_peaks(&samples, WAVEFORM_BUCKET_COUNT),
+                "sample length {len}"
+            );
+        }
+    }
+
+    /// Non-finite samples behave exactly as in `compute_peaks` on the streaming path.
+    #[test]
+    fn streaming_accumulator_handles_non_finite_samples_like_compute_peaks() {
+        let samples = [0.0, f32::NAN, -0.5, f32::INFINITY];
+        let mut accumulator =
+            WaveformAccumulator::new(WAVEFORM_BUCKET_COUNT, Some(samples.len() as u64));
+        for &sample in &samples {
+            accumulator.push(sample);
+        }
+
+        assert_eq!(
+            accumulator.finish().peaks,
+            compute_peaks(&samples, WAVEFORM_BUCKET_COUNT)
+        );
+    }
+
+    /// Without a reported length the accumulator keeps fixed-size block maxima and
+    /// resamples them: every bucket is still produced, loud blocks stay loud and the
+    /// trailing silence stays silent (a boundary block may bleed into its neighbour).
+    #[test]
+    fn streaming_accumulator_falls_back_to_block_maxima_when_length_is_unknown() {
+        let mut samples = vec![1.0f32; 2000];
+        samples.extend(vec![0.0f32; 2000]);
+        let mut accumulator = WaveformAccumulator::new(WAVEFORM_BUCKET_COUNT, None);
+        for &sample in &samples {
+            accumulator.push(sample);
+        }
+
+        let peaks = accumulator.finish().peaks;
+        assert_eq!(peaks.len(), WAVEFORM_BUCKET_COUNT);
+        assert_eq!(peaks[0], 255);
+        assert_eq!(*peaks.last().unwrap(), 0);
+        assert!(peaks[..90].iter().all(|&peak| peak == 255));
+        assert!(peaks[110..].iter().all(|&peak| peak == 0));
+    }
+
+    /// Resampling block maxima preserves the bucket spread of short inputs and gives a
+    /// wide block to every bucket it overlaps, with no holes.
+    #[test]
+    fn resampling_block_maxima_covers_every_overlapped_bucket() {
+        assert_eq!(
+            resample_block_maxima(&[1.0, 0.5], 1, 2, 4),
+            vec![1.0, 0.0, 0.5, 0.0]
+        );
+        assert_eq!(resample_block_maxima(&[1.0], 8, 8, 4), vec![1.0; 4]);
+        assert_eq!(resample_block_maxima(&[], 8, 0, 4), vec![0.0; 4]);
+    }
+
+    // --- Waveform metrics: formatting and aggregation ---
+
+    /// One computed track's metrics line carries every field in a fixed order, so log
+    /// consumers (and this test) can rely on the shape.
+    #[test]
+    fn waveform_metrics_line_pins_every_field() {
+        let mut metrics = WaveformTrackMetrics::new("track-1", WaveformStatus::Computed);
+        metrics.total = Duration::from_millis(120);
+        metrics.decode = Duration::from_millis(100);
+        metrics.finish = Duration::from_millis(5);
+        metrics.frames = 44_100;
+        metrics.sample_rate = 44_100;
+        metrics.channels = 2;
+        metrics.file_bytes = 176_400;
+        metrics.buckets = WAVEFORM_BUCKET_COUNT;
+        metrics.blocks = 44;
+        metrics.peak_max = 255;
+
+        assert_eq!(
+            metrics.line(),
+            "waveform profile: track=track-1 status=computed total_ms=120 decode_ms=100 \
+             finish_ms=5 frames=44100 sample_rate=44100 channels=2 file_bytes=176400 \
+             buckets=200 blocks=44 peak_max=255 duration_ms=1000"
+        );
+    }
+
+    /// Skipped and failed tracks stay compact but always say which track, what happened
+    /// and why.
+    #[test]
+    fn waveform_metrics_short_lines_report_status_and_reason() {
+        let mut skipped = WaveformTrackMetrics::new("t2", WaveformStatus::Skipped);
+        skipped.reason = Some(compact_reason("already has waveform"));
+        skipped.total = Duration::from_millis(3);
+        assert_eq!(
+            skipped.line(),
+            "waveform profile: track=t2 status=skipped reason=already_has_waveform total_ms=3"
+        );
+
+        let mut failed = WaveformTrackMetrics::new("t3", WaveformStatus::Failed);
+        failed.reason = Some(compact_reason("Failed to probe audio: unsupported\ncodec"));
+        assert_eq!(
+            failed.line(),
+            "waveform profile: track=t3 status=failed \
+             reason=Failed_to_probe_audio:_unsupported_codec total_ms=0"
+        );
+    }
+
+    /// Reasons are single-line key=value safe: whitespace collapses to underscores and
+    /// long errors are truncated.
+    #[test]
+    fn compact_reason_flattens_whitespace_and_truncates() {
+        assert_eq!(compact_reason("a  b\nc"), "a_b_c");
+        assert_eq!(compact_reason("   "), "");
+        let long = "x".repeat(100);
+        let compact = compact_reason(&long);
+        assert_eq!(compact.chars().count(), 83);
+        assert!(compact.ends_with("..."));
+    }
+
+    fn metrics_with(status: WaveformStatus, total_ms: u64) -> WaveformTrackMetrics {
+        let mut metrics = WaveformTrackMetrics::new("t", status);
+        metrics.total = Duration::from_millis(total_ms);
+        metrics
+    }
+
+    /// The batch summary counts each status and averages/maxes the computed tracks'
+    /// timings (skips and failures never dilute the extraction average).
+    #[test]
+    fn waveform_batch_summary_counts_and_averages_computed_tracks() {
+        let mut summary = WaveformBatchSummary::new(4, 3);
+        summary.record(&metrics_with(WaveformStatus::Computed, 100));
+        summary.record(&metrics_with(WaveformStatus::Computed, 300));
+        summary.record(&metrics_with(WaveformStatus::Skipped, 0));
+        summary.record(&metrics_with(WaveformStatus::Failed, 50));
+        summary.total = Duration::from_millis(500);
+
+        assert_eq!(summary.computed, 2);
+        assert_eq!(summary.skipped, 1);
+        assert_eq!(summary.failed, 1);
+        assert_eq!(summary.avg_ms(), 200);
+        assert_eq!(summary.max_ms, 300);
+        assert_eq!(
+            summary.line(),
+            "waveform summary: requested=4 computed=2 skipped=1 failed=1 total_ms=500 \
+             avg_ms=200 max_ms=300 concurrency=3"
+        );
+    }
 }
 
 #[cfg(test)]
@@ -1661,6 +2461,17 @@ mod fake_tests {
 
     /// Write a minimal mono 16-bit PCM WAV so the decode path gets deterministic audio.
     fn write_test_wav(dir: &Path, samples: &[i16], sample_rate: u32) -> std::path::PathBuf {
+        write_test_wav_named(dir, "waveform-test.wav", samples, sample_rate)
+    }
+
+    /// Same as [`write_test_wav`] with an explicit file name, so one directory can hold
+    /// several distinct tracks.
+    fn write_test_wav_named(
+        dir: &Path,
+        name: &str,
+        samples: &[i16],
+        sample_rate: u32,
+    ) -> std::path::PathBuf {
         let data_len = (samples.len() * 2) as u32;
         let mut bytes = Vec::with_capacity(44 + data_len as usize);
         bytes.extend_from_slice(b"RIFF");
@@ -1678,7 +2489,7 @@ mod fake_tests {
         for sample in samples {
             bytes.extend_from_slice(&sample.to_le_bytes());
         }
-        let path = dir.join("waveform-test.wav");
+        let path = dir.join(name);
         std::fs::write(&path, bytes).unwrap();
         path
     }
@@ -1732,5 +2543,106 @@ mod fake_tests {
             .unwrap();
 
         assert!(tracks.is_empty());
+    }
+
+    /// Short files still spread their few samples across the bucket range exactly like
+    /// `compute_peaks`: two full-scale samples land in buckets 0 and 100.
+    #[tokio::test]
+    async fn waveform_extraction_matches_compute_peaks_for_short_audio() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_test_wav(dir.path(), &[i16::MAX, i16::MAX], 44_100);
+
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        repo.paths
+            .lock()
+            .unwrap()
+            .insert("t1".into(), path.to_string_lossy().into_owned());
+        let (service, _) = service(repo);
+
+        let tracks = service
+            .compute_track_waveforms(vec!["t1".into()])
+            .await
+            .unwrap();
+
+        let waveform = tracks[0]
+            .waveform_data
+            .as_deref()
+            .expect("short audio still yields peaks");
+        assert_eq!(waveform.len(), WAVEFORM_BUCKET_COUNT);
+        let loud: Vec<usize> = waveform
+            .iter()
+            .enumerate()
+            .filter(|(_, &peak)| peak > 0)
+            .map(|(index, _)| index)
+            .collect();
+        assert_eq!(loud, [0, 100]);
+    }
+
+    /// A batch runs its tracks concurrently yet still returns them in requested order:
+    /// computed and skipped tracks are kept, missing and undecodable ids are omitted,
+    /// and every decode releases its semaphore slot.
+    #[tokio::test]
+    async fn waveform_batch_processes_tracks_concurrently_in_requested_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let loud = write_test_wav_named(dir.path(), "loud.wav", &[i16::MAX; 4000], 44_100);
+        let quiet = write_test_wav_named(dir.path(), "quiet.wav", &[0i16; 4000], 44_100);
+        let broken = dir.path().join("broken.wav");
+        std::fs::write(&broken, b"not audio").unwrap();
+
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        {
+            let mut paths = repo.paths.lock().unwrap();
+            paths.insert("loud".into(), loud.to_string_lossy().into_owned());
+            paths.insert("quiet".into(), quiet.to_string_lossy().into_owned());
+            paths.insert("broken".into(), broken.to_string_lossy().into_owned());
+        }
+        repo.waveforms
+            .lock()
+            .unwrap()
+            .insert("skip".into(), vec![9, 9]);
+        repo.missing_ids.lock().unwrap().insert("missing".into());
+        let (service, repo) = service(repo);
+        let permits_before = service.slots.available_permits();
+
+        let tracks = service
+            .compute_track_waveforms(vec![
+                "loud".into(),
+                "missing".into(),
+                "skip".into(),
+                "quiet".into(),
+                "broken".into(),
+            ])
+            .await
+            .unwrap();
+
+        let ids: Vec<&str> = tracks.iter().map(|track| track.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["loud", "skip", "quiet"],
+            "requested order, failures omitted"
+        );
+        let loud_peaks = tracks[0].waveform_data.as_deref().unwrap();
+        assert_eq!(loud_peaks.len(), WAVEFORM_BUCKET_COUNT);
+        assert!(loud_peaks.iter().all(|&peak| peak == 255));
+        assert_eq!(tracks[1].waveform_data.as_deref(), Some(&[9u8, 9][..]));
+        assert_eq!(
+            tracks[2].waveform_data.as_deref(),
+            Some(&[0u8; WAVEFORM_BUCKET_COUNT][..])
+        );
+
+        let mut written: Vec<String> = repo
+            .waveform_updates
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(id, _)| id.clone())
+            .collect();
+        written.sort();
+        assert_eq!(written, ["loud", "quiet"]);
+        assert_eq!(
+            service.slots.available_permits(),
+            permits_before,
+            "every decode must release its slot"
+        );
     }
 }

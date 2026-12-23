@@ -129,3 +129,9 @@ base85 = { version = "2.0" }
 
 [dev-dependencies]
 tempfile = "3"
+
+# `pnpm exec tauri dev` builds dependencies at opt-level 0 by default, which makes
+# Symphonia's audio decode an order of magnitude slower than release. Optimize only
+# dependencies; the workspace crates keep the debuggable default dev profile.
+[profile.dev.package."*"]
+opt-level = 2
