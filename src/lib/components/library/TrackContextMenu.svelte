@@ -31,7 +31,6 @@
 		onSetColor?: (color: TrackColor | null) => void
 		onAnalyze?: () => void
 		onToggleTag?: (tagId: string, assigned: boolean) => void
-		onEditMetadata: (track: Track) => void
 		onFindTags?: (tracks: Track[]) => void
 		onShowBeatportRecommendations?: (track: Track) => void
 	}
@@ -56,7 +55,6 @@
 		onSetColor,
 		onAnalyze,
 		onToggleTag,
-		onEditMetadata,
 		onFindTags,
 		onShowBeatportRecommendations,
 	}: Props = $props()
@@ -118,14 +116,7 @@
 				action: () => onFindTags(selectedTracks),
 			})
 		}
-		// Single-track metadata editor targets the track captured when this menu opened.
 		if (single) {
-			act.push({
-				id: 'edit-metadata',
-				label: get(translate)('contextMenu.editMetadata'),
-				icon: 'edit',
-				action: () => onEditMetadata(selectedTracks[0]),
-			})
 			// Beatport recommendations - single track whose URL is a Beatport track page.
 			if (onShowBeatportRecommendations && beatportTrackId !== null) {
 				const track = selectedTracks[0]

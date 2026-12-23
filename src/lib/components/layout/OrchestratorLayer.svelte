@@ -49,7 +49,6 @@
 		deviceController: DeviceController
 		exportController: ExportController
 		playlistController: PlaylistController
-		onEditorSave: () => void
 	}
 
 	let {
@@ -62,7 +61,6 @@
 		deviceController,
 		exportController,
 		playlistController,
-		onEditorSave: _onEditorSave,
 	}: Props = $props()
 
 	// =============================================================================
@@ -141,7 +139,6 @@
 	onTrackRemoveFromLibrary={trackController.removeFromLibraryClick}
 	onTrackDeleteFromDisk={trackController.deleteFromDiskClick}
 	onTrackRelocate={(track) => modalOrchestrator.openRelocateModal(track)}
-	onTrackEditMetadata={(track) => modalOrchestrator.openTrackMetadataModal(track)}
 	onTrackFindTags={(tracks) => modalOrchestrator.openTagSearchModal(tracks)}
 	onTrackBeatportRecommendations={(track) => {
 		// The menu only offers this item when the id parses; re-extract to hand the

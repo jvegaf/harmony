@@ -12,7 +12,6 @@
 		ExportRequest,
 		SettingsPage,
 		ActiveView,
-		TrackMetadataPatch,
 	} from '$shared/types'
 
 	// Discriminated union for all modal states
@@ -39,7 +38,6 @@
 		| { type: 'tagInput' }
 		| { type: 'deviceInfo'; device: UsbDevice }
 		| { type: 'relocate'; track: Track }
-		| { type: 'trackMetadata'; track: Track }
 		| { type: 'tagSearch'; tracks: Track[]; relocateAfterApply?: boolean }
 		| { type: 'importMetadata'; tracks: Track[] }
 		| { type: 'beatportRecommendations'; trackId: number }
@@ -95,20 +93,11 @@
 	import { BeatportRecommendationsModal, RelocateTrackModal } from '$lib/components/library'
 	import { TagBatchModal, TagSearchModal } from '$lib/components/tagger'
 	import ImportMetadataModal from '$lib/components/tagger/ImportMetadataModal.svelte'
-	import TrackMetadataModal, { type HarmonyArtworkChange } from './TrackMetadataModal.svelte'
 	import { SmartPlaylistModal } from '$lib/components/playlists'
 	import { ExportModal, ExportFailureModal, QuickExportModal } from '$lib/components/export'
 	import { toastStore } from '$shared/stores/toast'
 	import { taggerStore } from '$shared/stores/tagger'
-	import {
-		deleteTrackArtwork,
-		getTrack,
-		relocateTracksToOrganization,
-		resolveDuplicate,
-		setTrackArtwork,
-		updateTrackMetadata,
-	} from '$shared/api/library'
-	import { assignTags, removeTags } from '$shared/api/tags'
+	import { relocateTracksToOrganization, resolveDuplicate } from '$shared/api/library'
 	import { libraryStore } from '$lib/stores/library'
 	import { syncStore } from '$lib/stores/sync'
 	import { parseSmartRules } from '$shared/utils/smartRules'
@@ -341,10 +330,6 @@
 
 	export function openRelocateModal(track: Track) {
 		activeModal = { type: 'relocate', track }
-	}
-
-	export function openTrackMetadataModal(track: Track) {
-		activeModal = { type: 'trackMetadata', track }
 	}
 
 	export function openTagSearchModal(tracks: Track[], relocateAfterApply = false) {
@@ -800,73 +785,6 @@
 		}
 	}
 
-	async function handleTrackMetadataSave(
-		track: Track,
-		patch: TrackMetadataPatch,
-		tagIds: string[],
-		artwork: HarmonyArtworkChange
-	): Promise<{ errors: string[] }> {
-		const errors: string[] = []
-		let changed = false
-		const currentTagIds = track.tags.map((tag) => tag.id)
-		const tagsToRemove = currentTagIds.filter((id) => !tagIds.includes(id))
-		const tagsToAdd = tagIds.filter((id) => !currentTagIds.includes(id))
-
-		if (Object.keys(patch).length > 0) {
-			try {
-				await updateTrackMetadata(track.id, patch)
-				changed = true
-			} catch (error) {
-				errors.push(`${get(translate)('modals.trackMetadata.errors.metadata')}: ${errorMessage(error)}`)
-			}
-		}
-
-		if (tagsToRemove.length > 0) {
-			try {
-				await removeTags([track.id], tagsToRemove)
-				changed = true
-			} catch (error) {
-				errors.push(`${get(translate)('modals.trackMetadata.errors.removeTags')}: ${errorMessage(error)}`)
-			}
-		}
-		if (tagsToAdd.length > 0) {
-			try {
-				await assignTags([track.id], tagsToAdd)
-				changed = true
-			} catch (error) {
-				errors.push(`${get(translate)('modals.trackMetadata.errors.addTags')}: ${errorMessage(error)}`)
-			}
-		}
-
-		if (artwork.type === 'set') {
-			try {
-				await setTrackArtwork(track.id, artwork.filePath)
-				changed = true
-			} catch (error) {
-				errors.push(`${get(translate)('modals.trackMetadata.errors.harmonyArtwork')}: ${errorMessage(error)}`)
-			}
-		} else if (artwork.type === 'clear') {
-			try {
-				await deleteTrackArtwork(track.id)
-				changed = true
-			} catch (error) {
-				errors.push(`${get(translate)('modals.trackMetadata.errors.harmonyArtwork')}: ${errorMessage(error)}`)
-			}
-		}
-
-		if (changed) {
-			try {
-				const updatedTrack = await getTrack(track.id)
-				libraryStore.updateTracksInState([updatedTrack])
-			} catch (error) {
-				errors.push(`${get(translate)('modals.trackMetadata.errors.refresh')}: ${errorMessage(error)}`)
-			}
-			syncStore.notifyTrackChanges([track.id])
-		}
-
-		return { errors }
-	}
-
 	function errorMessage(error: unknown): string {
 		return error instanceof Error ? error.message : String(error)
 	}
@@ -1116,11 +1034,6 @@
 <!-- Relocate Track Modal -->
 {#if activeModal.type === 'relocate'}
 	<RelocateTrackModal open={true} track={activeModal.track} onClose={closeAll} onRelocate={handleRelocateComplete} />
-{/if}
-
-<!-- Single-track Metadata Modal -->
-{#if activeModal.type === 'trackMetadata'}
-	<TrackMetadataModal track={activeModal.track} {tagCategories} onClose={closeAll} onSave={handleTrackMetadataSave} />
 {/if}
 
 <!-- Find Track Tags Modal -->
