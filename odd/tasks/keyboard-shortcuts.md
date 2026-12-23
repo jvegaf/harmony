@@ -2,7 +2,7 @@
 
 Fixes the shortcut firing while typing in a tag editor, makes the keyboard shortcuts configurable from Settings, and enlarges the Settings modal.
 
-Status: specced.
+Status: implemented on `feature/keyboard-shortcuts` (unpushed).
 
 ## Specs
 
@@ -29,6 +29,8 @@ S4. Shortcut bindings persist across restarts (device-local) and apply without r
 ## Log
 
 L1 (verbatim user request): «Tenemos un bug que consiste en que si estamos en un intentando editar un etiqueta y tenemos el foco en el input cuando pulsamos por ejemplo la M, en lugar de escribir la M lanza el atajo de del Mute. Entonces hay que usar los atajos solamente cuando no está en dentro de un input test. Para editar. Y por otro lado, vamos a poner los atajos de teclado en los settings de la aplicación. Para que el usuario pueda editar esos atajos. Y por último, vamos a hacer la ventana modal de los settings más grande, porque es demasiado pequeña. Entonces lo ampliamos para que se vea mejor. Sobre todo, ya te digo, el detalle es que se ve muy pequeño. Y vamos a ampliarla para que para que tenga más espacio.»
+
+L4 (slice boundary): 2671 authored changed lines in 4 commits on `feature/keyboard-shortcuts` since `origin/master` (lock files excluded), past the ~400-line review slice; most of the volume is tests and the 24 shortcut labels times 15 locales. Native assess: risk medium, `reviewDue: false` (under budget).
 
 L3 (evidence, T1): after the guard was broadened, `src/lib/hooks/useMenuActions.ts:119` still casts `document.activeElement` to `HTMLInputElement | HTMLTextAreaElement` and calls `.select()`, so the native menu's Select All can throw on a contenteditable. Opened as T7.
 
