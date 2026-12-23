@@ -83,7 +83,7 @@
 				"description": "Zarządzaj wyszukiwarkami w menu kontekstowym listy utworów.",
 				"name": "Nazwa",
 				"urlTemplate": "Szablon URL",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Umieść {placeholder} tam, gdzie ma zostać wstawiony tekst wyszukiwania.",
 				"addEngine": "Dodaj wyszukiwarkę",
 				"removeEngine": "Usuń wyszukiwarkę",

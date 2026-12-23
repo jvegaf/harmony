@@ -83,7 +83,7 @@
 				"description": "Gestisci i motori di ricerca disponibili nel menu contestuale della lista tracce.",
 				"name": "Nome",
 				"urlTemplate": "Modello URL",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Includi {placeholder} dove inserire il testo di ricerca.",
 				"addEngine": "Aggiungi motore",
 				"removeEngine": "Rimuovi motore",

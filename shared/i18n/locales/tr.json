@@ -83,7 +83,7 @@
 				"description": "Parça listesi bağlam menüsündeki arama motorlarını yönetin.",
 				"name": "Ad",
 				"urlTemplate": "URL şablonu",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Arama metninin ekleneceği yere {placeholder} ekleyin.",
 				"addEngine": "Arama motoru ekle",
 				"removeEngine": "Arama motorunu kaldır",

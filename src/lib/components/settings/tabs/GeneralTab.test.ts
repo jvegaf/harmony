@@ -390,6 +390,8 @@ describe('GeneralTab search engines', () => {
 			const section = messages.settings.general.searchEngines
 			expect(Object.keys(section).sort()).toEqual([...keys].sort())
 			for (const key of keys) expect(section[key].trim().length).toBeGreaterThan(0)
+			expect(section.templatePlaceholder).toContain('{query}')
+			expect(section.templatePlaceholder).not.toContain('{placeholder}')
 		}
 	})
 

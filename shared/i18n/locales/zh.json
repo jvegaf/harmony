@@ -83,7 +83,7 @@
 				"description": "管理曲目列表右键菜单中可用的搜索引擎。",
 				"name": "名称",
 				"urlTemplate": "URL 模板",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "在需要插入搜索文本的位置加入 {placeholder}。",
 				"addEngine": "添加搜索引擎",
 				"removeEngine": "移除搜索引擎",

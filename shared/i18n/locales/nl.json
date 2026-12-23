@@ -83,7 +83,7 @@
 				"description": "Beheer de zoekmachines in het contextmenu van de tracklijst.",
 				"name": "Naam",
 				"urlTemplate": "URL-sjabloon",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Neem {placeholder} op waar de zoektekst moet worden ingevoegd.",
 				"addEngine": "Zoekmachine toevoegen",
 				"removeEngine": "Zoekmachine verwijderen",

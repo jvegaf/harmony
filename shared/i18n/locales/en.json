@@ -110,7 +110,7 @@
 				"description": "Manage the search engines available in the tracklist context menu.",
 				"name": "Name",
 				"urlTemplate": "URL Template",
-				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templatePlaceholder": "https://example.com/search?q={query}",
 				"templateHint": "Include {placeholder} where the track search text should be inserted.",
 				"addEngine": "Add Engine",
 				"removeEngine": "Remove engine",
