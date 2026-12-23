@@ -21,8 +21,13 @@ vi.mock('$lib/stores', async () => {
 		dateFormat: readable('short'),
 		language: readable('en'),
 		tracklistColumns: writable(defaultTracklistColumns().map(({ id }) => ({ id, visible: true }))),
+		libraryStore: { updateTracksInState: vi.fn() },
 	}
 })
+
+vi.mock('$shared/api/analysis', () => ({
+	computeTrackWaveforms: vi.fn(async () => []),
+}))
 
 vi.mock('$lib/stores/app', async () => {
 	const { readable } = await import('svelte/store')
@@ -37,13 +42,11 @@ import { missingTrackIds } from '$lib/stores'
 import TrackRow from './TrackRow.svelte'
 
 const allColumnsVisible: TracklistColumnPref[] = defaultTracklistColumns().map(({ id }) => ({ id, visible: true }))
-const orderedColumns = visibleTracklistColumns(allColumnsVisible)
-// The waveform cell is owned by a later task; until TrackRow renders it, keep the
-// column-to-cell mapping aligned with the DOM.
-const renderedColumns = orderedColumns.filter(({ id }) => id !== 'waveform')
+const renderedColumns = visibleTracklistColumns(allColumnsVisible)
+// The waveform cell draws its own colors instead of inheriting the row's text color.
 const textColumns = renderedColumns
 	.map(({ id }) => id)
-	.filter((id) => !['color', 'artwork', 'tags', 'rating'].includes(id))
+	.filter((id) => !['color', 'artwork', 'tags', 'rating', 'waveform'].includes(id))
 
 function makeTrack(overrides: Partial<Track> = {}): Track {
 	return {
@@ -90,6 +93,30 @@ function cells(container: HTMLElement): Record<string, HTMLElement> {
 	const columnCells = Array.from(row.children).filter((child) => !child.classList.contains('absolute'))
 	return Object.fromEntries(renderedColumns.map(({ id }, index) => [id, columnCells[index] as HTMLElement]))
 }
+
+describe('TrackRow waveform column', () => {
+	beforeEach(() => {
+		;(missingTrackIds as unknown as Writable<Set<string>>).set(new Set())
+	})
+
+	it('renders the waveform cell for the waveform column', () => {
+		const { container } = render(TrackRow, {
+			props: { track: makeTrack({ waveform_data: [0, 64, 128, 255] }), playing: true },
+		})
+
+		const waveformCell = cells(container).waveform
+		expect(waveformCell).toHaveAttribute('data-waveform-cell')
+		expect(waveformCell.querySelector('[data-waveform-bars]')).not.toBeNull()
+	})
+
+	it('keeps the waveform cell rendered as a placeholder without stored peaks', () => {
+		const { container } = render(TrackRow, { props: { track: makeTrack({ waveform_data: null }) } })
+
+		const waveformCell = cells(container).waveform
+		expect(waveformCell).toHaveAttribute('data-waveform-cell')
+		expect(waveformCell.querySelector('[data-waveform-placeholder]')).not.toBeNull()
+	})
+})
 
 describe('TrackRow playing style', () => {
 	beforeEach(() => {
