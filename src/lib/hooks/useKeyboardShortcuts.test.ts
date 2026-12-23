@@ -232,8 +232,13 @@ describe('useKeyboardShortcuts', () => {
 		expect(event.defaultPrevented).toBe(true)
 	})
 
-	it('falls back to the default binding when an action is missing from the store', async () => {
-		await settingsStore.setShortcuts([])
+	it('reads a complete default list from the store because incomplete lists are rejected', async () => {
+		const defaults = defaultShortcutBindings()
+		expect(await settingsStore.setShortcuts([])).toBe(false)
+		expect(await settingsStore.setShortcuts(defaults.slice(1))).toBe(false)
+		expect(get(shortcuts)).toEqual(defaults)
+		expect(setSetting).not.toHaveBeenCalled()
+
 		const handlers = mount()
 		focusPlainElement()
 

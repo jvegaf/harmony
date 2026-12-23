@@ -1,12 +1,6 @@
 import { get } from 'svelte/store'
 import { isInputFocused, isNativeDialogOpen } from '$shared/utils'
-import {
-	defaultShortcutBindings,
-	shortcuts,
-	shortcutCaptureActive,
-	shortcutMatchesEvent,
-	parseShortcutBinding,
-} from '$shared/stores/settings'
+import { shortcuts, shortcutCaptureActive, shortcutMatchesEvent, parseShortcutBinding } from '$shared/stores/settings'
 
 // =============================================================================
 // Types
@@ -39,15 +33,13 @@ export interface KeyboardShortcutHandlers {
 	isModalOpen?: () => boolean
 }
 
-const DEFAULT_BINDINGS = new Map(defaultShortcutBindings().map(({ action, binding }) => [action, binding]))
-
 // =============================================================================
 // Hook
 // =============================================================================
 
 /**
- * Set up global keyboard shortcuts for the application, using the bindings configured
- * in Settings (with `defaultShortcutBindings()` as fallback for missing actions).
+ * Set up global keyboard shortcuts for the application, using the complete list of
+ * bindings configured in Settings.
  *
  * Default shortcuts:
  * - Space: toggle play/pause (when not typing)
@@ -110,8 +102,7 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): () => 
 		if (get(shortcutCaptureActive)) return
 
 		// Read live bindings on each event so changes apply without restarting the app.
-		const bindings = new Map(DEFAULT_BINDINGS)
-		for (const { action, binding } of get(shortcuts)) bindings.set(action, binding)
+		const bindings = new Map(get(shortcuts).map(({ action, binding }) => [action, binding]))
 		const matches = (action: string): boolean => shortcutMatchesEvent(bindings.get(action) ?? '', e)
 
 		// Typing guard (S1): the keystroke belongs to the editable field, except for
