@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-23
+
+### Fixed
+
+- Bundle the GStreamer media framework in the Linux AppImage so HTML5 audio previews in the Duplicate Finder play instead of stalling with missing GStreamer element errors.
+
 ## [1.8.0] - 2026-12-20
 
 ### Added
@@ -46,5 +52,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade rusqlite to clear the SQLCipher advisory RUSTSEC-2026-0459.
 - Grant runtime asset access only to the configured music library root and revoke every stale grant when the folder changes, so replaced roots no longer stay readable for the session.
 
-[Unreleased]: https://github.com/jvegaf/harmony/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/jvegaf/harmony/compare/v1.8.1...HEAD
+[1.8.1]: https://github.com/jvegaf/harmony/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/jvegaf/harmony/compare/v1.6.5...v1.8.0
