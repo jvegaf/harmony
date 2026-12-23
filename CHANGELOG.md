@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-23
+
+### Added
+
+- Edit a track's metadata from the Track Info side panel, which follows the currently playing track and confirms before discarding unsaved edits; show the artwork preview almost full-width with its actions revealed on hover or focus, and hide the Harmony Tags section when the track has none so Information moves up.
+- Change or clear a track's rating from the Track Info panel, auto-saving it immediately without pressing Save.
+
+### Changed
+
+- Highlight every column of the playing row in the brand blue, not only the title.
+
+### Removed
+
+- The track metadata modal, its "Edit Metadata" context-menu action and the selection-based bulk editor in the side panel.
+
 ## [1.8.1] - 2026-12-23
 
 ### Fixed
@@ -52,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade rusqlite to clear the SQLCipher advisory RUSTSEC-2026-0459.
 - Grant runtime asset access only to the configured music library root and revoke every stale grant when the folder changes, so replaced roots no longer stay readable for the session.
 
-[Unreleased]: https://github.com/jvegaf/harmony/compare/v1.8.1...HEAD
+[Unreleased]: https://github.com/jvegaf/harmony/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/jvegaf/harmony/compare/v1.8.1...v1.9.0
 [1.8.1]: https://github.com/jvegaf/harmony/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/jvegaf/harmony/compare/v1.6.5...v1.8.0
