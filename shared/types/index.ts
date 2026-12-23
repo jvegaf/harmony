@@ -12,6 +12,7 @@ import type {
 	Language,
 	LibraryOrganization,
 	Playlist,
+	SearchEngineConfig,
 	Tag,
 	TagCategory,
 	Theme,
@@ -113,6 +114,7 @@ export type {
 	ScanPageProgress,
 	ScoredTagCandidate,
 	ScrapedCollectionItem,
+	SearchEngineConfig,
 	SmartCondition,
 	SmartLimit,
 	SmartRules,
@@ -538,6 +540,8 @@ export interface AppSettings {
 	duplicateDurationToleranceSecs: number
 	/** Minimum title/artist text similarity in percent (50-100). */
 	duplicateSimilarityThreshold: number
+	/** Device-local list of context-menu search engines (defaults plus user-added ones). */
+	searchEngines: SearchEngineConfig[]
 }
 
 // =============================================================================

@@ -12,7 +12,7 @@ members = [
 
 [package]
 description = "Music manager for old-school DJs"
-version = "1.9.0"
+version = "1.10.0"
 name = "harmony"
 authors = ["Jose Vega"]
 edition = "2021"

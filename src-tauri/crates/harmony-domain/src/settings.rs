@@ -495,6 +495,44 @@ pub struct TracklistColumnPref {
     pub visible: bool,
 }
 
+/// A context-menu search engine, persisted as a device-local JSON list in app settings.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchEngineConfig {
+    pub id: String,
+    pub name: String,
+    pub url_template: String,
+    pub is_default: bool,
+}
+
+impl SearchEngineConfig {
+    /// Fixed default engines in the order they appear in the context menu (S2, S4).
+    pub fn default_engines() -> Vec<Self> {
+        vec![
+            Self {
+                id: "default-beatport".to_string(),
+                name: "Beatport".to_string(),
+                url_template: "https://www.beatport.com/search/tracks?q={query}".to_string(),
+                is_default: true,
+            },
+            Self {
+                id: "default-traxsource".to_string(),
+                name: "Traxsource".to_string(),
+                url_template: "https://www.traxsource.com/search/tracks?term={query}".to_string(),
+                is_default: true,
+            },
+            Self {
+                id: "default-google".to_string(),
+                name: "Google".to_string(),
+                url_template: "https://www.google.com/search?q={query}".to_string(),
+                is_default: true,
+            },
+        ]
+    }
+}
+
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts", ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -553,6 +591,8 @@ pub struct AppSettings {
     /// entry means the provider is enabled, so a fresh setting and any new
     /// provider id both default to on.
     pub tagger_providers_enabled: HashMap<String, bool>,
+    /// Device-local list of context-menu search engines (defaults plus user-added ones).
+    pub search_engines: Vec<SearchEngineConfig>,
 }
 
 impl Default for AppSettings {
@@ -595,6 +635,7 @@ impl Default for AppSettings {
             duplicate_duration_tolerance_secs: 2,
             duplicate_similarity_threshold: 85,
             tagger_providers_enabled: HashMap::new(),
+            search_engines: SearchEngineConfig::default_engines(),
         }
     }
 }

@@ -9,7 +9,7 @@ use crate::models::settings::{
     DUPLICATE_DURATION_ENABLED_KEY, DUPLICATE_DURATION_TOLERANCE_SECS_KEY,
     DUPLICATE_SIMILARITY_THRESHOLD_KEY,
 };
-use crate::models::{AccentColor, AppSettings, Theme, TracklistColumnPref};
+use crate::models::{AccentColor, AppSettings, SearchEngineConfig, Theme, TracklistColumnPref};
 use crate::services::ui_zoom;
 
 pub struct SettingsService {
@@ -31,6 +31,13 @@ impl IntoSettingsRepository for Arc<dyn SettingsRepository> {
 pub(crate) fn parse_tracklist_columns(raw: Option<String>) -> Vec<TracklistColumnPref> {
     raw.and_then(|value| serde_json::from_str(&value).ok())
         .unwrap_or_default()
+}
+
+/// Structured JSON setting with the default engine list as fallback for a missing
+/// or malformed stored value.
+fn parse_search_engines(raw: Option<String>) -> Vec<SearchEngineConfig> {
+    raw.and_then(|value| serde_json::from_str(&value).ok())
+        .unwrap_or_else(SearchEngineConfig::default_engines)
 }
 
 impl SettingsService {
@@ -241,6 +248,8 @@ impl SettingsService {
             .and_then(|v| serde_json::from_str(&v).ok())
             .unwrap_or_default();
 
+        let search_engines = parse_search_engines(self.repo.read_setting("search_engines")?);
+
         let defaults = AppSettings::default();
 
         let duplicate_duration_enabled = self
@@ -306,6 +315,7 @@ impl SettingsService {
             duplicate_duration_tolerance_secs,
             duplicate_similarity_threshold,
             tagger_providers_enabled,
+            search_engines,
         })
     }
 
@@ -363,6 +373,29 @@ mod tests {
 
     fn setting_as_json(settings: &AppSettings, key: &str) -> serde_json::Value {
         serde_json::to_value(settings).unwrap()[key].clone()
+    }
+
+    fn default_search_engines_json() -> serde_json::Value {
+        serde_json::json!([
+            {
+                "id": "default-beatport",
+                "name": "Beatport",
+                "urlTemplate": "https://www.beatport.com/search/tracks?q={query}",
+                "isDefault": true
+            },
+            {
+                "id": "default-traxsource",
+                "name": "Traxsource",
+                "urlTemplate": "https://www.traxsource.com/search/tracks?term={query}",
+                "isDefault": true
+            },
+            {
+                "id": "default-google",
+                "name": "Google",
+                "urlTemplate": "https://www.google.com/search?q={query}",
+                "isDefault": true
+            }
+        ])
     }
 
     #[test]
@@ -549,5 +582,55 @@ mod tests {
             setting_as_json(&settings, "duplicateSimilarityThreshold"),
             serde_json::json!(93)
         );
+    }
+
+    #[test]
+    fn get_settings_defaults_search_engines_when_key_is_absent() {
+        let settings = service_with(&[]).get_settings().unwrap();
+        assert_eq!(
+            setting_as_json(&settings, "searchEngines"),
+            default_search_engines_json()
+        );
+    }
+
+    #[test]
+    fn search_engines_round_trip_across_service_instances() {
+        let mut engines = default_search_engines_json().as_array().unwrap().clone();
+        engines.push(serde_json::json!({
+            "id": "custom-1",
+            "name": "Bandcamp",
+            "urlTemplate": "https://bandcamp.com/search?q={query}",
+            "isDefault": false
+        }));
+        let expected = serde_json::Value::Array(engines);
+
+        let (service, repo) = service_and_repo_with(&[]);
+        service
+            .set_setting("search_engines", &expected.to_string())
+            .unwrap();
+        assert_eq!(
+            setting_as_json(&service.get_settings().unwrap(), "searchEngines"),
+            expected
+        );
+
+        let reloaded = SettingsService::new(repo);
+        assert_eq!(
+            setting_as_json(&reloaded.get_settings().unwrap(), "searchEngines"),
+            expected
+        );
+    }
+
+    #[test]
+    fn get_settings_falls_back_to_default_search_engines_for_an_invalid_stored_value() {
+        for raw in ["not json", r#"[{"id":1}]"#, r#"{}"#] {
+            let settings = service_with(&[("search_engines", raw)])
+                .get_settings()
+                .unwrap();
+            assert_eq!(
+                setting_as_json(&settings, "searchEngines"),
+                default_search_engines_json(),
+                "unexpected value for {raw}"
+            );
+        }
     }
 }

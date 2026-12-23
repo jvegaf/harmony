@@ -14,6 +14,7 @@ import type {
 	FollowCheckCadence,
 	AutoFollowOnImport,
 	TracklistColumnPref,
+	SearchEngineConfig,
 } from '../types'
 import * as settingsApi from '../api/settings'
 import { defaultTracklistColumns, normalizeTracklistColumns } from '../utils/tracklistColumns'
@@ -74,6 +75,8 @@ interface SettingsState {
 	duplicateDurationToleranceSecs: number
 	/** Minimum title/artist text similarity in percent (50-100). */
 	duplicateSimilarityThreshold: number
+	/** Device-local context-menu search engines (defaults plus user-added ones). */
+	searchEngines: SearchEngineConfig[]
 	loading: boolean
 	error: string | null
 }
@@ -117,6 +120,7 @@ const initialState: SettingsState = {
 	duplicateDurationEnabled: false,
 	duplicateDurationToleranceSecs: 2,
 	duplicateSimilarityThreshold: 85,
+	searchEngines: [],
 	loading: false,
 	error: null,
 }
@@ -348,6 +352,7 @@ function createSettingsStore() {
 					duplicateDurationEnabled: settings.duplicateDurationEnabled ?? false,
 					duplicateDurationToleranceSecs: settings.duplicateDurationToleranceSecs ?? 2,
 					duplicateSimilarityThreshold: settings.duplicateSimilarityThreshold ?? 85,
+					searchEngines: settings.searchEngines ?? [],
 					resolvedTheme,
 					loading: false,
 				}))
@@ -752,6 +757,20 @@ function createSettingsStore() {
 			}
 		},
 
+		/** Persist the context-menu search engine list (S7); rolls back and notifies on failure. */
+		async setSearchEngines(engines: SearchEngineConfig[]): Promise<boolean> {
+			const previous = get({ subscribe }).searchEngines
+			update((s) => ({ ...s, searchEngines: engines }))
+			try {
+				await settingsApi.setSetting('search_engines', JSON.stringify(engines))
+				return true
+			} catch (error) {
+				update((s) => ({ ...s, searchEngines: previous }))
+				toastStore.error(errMsg(error, get(translate)('settings.general.searchEngines.saveFailed')))
+				return false
+			}
+		},
+
 		/**
 		 * Refresh the list of available audio devices
 		 */
@@ -979,3 +998,5 @@ export const duplicateDurationEnabled = derived(settingsStore, ($s) => $s.duplic
 export const duplicateDurationToleranceSecs = derived(settingsStore, ($s) => $s.duplicateDurationToleranceSecs)
 
 export const duplicateSimilarityThreshold = derived(settingsStore, ($s) => $s.duplicateSimilarityThreshold)
+
+export const searchEngines = derived(settingsStore, ($s) => $s.searchEngines)

@@ -78,6 +78,22 @@
 			"dateFormatUs": "ABD (MM/DD/YYYY)",
 			"dateFormatEu": "Avrupa (DD/MM/YYYY)",
 			"dateFormatDot": "Nokta (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "Arama motorları",
+				"description": "Parça listesi bağlam menüsündeki arama motorlarını yönetin.",
+				"name": "Ad",
+				"urlTemplate": "URL şablonu",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "Arama metninin ekleneceği yere {placeholder} ekleyin.",
+				"addEngine": "Arama motoru ekle",
+				"removeEngine": "Arama motorunu kaldır",
+				"defaultCannotRemove": "Varsayılan arama motorları kaldırılamaz",
+				"nameRequired": "Ad gerekli",
+				"templateRequired": "URL şablonu gerekli",
+				"templateMissingPlaceholder": "URL şablonu {placeholder} içermelidir",
+				"templateInvalidUrl": "URL şablonu geçerli bir URL değil",
+				"saveFailed": "Arama motorları kaydedilemedi"
+			},
 			"backup": {
 				"title": "Yedekleme ve Geri Yükleme",
 				"description": "Kütüphanenizin bir yedeğini oluşturun veya önceki bir yedekten geri yükleyin.",
@@ -430,6 +446,8 @@
 		"removeTag": "Etiketi Kaldır"
 	},
 	"contextMenu": {
+		"search": "Ara",
+		"searchIn": "{engine} üzerinde ara",
 		"findTrackTags": "Parça etiketlerini bul",
 		"viewInFinder": "Finder'da Göster",
 		"viewInExplorer": "Explorer'da Göster",

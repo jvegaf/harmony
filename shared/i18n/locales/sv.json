@@ -78,6 +78,22 @@
 			"dateFormatUs": "US (MM/DD/YYYY)",
 			"dateFormatEu": "Europeisk (DD/MM/YYYY)",
 			"dateFormatDot": "Punkt (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "Sökmotorer",
+				"description": "Hantera sökmotorerna i spårlistans kontextmeny.",
+				"name": "Namn",
+				"urlTemplate": "URL-mall",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "Inkludera {placeholder} där söktexten ska infogas.",
+				"addEngine": "Lägg till sökmotor",
+				"removeEngine": "Ta bort sökmotor",
+				"defaultCannotRemove": "Standardssökmotorer kan inte tas bort",
+				"nameRequired": "Ett namn krävs",
+				"templateRequired": "En URL-mall krävs",
+				"templateMissingPlaceholder": "URL-mallen måste innehålla {placeholder}",
+				"templateInvalidUrl": "URL-mallen är inte en giltig URL",
+				"saveFailed": "Kunde inte spara sökmotorerna"
+			},
 			"backup": {
 				"title": "Säkerhetskopiering och återställning",
 				"description": "Skapa en säkerhetskopia av ditt bibliotek eller återställ från en tidigare säkerhetskopia.",
@@ -430,6 +446,8 @@
 		"removeTag": "Ta bort tagg"
 	},
 	"contextMenu": {
+		"search": "Sök",
+		"searchIn": "Sök på {engine}",
 		"findTrackTags": "Hitta spårtaggar",
 		"viewInFinder": "Visa i Finder",
 		"viewInExplorer": "Visa i Utforskaren",

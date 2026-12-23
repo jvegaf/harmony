@@ -78,6 +78,22 @@
 			"dateFormatUs": "US (MM/DD/YYYY)",
 			"dateFormatEu": "유럽식 (DD/MM/YYYY)",
 			"dateFormatDot": "점 (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "검색 엔진",
+				"description": "트랙 목록 컨텍스트 메뉴에서 사용할 검색 엔진을 관리합니다.",
+				"name": "이름",
+				"urlTemplate": "URL 템플릿",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "검색어가 삽입될 위치에 {placeholder}를 포함하세요.",
+				"addEngine": "검색 엔진 추가",
+				"removeEngine": "검색 엔진 제거",
+				"defaultCannotRemove": "기본 검색 엔진은 제거할 수 없습니다",
+				"nameRequired": "이름이 필요합니다",
+				"templateRequired": "URL 템플릿이 필요합니다",
+				"templateMissingPlaceholder": "URL 템플릿에는 {placeholder}가 포함되어야 합니다",
+				"templateInvalidUrl": "URL 템플릿이 올바른 URL이 아닙니다",
+				"saveFailed": "검색 엔진을 저장하지 못했습니다"
+			},
 			"backup": {
 				"title": "백업 및 복원",
 				"description": "라이브러리의 백업을 만들거나 이전 백업에서 복원합니다.",
@@ -430,6 +446,8 @@
 		"removeTag": "태그 제거"
 	},
 	"contextMenu": {
+		"search": "검색",
+		"searchIn": "{engine}에서 검색",
 		"findTrackTags": "트랙 태그 찾기",
 		"viewInFinder": "Finder에서 보기",
 		"viewInExplorer": "탐색기에서 보기",

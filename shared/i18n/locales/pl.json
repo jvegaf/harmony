@@ -78,6 +78,22 @@
 			"dateFormatUs": "US (MM/DD/YYYY)",
 			"dateFormatEu": "Europejski (DD/MM/YYYY)",
 			"dateFormatDot": "Punkt (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "Wyszukiwarki",
+				"description": "Zarządzaj wyszukiwarkami w menu kontekstowym listy utworów.",
+				"name": "Nazwa",
+				"urlTemplate": "Szablon URL",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "Umieść {placeholder} tam, gdzie ma zostać wstawiony tekst wyszukiwania.",
+				"addEngine": "Dodaj wyszukiwarkę",
+				"removeEngine": "Usuń wyszukiwarkę",
+				"defaultCannotRemove": "Domyślnych wyszukiwarek nie można usunąć",
+				"nameRequired": "Nazwa jest wymagana",
+				"templateRequired": "Szablon URL jest wymagany",
+				"templateMissingPlaceholder": "Szablon URL musi zawierać {placeholder}",
+				"templateInvalidUrl": "Szablon URL nie jest prawidłowym adresem URL",
+				"saveFailed": "Nie udało się zapisać wyszukiwarek"
+			},
 			"backup": {
 				"title": "Kopia zapasowa i przywracanie",
 				"description": "Utwórz kopię zapasową swojej biblioteki lub przywróć poprzednią wersję.",
@@ -430,6 +446,8 @@
 		"removeTag": "Usuń tag"
 	},
 	"contextMenu": {
+		"search": "Szukaj",
+		"searchIn": "Szukaj w {engine}",
 		"findTrackTags": "Znajdź tagi utworu",
 		"viewInFinder": "Pokaż w Finderze",
 		"viewInExplorer": "Pokaż w Eksploratorze",

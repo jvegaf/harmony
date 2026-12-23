@@ -78,6 +78,22 @@
 			"dateFormatUs": "США (MM/DD/YYYY)",
 			"dateFormatEu": "Європа (DD/MM/YYYY)",
 			"dateFormatDot": "Крапка (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "Пошукові системи",
+				"description": "Керуйте пошуковими системами в контекстному меню списку треків.",
+				"name": "Назва",
+				"urlTemplate": "Шаблон URL",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "Додайте {placeholder} там, де має підставлятися пошуковий запит.",
+				"addEngine": "Додати пошукову систему",
+				"removeEngine": "Видалити пошукову систему",
+				"defaultCannotRemove": "Типові пошукові системи не можна видалити",
+				"nameRequired": "Потрібна назва",
+				"templateRequired": "Потрібен шаблон URL",
+				"templateMissingPlaceholder": "Шаблон URL має містити {placeholder}",
+				"templateInvalidUrl": "Шаблон URL не є коректною URL-адресою",
+				"saveFailed": "Не вдалося зберегти пошукові системи"
+			},
 			"backup": {
 				"title": "Резервна копія та відновлення",
 				"description": "Створіть резервну копію бібліотеки або відновіть її з попередньої копії.",
@@ -430,6 +446,8 @@
 		"removeTag": "Видалити тег"
 	},
 	"contextMenu": {
+		"search": "Пошук",
+		"searchIn": "Пошук у {engine}",
 		"findTrackTags": "Знайти теги треку",
 		"viewInFinder": "Показати у Finder",
 		"viewInExplorer": "Показати в Explorer",

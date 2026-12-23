@@ -78,6 +78,22 @@
 			"dateFormatUs": "US (MM/DD/YYYY)",
 			"dateFormatEu": "Europeo (DD/MM/YYYY)",
 			"dateFormatDot": "Punto (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "Motori di ricerca",
+				"description": "Gestisci i motori di ricerca disponibili nel menu contestuale della lista tracce.",
+				"name": "Nome",
+				"urlTemplate": "Modello URL",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "Includi {placeholder} dove inserire il testo di ricerca.",
+				"addEngine": "Aggiungi motore",
+				"removeEngine": "Rimuovi motore",
+				"defaultCannotRemove": "I motori predefiniti non possono essere rimossi",
+				"nameRequired": "Il nome è obbligatorio",
+				"templateRequired": "Il modello URL è obbligatorio",
+				"templateMissingPlaceholder": "Il modello URL deve includere {placeholder}",
+				"templateInvalidUrl": "Il modello URL non è un URL valido",
+				"saveFailed": "Impossibile salvare i motori di ricerca"
+			},
 			"backup": {
 				"title": "Backup e ripristino",
 				"description": "Crea un backup della tua libreria o ripristina da un backup precedente.",
@@ -430,6 +446,8 @@
 		"removeTag": "Rimuovi tag"
 	},
 	"contextMenu": {
+		"search": "Cerca",
+		"searchIn": "Cerca su {engine}",
 		"findTrackTags": "Trova tag della traccia",
 		"viewInFinder": "Visualizza nel Finder",
 		"viewInExplorer": "Visualizza in Esplora risorse",

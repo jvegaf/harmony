@@ -78,6 +78,22 @@
 			"dateFormatUs": "US (MM/DD/YYYY)",
 			"dateFormatEu": "Europeu (DD/MM/YYYY)",
 			"dateFormatDot": "Ponto (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "Motores de busca",
+				"description": "Gerencie os motores de busca disponíveis no menu de contexto da lista de faixas.",
+				"name": "Nome",
+				"urlTemplate": "Modelo de URL",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "Inclua {placeholder} onde o texto da busca deve ser inserido.",
+				"addEngine": "Adicionar motor de busca",
+				"removeEngine": "Remover motor de busca",
+				"defaultCannotRemove": "Motores padrão não podem ser removidos",
+				"nameRequired": "O nome é obrigatório",
+				"templateRequired": "O modelo de URL é obrigatório",
+				"templateMissingPlaceholder": "O modelo de URL deve incluir {placeholder}",
+				"templateInvalidUrl": "O modelo de URL não é uma URL válida",
+				"saveFailed": "Falha ao salvar os motores de busca"
+			},
 			"backup": {
 				"title": "Backup e restauração",
 				"description": "Crie um backup da sua biblioteca ou restaure a partir de um backup anterior.",
@@ -430,6 +446,8 @@
 		"removeTag": "Remover tag"
 	},
 	"contextMenu": {
+		"search": "Pesquisar",
+		"searchIn": "Pesquisar em {engine}",
 		"findTrackTags": "Buscar tags da faixa",
 		"viewInFinder": "Ver no Finder",
 		"viewInExplorer": "Ver no Explorador",

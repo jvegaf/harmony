@@ -78,6 +78,22 @@
 			"dateFormatUs": "US (MM/DD/YYYY)",
 			"dateFormatEu": "European (DD/MM/YYYY)",
 			"dateFormatDot": "Dot (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "Motoare de căutare",
+				"description": "Gestionează motoarele de căutare din meniul contextual al listei de piese.",
+				"name": "Nume",
+				"urlTemplate": "Șablon URL",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "Include {placeholder} acolo unde trebuie inserat textul căutării.",
+				"addEngine": "Adaugă motor de căutare",
+				"removeEngine": "Elimină motor de căutare",
+				"defaultCannotRemove": "Motoarele implicite nu pot fi eliminate",
+				"nameRequired": "Numele este obligatoriu",
+				"templateRequired": "Șablonul URL este obligatoriu",
+				"templateMissingPlaceholder": "Șablonul URL trebuie să includă {placeholder}",
+				"templateInvalidUrl": "Șablonul URL nu este un URL valid",
+				"saveFailed": "Motoarele de căutare nu au putut fi salvate"
+			},
 			"backup": {
 				"title": "Copie de Siguranță și Restaurare",
 				"description": "Creați o copie de siguranță a bibliotecii sau restaurați dintr-o copie anterioară.",
@@ -430,6 +446,8 @@
 		"removeTag": "Elimină tag"
 	},
 	"contextMenu": {
+		"search": "Caută",
+		"searchIn": "Caută pe {engine}",
 		"findTrackTags": "Găsește etichete pentru melodie",
 		"viewInFinder": "Arată în Finder",
 		"viewInExplorer": "Arată în Explorer",
