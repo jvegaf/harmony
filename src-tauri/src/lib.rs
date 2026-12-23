@@ -204,6 +204,7 @@ pub fn run() {
             commands::analysis::cancel_track_analysis,
             commands::analysis::cancel_analysis,
             commands::analysis::get_analyzed_tracks,
+            commands::analysis::compute_track_waveforms,
             commands::analysis::recalculate_all_keys,
             // Discovery commands
             commands::discovery::toggle_discovery_track_liked,

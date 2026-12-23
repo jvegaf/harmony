@@ -202,6 +202,42 @@ fn analysis_worker_limit() -> usize {
         .unwrap_or(2)
 }
 
+/// Number of u8 peak buckets stored in `tracks.waveform_data` per track.
+///
+/// Small on purpose: the tracklist waveform is a few hundred pixels wide, so a shallow
+/// envelope is enough and keeps both extraction and rendering cheap.
+pub const WAVEFORM_BUCKET_COUNT: usize = 200;
+
+/// Reduce decoded mono samples to `bucket_count` u8 peak buckets (0..=255).
+///
+/// Each bucket holds the largest absolute amplitude mapped to it, clamped to full
+/// scale and rounded (`1.0` → `255`). Sample `i` maps to
+/// `i * bucket_count / samples.len()`, so short inputs spread across the whole range
+/// and any non-empty input yields exactly `bucket_count` values. Empty input (or
+/// `bucket_count == 0`) yields an empty vector: no audio means no waveform, and
+/// callers must not persist a fake all-zero one. NaN samples contribute nothing;
+/// infinities clamp to full scale. Deterministic and allocation-light (one output
+/// vector), with no DSP beyond an absolute maximum per bucket.
+pub fn compute_peaks(samples: &[f32], bucket_count: usize) -> Vec<u8> {
+    if samples.is_empty() || bucket_count == 0 {
+        return Vec::new();
+    }
+
+    let mut peaks = vec![0f32; bucket_count];
+    for (index, sample) in samples.iter().enumerate() {
+        let bucket = index * bucket_count / samples.len();
+        let amplitude = sample.abs();
+        if !amplitude.is_nan() {
+            peaks[bucket] = peaks[bucket].max(amplitude);
+        }
+    }
+
+    peaks
+        .into_iter()
+        .map(|peak| (peak.clamp(0.0, 1.0) * 255.0).round() as u8)
+        .collect()
+}
+
 #[derive(Clone)]
 pub struct AnalysisPorts {
     pub repo: Arc<dyn AnalysisRepository>,
@@ -730,6 +766,18 @@ impl AnalysisService {
         Ok((samples, sample_rate))
     }
 
+    /// Decode a file and reduce it to shallow peaks.
+    ///
+    /// Deliberately does NOT call `stratum_dsp::analyze_audio`: a waveform only needs the
+    /// amplitude envelope, so the expensive BPM/key DSP is skipped entirely.
+    fn extract_waveform_peaks(path: &Path, cancel_token: &CancellationToken) -> Result<Vec<u8>> {
+        let (samples, _sample_rate) = Self::decode_audio_with_cancellation(path, cancel_token)?;
+        if cancel_token.is_cancelled() {
+            return Err(HarmonyError::Analysis("Cancelled".to_string()));
+        }
+        Ok(compute_peaks(&samples, WAVEFORM_BUCKET_COUNT))
+    }
+
     /// Persist a completed analysis through the repository port.
     fn update_track_analysis_with(
         repo: &Arc<dyn AnalysisRepository>,
@@ -797,6 +845,70 @@ impl AnalysisService {
 
     /// Get updated track after analysis (for returning to frontend)
     pub fn get_updated_track(&self, track_id: &str) -> Result<Track> {
+        self.get_track(track_id)
+    }
+
+    /// Compute shallow waveform peaks for the requested tracks.
+    ///
+    /// Each id is processed in order. Tracks that already carry non-empty waveform data
+    /// are returned untouched (never recomputed), missing or undecodable tracks are
+    /// logged and skipped, and every other track is decoded without BPM/key DSP and its
+    /// peaks persisted. Only tracks that were found are returned.
+    pub async fn compute_track_waveforms(&self, track_ids: Vec<String>) -> Result<Vec<Track>> {
+        let mut tracks = Vec::with_capacity(track_ids.len());
+        for track_id in track_ids {
+            match self.compute_track_waveform(&track_id).await {
+                Ok(track) => tracks.push(track),
+                Err(error) => log::warn!("Failed to compute waveform for {track_id}: {error}"),
+            }
+        }
+        Ok(tracks)
+    }
+
+    /// One track's waveform extraction: bounded by the shared worker semaphore and with
+    /// the decode running on the blocking pool.
+    async fn compute_track_waveform(&self, track_id: &str) -> Result<Track> {
+        let track = self.repo.track(track_id)?;
+        if track
+            .waveform_data
+            .as_ref()
+            .is_some_and(|data| !data.is_empty())
+        {
+            return Ok(track);
+        }
+
+        let path = Path::new(&track.file_path);
+        if !path.exists() {
+            log::warn!(
+                "Cannot compute waveform for {track_id}: file not found: {}",
+                track.file_path
+            );
+            return Ok(track);
+        }
+
+        let _slot = self
+            .slots
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(|_| HarmonyError::Analysis("Analysis worker queue closed".to_string()))?;
+
+        // Cancelling this future (for example when the command is aborted) cancels the
+        // decode loop on the blocking thread as well.
+        let cancel_token = CancellationToken::new();
+        let _cancel_guard = cancel_token.clone().drop_guard();
+        let path = path.to_path_buf();
+        let token = cancel_token.clone();
+        let peaks =
+            tokio::task::spawn_blocking(move || Self::extract_waveform_peaks(&path, &token))
+                .await
+                .map_err(|e| HarmonyError::Analysis(format!("Waveform task failed: {e}")))??;
+
+        if peaks.is_empty() {
+            return Ok(track);
+        }
+
+        self.repo.update_waveform(track_id, &peaks)?;
         self.get_track(track_id)
     }
 
@@ -1273,6 +1385,77 @@ mod tests {
         );
         assert_eq!(KeyNotationFormat::default(), KeyNotationFormat::OpenKey);
     }
+
+    // --- Shallow waveform peaks: cheap bucketing without any BPM/key DSP ---
+
+    /// No audio (or no requested buckets) means no waveform: callers must not persist a
+    /// fake all-zero waveform for a track that decoded nothing.
+    #[test]
+    fn compute_peaks_returns_empty_for_empty_input_or_zero_buckets() {
+        assert!(compute_peaks(&[], WAVEFORM_BUCKET_COUNT).is_empty());
+        assert!(compute_peaks(&[1.0], 0).is_empty());
+    }
+
+    /// Whatever the input length, a non-empty input produces exactly the requested
+    /// number of buckets (the frontend renders a fixed-width waveform).
+    #[test]
+    fn compute_peaks_always_returns_the_requested_bucket_count() {
+        for len in [1, 2, 3, 199, 200, 201, 1000, 10_000] {
+            let samples = vec![0.5f32; len];
+            assert_eq!(
+                compute_peaks(&samples, WAVEFORM_BUCKET_COUNT).len(),
+                WAVEFORM_BUCKET_COUNT,
+                "sample length {len}"
+            );
+        }
+    }
+
+    /// Silence is zero; full scale (either sign) is 255; amplitudes beyond full scale
+    /// clamp instead of wrapping.
+    #[test]
+    fn compute_peaks_maps_silence_to_zero_and_full_scale_to_255() {
+        assert_eq!(
+            compute_peaks(&[0.0; 500], WAVEFORM_BUCKET_COUNT),
+            vec![0; WAVEFORM_BUCKET_COUNT]
+        );
+        assert_eq!(
+            compute_peaks(&[1.0; WAVEFORM_BUCKET_COUNT], WAVEFORM_BUCKET_COUNT),
+            vec![255; WAVEFORM_BUCKET_COUNT]
+        );
+        assert_eq!(
+            compute_peaks(&[-1.0; WAVEFORM_BUCKET_COUNT], WAVEFORM_BUCKET_COUNT),
+            vec![255; WAVEFORM_BUCKET_COUNT]
+        );
+        assert_eq!(
+            compute_peaks(&[4.0; WAVEFORM_BUCKET_COUNT], WAVEFORM_BUCKET_COUNT),
+            vec![255; WAVEFORM_BUCKET_COUNT]
+        );
+    }
+
+    /// Two samples over four buckets map to buckets 0 and 2: short inputs spread across
+    /// the range instead of piling into the first bucket.
+    #[test]
+    fn compute_peaks_spreads_short_input_across_the_range() {
+        assert_eq!(compute_peaks(&[1.0, 1.0], 4), vec![255, 0, 255, 0]);
+    }
+
+    /// A bucket keeps the largest absolute amplitude it contains, not the last or the
+    /// average: `[0.1, -0.5]` and `[0.25, 0.2]` become 128 and 64.
+    #[test]
+    fn compute_peaks_keeps_the_largest_absolute_amplitude_per_bucket() {
+        assert_eq!(compute_peaks(&[0.1, -0.5, 0.25, 0.2], 2), vec![128, 64]);
+    }
+
+    /// Same input, same output; NaN contributes nothing while infinities clamp to full
+    /// scale instead of panicking in the cast.
+    #[test]
+    fn compute_peaks_is_deterministic_and_handles_non_finite_samples() {
+        let samples = [0.0, f32::NAN, -0.5, f32::INFINITY];
+        assert_eq!(compute_peaks(&samples, 2), compute_peaks(&samples, 2));
+        assert_eq!(compute_peaks(&samples, 2), vec![0, 255]);
+        assert_eq!(compute_peaks(&[f32::NEG_INFINITY], 1), vec![255]);
+        assert_eq!(compute_peaks(&[f32::NAN], 1), vec![0]);
+    }
 }
 
 #[cfg(test)]
@@ -1289,6 +1472,10 @@ mod fake_tests {
         updates: Mutex<Vec<AnalysisUpdate>>,
         keys: Mutex<Vec<(String, String)>>,
         updated_keys: Mutex<Vec<(String, String)>>,
+        waveforms: Mutex<HashMap<String, Vec<u8>>>,
+        waveform_updates: Mutex<Vec<(String, Vec<u8>)>>,
+        paths: Mutex<HashMap<String, String>>,
+        missing_ids: Mutex<std::collections::HashSet<String>>,
     }
 
     impl AnalysisRepository for FakeAnalysisRepo {
@@ -1300,8 +1487,15 @@ mod fake_tests {
         }
 
         fn track(&self, id: &str) -> harmony_ports::Result<Track> {
+            if self.missing_ids.lock().unwrap().contains(id) {
+                return Err(harmony_ports::PortError::TrackNotFound(id.to_string()));
+            }
             let mut track = test_utils::sentinel_track();
             track.id = id.to_string();
+            track.waveform_data = self.waveforms.lock().unwrap().get(id).cloned();
+            if let Some(path) = self.paths.lock().unwrap().get(id) {
+                track.file_path = path.clone();
+            }
             Ok(track)
         }
 
@@ -1346,6 +1540,21 @@ mod fake_tests {
                 .lock()
                 .unwrap()
                 .push((track_id.to_string(), key.to_string()));
+            Ok(())
+        }
+
+        fn update_waveform(&self, track_id: &str, waveform: &[u8]) -> harmony_ports::Result<()> {
+            self.waveform_updates
+                .lock()
+                .unwrap()
+                .push((track_id.to_string(), waveform.to_vec()));
+            let mut waveforms = self.waveforms.lock().unwrap();
+            let already_present = waveforms
+                .get(track_id)
+                .is_some_and(|existing| !existing.is_empty());
+            if !already_present {
+                waveforms.insert(track_id.to_string(), waveform.to_vec());
+            }
             Ok(())
         }
     }
@@ -1424,5 +1633,104 @@ mod fake_tests {
                 ("t3".to_string(), "1A".to_string()),
             ]
         );
+    }
+
+    /// A track that already carries waveform data is returned untouched: no decode, no
+    /// write, no overwrite.
+    #[tokio::test]
+    async fn waveform_extraction_skips_tracks_that_already_have_data() {
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        repo.waveforms
+            .lock()
+            .unwrap()
+            .insert("t1".into(), vec![1, 2, 3]);
+        let (service, repo) = service(repo);
+
+        let tracks = service
+            .compute_track_waveforms(vec!["t1".into()])
+            .await
+            .unwrap();
+
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(tracks[0].waveform_data.as_deref(), Some(&[1u8, 2, 3][..]));
+        assert!(
+            repo.waveform_updates.lock().unwrap().is_empty(),
+            "existing waveform data must never be overwritten"
+        );
+    }
+
+    /// Write a minimal mono 16-bit PCM WAV so the decode path gets deterministic audio.
+    fn write_test_wav(dir: &Path, samples: &[i16], sample_rate: u32) -> std::path::PathBuf {
+        let data_len = (samples.len() * 2) as u32;
+        let mut bytes = Vec::with_capacity(44 + data_len as usize);
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16u32.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes()); // PCM
+        bytes.extend_from_slice(&1u16.to_le_bytes()); // mono
+        bytes.extend_from_slice(&sample_rate.to_le_bytes());
+        bytes.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+        bytes.extend_from_slice(&2u16.to_le_bytes());
+        bytes.extend_from_slice(&16u16.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&data_len.to_le_bytes());
+        for sample in samples {
+            bytes.extend_from_slice(&sample.to_le_bytes());
+        }
+        let path = dir.join("waveform-test.wav");
+        std::fs::write(&path, bytes).unwrap();
+        path
+    }
+
+    /// Real decode through the shallow path: the first half is full scale and the second
+    /// half silence, so peaks are 255 then 0, bounded to the bucket count, persisted
+    /// once, and the returned track carries them.
+    #[tokio::test]
+    async fn waveform_extraction_decodes_audio_without_running_key_dsp() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut samples = vec![i16::MAX; 2000];
+        samples.resize(4000, 0);
+        let path = write_test_wav(dir.path(), &samples, 44_100);
+
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        repo.paths
+            .lock()
+            .unwrap()
+            .insert("t1".into(), path.to_string_lossy().into_owned());
+        let (service, repo) = service(repo);
+
+        let tracks = service
+            .compute_track_waveforms(vec!["t1".into()])
+            .await
+            .unwrap();
+
+        let waveform = tracks[0]
+            .waveform_data
+            .as_deref()
+            .expect("decoded audio must produce waveform data");
+        assert_eq!(waveform.len(), WAVEFORM_BUCKET_COUNT);
+        assert_eq!(&waveform[..100], &[255u8; 100]);
+        assert_eq!(&waveform[100..], &[0u8; 100]);
+        assert_eq!(repo.waveform_updates.lock().unwrap().len(), 1);
+        // The shallow path never touches BPM/key analysis.
+        assert!(repo.updates.lock().unwrap().is_empty());
+        assert_eq!(tracks[0].bpm, Some(123.45));
+        assert_eq!(tracks[0].key.as_deref(), Some("s-key"));
+    }
+
+    /// A missing track id is logged and skipped, never a panic and never a failed batch.
+    #[tokio::test]
+    async fn waveform_extraction_skips_missing_tracks_gracefully() {
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        repo.missing_ids.lock().unwrap().insert("missing".into());
+        let (service, _) = service(repo);
+
+        let tracks = service
+            .compute_track_waveforms(vec!["missing".into()])
+            .await
+            .unwrap();
+
+        assert!(tracks.is_empty());
     }
 }
