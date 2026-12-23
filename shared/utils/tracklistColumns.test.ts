@@ -162,7 +162,7 @@ describe('normalizeTracklistColumns', () => {
 		const ids = normalized.map(({ id }) => id)
 
 		expect(ids.indexOf('genre')).toBe(ids.indexOf('album') + 1)
-		expect(normalized.find(({ id }) => id === 'genre')?.visible).toBe(false)
+		expect(normalized.find(({ id }) => id === 'genre')?.visible).toBe(true)
 	})
 
 	it('backfills the waveform column at its canonical position for a legacy layout', () => {
@@ -201,7 +201,9 @@ describe('normalizeTracklistColumns', () => {
 
 describe('tracklistGridTemplate', () => {
 	it('builds the default tracklist layout from the visible columns', () => {
-		expect(tracklistGridTemplate(defaultTracklistColumns())).toBe('24px 40px 1fr 1fr 80px 60px 80px 220px 100px 72px')
+		expect(tracklistGridTemplate(defaultTracklistColumns())).toBe(
+			'24px 40px 1fr 1fr 1fr 80px 60px 80px 220px 100px 72px'
+		)
 	})
 
 	it('always retains a fluid track for representative hide and show combinations', () => {
