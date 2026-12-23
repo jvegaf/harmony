@@ -757,13 +757,17 @@ function createSettingsStore() {
 			}
 		},
 
-		/** Persist the context-menu search engine list (S7). */
-		async setSearchEngines(engines: SearchEngineConfig[]) {
+		/** Persist the context-menu search engine list (S7); rolls back and notifies on failure. */
+		async setSearchEngines(engines: SearchEngineConfig[]): Promise<boolean> {
+			const previous = get({ subscribe }).searchEngines
 			update((s) => ({ ...s, searchEngines: engines }))
 			try {
 				await settingsApi.setSetting('search_engines', JSON.stringify(engines))
+				return true
 			} catch (error) {
-				console.error('Failed to save search engines setting:', error)
+				update((s) => ({ ...s, searchEngines: previous }))
+				toastStore.error(errMsg(error, get(translate)('settings.general.searchEngines.saveFailed')))
+				return false
 			}
 		},
 

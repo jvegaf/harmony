@@ -118,7 +118,8 @@
 				"nameRequired": "Name is required",
 				"templateRequired": "URL template is required",
 				"templateMissingPlaceholder": "URL template must include {placeholder}",
-				"templateInvalidUrl": "URL template is not a valid URL"
+				"templateInvalidUrl": "URL template is not a valid URL",
+				"saveFailed": "Failed to save search engines"
 			},
 			"backup": {
 				"title": "Backup & Restore",

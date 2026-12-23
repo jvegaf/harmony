@@ -3,8 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { get } from 'svelte/store'
 import type { AppSettings, SearchEngineConfig } from '$shared/types'
 import { searchEngines, settingsStore } from '$shared/stores/settings'
+import { toastStore } from '$shared/stores/toast'
 import * as settingsApi from '$shared/api/settings'
 import GeneralTab from './GeneralTab.svelte'
+
+vi.mock('$shared/stores/toast', () => ({ toastStore: { error: vi.fn() } }))
 
 vi.mock('$shared/api/settings', () => ({
 	getSettings: vi.fn(),
@@ -279,6 +282,89 @@ describe('GeneralTab search engines', () => {
 		expect(get(searchEngines)).toEqual(defaults)
 	})
 
+	it('persists valid edits of configured engines while an incomplete new draft is present', async () => {
+		await loadEngines([...defaults, customEngine])
+		render(GeneralTab)
+		vi.mocked(settingsApi.setSetting).mockClear()
+
+		await fireEvent.click(screen.getByRole('button', { name: 'settings.general.searchEngines.addEngine' }))
+		const addedRow = rows()[4]
+		expect(within(addedRow).getByText('settings.general.searchEngines.nameRequired')).toBeTruthy()
+
+		const customRow = rows().find((row) => row.getAttribute('data-engine-id') === customEngine.id) as HTMLElement
+		await fireEvent.input(within(customRow).getByRole('textbox', { name: 'settings.general.searchEngines.name' }), {
+			target: { value: 'Bandcamp Search' },
+		})
+
+		const expected = [...defaults, { ...customEngine, name: 'Bandcamp Search' }]
+		expect(persistedEngines()).toEqual(expected)
+		expect(get(searchEngines)).toEqual(expected)
+		expect(rows()).toHaveLength(5)
+		expect(within(addedRow).getByText('settings.general.searchEngines.nameRequired')).toBeTruthy()
+	})
+
+	it('keeps other valid unsaved drafts persisted when removing an invalid draft', async () => {
+		render(GeneralTab)
+		vi.mocked(settingsApi.setSetting).mockClear()
+
+		await fireEvent.click(screen.getByRole('button', { name: 'settings.general.searchEngines.addEngine' }))
+		const invalidRow = rows()[3]
+		await fireEvent.input(within(invalidRow).getByRole('textbox', { name: 'settings.general.searchEngines.name' }), {
+			target: { value: 'Incomplete' },
+		})
+		expect(within(invalidRow).getByText('settings.general.searchEngines.templateRequired')).toBeTruthy()
+
+		await fireEvent.click(screen.getByRole('button', { name: 'settings.general.searchEngines.addEngine' }))
+		const validRow = rows()[4]
+		await fireEvent.input(within(validRow).getByRole('textbox', { name: 'settings.general.searchEngines.name' }), {
+			target: { value: 'Bandcamp' },
+		})
+		await fireEvent.input(
+			within(validRow).getByRole('textbox', { name: 'settings.general.searchEngines.urlTemplate' }),
+			{ target: { value: 'https://bandcamp.com/search?q={query}' } }
+		)
+		const expected = [
+			...defaults,
+			{
+				id: expect.any(String),
+				name: 'Bandcamp',
+				urlTemplate: 'https://bandcamp.com/search?q={query}',
+				isDefault: false,
+			},
+		]
+		expect(persistedEngines()).toEqual(expected)
+		expect(get(searchEngines)).toEqual(expected)
+		expect(within(invalidRow).getByText('settings.general.searchEngines.templateRequired')).toBeTruthy()
+
+		await fireEvent.click(
+			within(invalidRow).getByRole('button', { name: 'settings.general.searchEngines.removeEngine' })
+		)
+
+		expect(persistedEngines()).toEqual(expected)
+		expect(get(searchEngines)).toEqual(expected)
+		expect(rows()).toHaveLength(4)
+	})
+
+	it('rolls back search engines and shows an error toast when persistence fails', async () => {
+		await loadEngines([...defaults, customEngine])
+		render(GeneralTab)
+		vi.mocked(settingsApi.setSetting).mockClear()
+		vi.mocked(settingsApi.setSetting).mockImplementation(async (key) => {
+			if (key === 'search_engines') throw 'disk full'
+		})
+
+		const customRow = rows().find((row) => row.getAttribute('data-engine-id') === customEngine.id) as HTMLElement
+		await fireEvent.input(within(customRow).getByRole('textbox', { name: 'settings.general.searchEngines.name' }), {
+			target: { value: 'Bandcamp Search' },
+		})
+
+		expect(get(searchEngines)).toEqual([...defaults, customEngine])
+		expect(
+			within(customRow).getByRole('textbox', { name: 'settings.general.searchEngines.name' }) as HTMLInputElement
+		).toHaveProperty('value', 'Bandcamp')
+		expect(toastStore.error).toHaveBeenCalledWith('disk full')
+	})
+
 	it('has identical searchEngines translation keys and non-empty values in all locales', async () => {
 		const localeModules = import.meta.glob('../../../../../shared/i18n/locales/*.json')
 		const keys = [
@@ -295,6 +381,7 @@ describe('GeneralTab search engines', () => {
 			'templateRequired',
 			'templateMissingPlaceholder',
 			'templateInvalidUrl',
+			'saveFailed',
 		]
 		const locales = Object.values(localeModules)
 		expect(locales).toHaveLength(15)

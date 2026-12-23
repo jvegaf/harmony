@@ -91,7 +91,8 @@
 				"nameRequired": "Ad gerekli",
 				"templateRequired": "URL şablonu gerekli",
 				"templateMissingPlaceholder": "URL şablonu {placeholder} içermelidir",
-				"templateInvalidUrl": "URL şablonu geçerli bir URL değil"
+				"templateInvalidUrl": "URL şablonu geçerli bir URL değil",
+				"saveFailed": "Arama motorları kaydedilemedi"
 			},
 			"backup": {
 				"title": "Yedekleme ve Geri Yükleme",

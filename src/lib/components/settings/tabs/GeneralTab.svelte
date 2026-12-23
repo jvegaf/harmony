@@ -84,11 +84,12 @@
 		return nameErrorKey(engine.name) === null && templateErrorKey(engine.urlTemplate) === null
 	}
 
-	function commitEngines(next: SearchEngineConfig[]) {
+	async function commitEngines(next: SearchEngineConfig[]) {
 		engineDrafts = next
-		if (next.every(isEngineValid)) {
-			void settingsStore.setSearchEngines(next)
-		}
+		const valid = next.filter(isEngineValid)
+		if (JSON.stringify(valid) === JSON.stringify($searchEngines)) return
+		if (await settingsStore.setSearchEngines(valid)) return
+		engineDrafts = [...get(searchEngines), ...next.filter((engine) => !isEngineValid(engine))]
 	}
 
 	function handleAddEngine() {
@@ -104,8 +105,7 @@
 	}
 
 	function handleRemoveEngine(id: string) {
-		engineDrafts = engineDrafts.filter((engine) => engine.id !== id)
-		void settingsStore.setSearchEngines($searchEngines.filter((engine) => engine.id !== id))
+		void commitEngines(engineDrafts.filter((engine) => engine.id !== id))
 	}
 
 	function handleLanguageChange(value: string) {

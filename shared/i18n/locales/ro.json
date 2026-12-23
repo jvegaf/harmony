@@ -91,7 +91,8 @@
 				"nameRequired": "Numele este obligatoriu",
 				"templateRequired": "Șablonul URL este obligatoriu",
 				"templateMissingPlaceholder": "Șablonul URL trebuie să includă {placeholder}",
-				"templateInvalidUrl": "Șablonul URL nu este un URL valid"
+				"templateInvalidUrl": "Șablonul URL nu este un URL valid",
+				"saveFailed": "Motoarele de căutare nu au putut fi salvate"
 			},
 			"backup": {
 				"title": "Copie de Siguranță și Restaurare",

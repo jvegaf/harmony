@@ -91,7 +91,8 @@
 				"nameRequired": "Een naam is vereist",
 				"templateRequired": "Een URL-sjabloon is vereist",
 				"templateMissingPlaceholder": "Het URL-sjabloon moet {placeholder} bevatten",
-				"templateInvalidUrl": "Het URL-sjabloon is geen geldige URL"
+				"templateInvalidUrl": "Het URL-sjabloon is geen geldige URL",
+				"saveFailed": "Zoekmachines konden niet worden opgeslagen"
 			},
 			"backup": {
 				"title": "Back-up en herstellen",

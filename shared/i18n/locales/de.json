@@ -91,7 +91,8 @@
 				"nameRequired": "Ein Name ist erforderlich",
 				"templateRequired": "Eine URL-Vorlage ist erforderlich",
 				"templateMissingPlaceholder": "Die URL-Vorlage muss {placeholder} enthalten",
-				"templateInvalidUrl": "Die URL-Vorlage ist keine gültige URL"
+				"templateInvalidUrl": "Die URL-Vorlage ist keine gültige URL",
+				"saveFailed": "Suchmaschinen konnten nicht gespeichert werden"
 			},
 			"backup": {
 				"title": "Sicherung und Wiederherstellung",

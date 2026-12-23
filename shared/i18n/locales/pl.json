@@ -91,7 +91,8 @@
 				"nameRequired": "Nazwa jest wymagana",
 				"templateRequired": "Szablon URL jest wymagany",
 				"templateMissingPlaceholder": "Szablon URL musi zawierać {placeholder}",
-				"templateInvalidUrl": "Szablon URL nie jest prawidłowym adresem URL"
+				"templateInvalidUrl": "Szablon URL nie jest prawidłowym adresem URL",
+				"saveFailed": "Nie udało się zapisać wyszukiwarek"
 			},
 			"backup": {
 				"title": "Kopia zapasowa i przywracanie",

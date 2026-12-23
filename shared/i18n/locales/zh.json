@@ -91,7 +91,8 @@
 				"nameRequired": "请输入名称",
 				"templateRequired": "请输入 URL 模板",
 				"templateMissingPlaceholder": "URL 模板必须包含 {placeholder}",
-				"templateInvalidUrl": "URL 模板不是有效的 URL"
+				"templateInvalidUrl": "URL 模板不是有效的 URL",
+				"saveFailed": "无法保存搜索引擎"
 			},
 			"backup": {
 				"title": "备份和还原",

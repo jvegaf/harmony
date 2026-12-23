@@ -91,7 +91,8 @@
 				"nameRequired": "Il nome è obbligatorio",
 				"templateRequired": "Il modello URL è obbligatorio",
 				"templateMissingPlaceholder": "Il modello URL deve includere {placeholder}",
-				"templateInvalidUrl": "Il modello URL non è un URL valido"
+				"templateInvalidUrl": "Il modello URL non è un URL valido",
+				"saveFailed": "Impossibile salvare i motori di ricerca"
 			},
 			"backup": {
 				"title": "Backup e ripristino",

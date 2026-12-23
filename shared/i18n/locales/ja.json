@@ -91,7 +91,8 @@
 				"nameRequired": "名前を入力してください",
 				"templateRequired": "URLテンプレートを入力してください",
 				"templateMissingPlaceholder": "URLテンプレートには {placeholder} を含める必要があります",
-				"templateInvalidUrl": "URLテンプレートが有効なURLではありません"
+				"templateInvalidUrl": "URLテンプレートが有効なURLではありません",
+				"saveFailed": "検索エンジンを保存できませんでした"
 			},
 			"backup": {
 				"title": "バックアップと復元",

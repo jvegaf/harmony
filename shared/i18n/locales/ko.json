@@ -91,7 +91,8 @@
 				"nameRequired": "이름이 필요합니다",
 				"templateRequired": "URL 템플릿이 필요합니다",
 				"templateMissingPlaceholder": "URL 템플릿에는 {placeholder}가 포함되어야 합니다",
-				"templateInvalidUrl": "URL 템플릿이 올바른 URL이 아닙니다"
+				"templateInvalidUrl": "URL 템플릿이 올바른 URL이 아닙니다",
+				"saveFailed": "검색 엔진을 저장하지 못했습니다"
 			},
 			"backup": {
 				"title": "백업 및 복원",

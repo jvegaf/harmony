@@ -91,7 +91,8 @@
 				"nameRequired": "Ett namn krävs",
 				"templateRequired": "En URL-mall krävs",
 				"templateMissingPlaceholder": "URL-mallen måste innehålla {placeholder}",
-				"templateInvalidUrl": "URL-mallen är inte en giltig URL"
+				"templateInvalidUrl": "URL-mallen är inte en giltig URL",
+				"saveFailed": "Kunde inte spara sökmotorerna"
 			},
 			"backup": {
 				"title": "Säkerhetskopiering och återställning",

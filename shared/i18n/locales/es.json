@@ -91,7 +91,8 @@
 				"nameRequired": "El nombre es obligatorio",
 				"templateRequired": "La plantilla de URL es obligatoria",
 				"templateMissingPlaceholder": "La plantilla de URL debe incluir {placeholder}",
-				"templateInvalidUrl": "La plantilla de URL no es una URL válida"
+				"templateInvalidUrl": "La plantilla de URL no es una URL válida",
+				"saveFailed": "No se pudieron guardar los motores de búsqueda"
 			},
 			"backup": {
 				"title": "Copia de seguridad y restauración",

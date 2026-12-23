@@ -91,7 +91,8 @@
 				"nameRequired": "Потрібна назва",
 				"templateRequired": "Потрібен шаблон URL",
 				"templateMissingPlaceholder": "Шаблон URL має містити {placeholder}",
-				"templateInvalidUrl": "Шаблон URL не є коректною URL-адресою"
+				"templateInvalidUrl": "Шаблон URL не є коректною URL-адресою",
+				"saveFailed": "Не вдалося зберегти пошукові системи"
 			},
 			"backup": {
 				"title": "Резервна копія та відновлення",
