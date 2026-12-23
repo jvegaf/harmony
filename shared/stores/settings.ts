@@ -949,13 +949,14 @@ function createSettingsStore() {
 				toastStore.error(validationError)
 				return false
 			}
+			const generation = ++shortcutWriteGeneration
 			const previous = get({ subscribe }).shortcuts
 			update((s) => ({ ...s, shortcuts: bindings }))
 			try {
 				await settingsApi.setSetting('shortcuts', JSON.stringify(bindings))
 				return true
 			} catch (error) {
-				update((s) => ({ ...s, shortcuts: previous }))
+				if (generation === shortcutWriteGeneration) update((s) => ({ ...s, shortcuts: previous }))
 				toastStore.error(errMsg(error, 'Failed to save shortcut bindings'))
 				return false
 			}
@@ -1192,3 +1193,9 @@ export const duplicateSimilarityThreshold = derived(settingsStore, ($s) => $s.du
 export const searchEngines = derived(settingsStore, ($s) => $s.searchEngines)
 
 export const shortcuts = derived(settingsStore, ($s) => $s.shortcuts)
+
+/** True while the Shortcuts tab is recording a key, so the global hook stays inert. */
+export const shortcutCaptureActive = writable(false)
+
+/** Guards `setShortcuts` rollback so an older failed write cannot restore stale bindings. */
+let shortcutWriteGeneration = 0

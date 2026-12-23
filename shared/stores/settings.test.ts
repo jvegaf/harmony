@@ -194,6 +194,27 @@ describe('settingsStore.setShortcuts', () => {
 		expect(mocks.toastError).toHaveBeenCalledWith('sqlite write failed')
 	})
 
+	it('does not restore stale bindings when an older overlapping write fails', async () => {
+		let rejectFirst!: (reason: unknown) => void
+		mocks.setSetting.mockImplementationOnce(
+			() =>
+				new Promise<void>((_resolve, reject) => {
+					rejectFirst = reject
+				})
+		)
+		const first = defaultBindings.map((b) => (b.action === 'playPause' ? { ...b, binding: 'P' } : b))
+		const second = defaultBindings.map((b) => (b.action === 'toggleMute' ? { ...b, binding: 'Alt+K' } : b))
+
+		const firstWrite = settingsStore.setShortcuts(first)
+		const secondWrite = settingsStore.setShortcuts(second)
+		expect(await secondWrite).toBe(true)
+		expect(get(shortcuts)).toEqual(second)
+
+		rejectFirst('first write failed')
+		expect(await firstWrite).toBe(false)
+		expect(get(shortcuts)).toEqual(second)
+	})
+
 	it('rejects an empty or duplicate binding list without writing or mutating state', async () => {
 		for (const invalid of [
 			[{ action: 'toggleMute', binding: '' }],

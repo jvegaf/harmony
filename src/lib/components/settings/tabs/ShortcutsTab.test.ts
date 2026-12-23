@@ -2,7 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { get } from 'svelte/store'
 import type { AppSettings, ShortcutBinding } from '$shared/types'
-import { defaultShortcutBindings, settingsStore, shortcuts } from '$shared/stores/settings'
+import { defaultShortcutBindings, settingsStore, shortcutCaptureActive, shortcuts } from '$shared/stores/settings'
+import { useKeyboardShortcuts, type KeyboardShortcutHandlers } from '../../../hooks/useKeyboardShortcuts'
 import { toastStore } from '$shared/stores/toast'
 import * as settingsApi from '$shared/api/settings'
 import ShortcutsTab from './ShortcutsTab.svelte'
@@ -69,6 +70,7 @@ describe('ShortcutsTab', () => {
 	beforeEach(async () => {
 		vi.clearAllMocks()
 		settingsStore.reset()
+		shortcutCaptureActive.set(false)
 		vi.stubGlobal('matchMedia', () => ({
 			matches: false,
 			addEventListener: () => {},
@@ -204,6 +206,33 @@ describe('ShortcutsTab', () => {
 		expect(get(shortcuts)).toEqual(defaults)
 		expect(within(rowFor('toggleMute')).getByTestId('shortcut-capture').textContent?.trim()).toBe('M')
 		expect(screen.getByTestId('shortcut-validation-error').textContent).toContain('settings.shortcuts.saveFailed')
+	})
+
+	it('keeps global shortcuts inert while recording a binding and restores them after stopping', async () => {
+		const handlers = {
+			onToggleMute: vi.fn(),
+			onDeleteSelected: vi.fn(() => true),
+		} as unknown as KeyboardShortcutHandlers
+		const cleanup = useKeyboardShortcuts(handlers)
+		try {
+			render(ShortcutsTab)
+
+			await captureKey('toggleMute', { key: 'm', code: 'KeyM' })
+			await captureKey('deleteSelected', { key: 'Delete', code: 'Delete' })
+			expect(handlers.onToggleMute).not.toHaveBeenCalled()
+			expect(handlers.onDeleteSelected).not.toHaveBeenCalled()
+			expect(get(shortcutCaptureActive)).toBe(false)
+
+			await fireEvent.click(within(rowFor('toggleMute')).getByTestId('shortcut-capture'))
+			expect(get(shortcutCaptureActive)).toBe(true)
+			await fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' })
+			expect(get(shortcutCaptureActive)).toBe(false)
+
+			await fireEvent.keyDown(window, { key: 'm', code: 'KeyM' })
+			expect(handlers.onToggleMute).toHaveBeenCalledTimes(1)
+		} finally {
+			cleanup()
+		}
 	})
 
 	it('has identical settings.shortcuts translation keys and non-empty values in all 15 locales', async () => {

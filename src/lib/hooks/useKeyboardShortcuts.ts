@@ -1,6 +1,11 @@
 import { get } from 'svelte/store'
 import { isInputFocused, isNativeDialogOpen } from '$shared/utils'
-import { defaultShortcutBindings, shortcuts, shortcutMatchesEvent } from '$shared/stores/settings'
+import {
+	defaultShortcutBindings,
+	shortcuts,
+	shortcutCaptureActive,
+	shortcutMatchesEvent,
+} from '$shared/stores/settings'
 
 // =============================================================================
 // Types
@@ -101,31 +106,31 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): () => 
 	function handleKeydown(e: KeyboardEvent): void {
 		if (isModalOpen?.()) return
 		if (isNativeDialogOpen()) return
-		const inputFocused = isInputFocused()
-
-		// Typing guard (S1): the keystroke belongs to the editable field, except for the
-		// input-meaningful modifier shortcuts that users expect while typing.
-		if (inputFocused) {
-			if (shortcutMatchesEvent('Cmd+F', e)) {
-				e.preventDefault()
-				onFocusSearch()
-			} else if (shortcutMatchesEvent('Cmd+A', e)) {
-				e.preventDefault()
-				const active = document.activeElement
-				if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
-					active.select()
-				}
-			} else if (shortcutMatchesEvent('Cmd+,', e)) {
-				e.preventDefault()
-				onOpenSettings()
-			}
-			return
-		}
+		if (get(shortcutCaptureActive)) return
 
 		// Read live bindings on each event so changes apply without restarting the app.
 		const bindings = new Map(DEFAULT_BINDINGS)
 		for (const { action, binding } of get(shortcuts)) bindings.set(action, binding)
 		const matches = (action: string): boolean => shortcutMatchesEvent(bindings.get(action) ?? '', e)
+
+		// Typing guard (S1): the keystroke belongs to the editable field, except for the
+		// input-meaningful modifier shortcuts users expect while typing.
+		if (isInputFocused()) {
+			if (matches('focusSearch')) {
+				e.preventDefault()
+				onFocusSearch()
+			} else if (matches('selectAll')) {
+				const active = document.activeElement
+				if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
+					e.preventDefault()
+					active.select()
+				}
+			} else if (matches('openSettings')) {
+				e.preventDefault()
+				onOpenSettings()
+			}
+			return
+		}
 
 		if (matches('playPause')) {
 			e.preventDefault()

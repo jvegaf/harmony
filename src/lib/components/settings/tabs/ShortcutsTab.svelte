@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte'
 	import { get } from 'svelte/store'
 	import type { ShortcutBinding } from '$shared/types'
 	import {
@@ -8,6 +9,7 @@
 		parseShortcutBinding,
 		settingsStore,
 		shortcuts,
+		shortcutCaptureActive,
 		validateShortcutBindings,
 	} from '$shared/stores/settings'
 	import { translate } from '$shared/i18n'
@@ -32,7 +34,10 @@
 	function stopRecording() {
 		recordingAction = null
 		pendingBinding = null
+		shortcutCaptureActive.set(false)
 	}
+
+	onDestroy(stopRecording)
 
 	// Keep local drafts in sync with persisted store changes while preserving invalid drafts.
 	$effect(() => {
@@ -97,6 +102,7 @@
 		recordingAction = action
 		pendingBinding = null
 		saveError = null
+		shortcutCaptureActive.set(true)
 	}
 
 	function handleReset(action: string) {

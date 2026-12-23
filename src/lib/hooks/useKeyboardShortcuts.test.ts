@@ -7,7 +7,7 @@ const setSetting = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock('$shared/api/settings', () => ({ setSetting }))
 vi.mock('$shared/api/app', () => ({ rebuildMenu: vi.fn(async () => {}) }))
 
-import { defaultShortcutBindings, settingsStore, shortcuts } from '$shared/stores/settings'
+import { defaultShortcutBindings, settingsStore, shortcutCaptureActive, shortcuts } from '$shared/stores/settings'
 
 function createHandlers() {
 	return {
@@ -48,6 +48,7 @@ let cleanup: () => void
 beforeEach(() => {
 	document.body.innerHTML = ''
 	settingsStore.reset()
+	shortcutCaptureActive.set(false)
 	setSetting.mockClear()
 })
 
@@ -288,6 +289,73 @@ describe('useKeyboardShortcuts', () => {
 
 		press({ key: ',', code: 'Comma', ctrlKey: true })
 		expect(handlers.onOpenSettings).toHaveBeenCalledTimes(1)
+	})
+
+	it('uses configured bindings for the typing exceptions instead of hardcoded keys', async () => {
+		await setBindings({ focusSearch: 'Alt+G', selectAll: 'Alt+S', openSettings: 'Alt+O' })
+		const handlers = mount()
+		const input = document.createElement('input')
+		document.body.append(input)
+		input.focus()
+		const selectSpy = vi.spyOn(input, 'select')
+
+		expect(press({ key: 'f', code: 'KeyF', ctrlKey: true }).defaultPrevented).toBe(false)
+		expect(press({ key: 'a', code: 'KeyA', ctrlKey: true }).defaultPrevented).toBe(false)
+		expect(press({ key: ',', code: 'Comma', ctrlKey: true }).defaultPrevented).toBe(false)
+		expect(handlers.onFocusSearch).not.toHaveBeenCalled()
+		expect(selectSpy).not.toHaveBeenCalled()
+		expect(handlers.onOpenSettings).not.toHaveBeenCalled()
+
+		press({ key: 'g', code: 'KeyG', altKey: true })
+		press({ key: 's', code: 'KeyS', altKey: true })
+		press({ key: 'o', code: 'KeyO', altKey: true })
+		expect(handlers.onFocusSearch).toHaveBeenCalledTimes(1)
+		expect(selectSpy).toHaveBeenCalledTimes(1)
+		expect(handlers.onSelectAll).not.toHaveBeenCalled()
+		expect(handlers.onOpenSettings).toHaveBeenCalledTimes(1)
+	})
+
+	it('handles select-all correctly for input, textarea, select and contenteditable', () => {
+		const handlers = mount()
+		const init: KeyboardEventInit = { key: 'a', code: 'KeyA', ctrlKey: true }
+		for (const tag of ['input', 'textarea'] as const) {
+			const el = document.createElement(tag)
+			document.body.append(el)
+			el.focus()
+			const selectSpy = vi.spyOn(el, 'select')
+			const event = press(init)
+			expect(selectSpy, `${tag} should select its text`).toHaveBeenCalledTimes(1)
+			expect(event.defaultPrevented, `${tag} should prevent default`).toBe(true)
+		}
+		const select = document.createElement('select')
+		document.body.append(select)
+		select.focus()
+		expect(press(init).defaultPrevented, 'select should keep native select-all').toBe(false)
+
+		const editable = focusEditable()
+		expect(press(init).defaultPrevented, 'contenteditable should keep native select-all').toBe(false)
+		expect(handlers.onSelectAll).not.toHaveBeenCalled()
+	})
+
+	it('does not fire any shortcut while a shortcut capture is active', () => {
+		const handlers = mount()
+		focusPlainElement()
+		shortcutCaptureActive.set(true)
+
+		for (const init of [
+			{ key: 'm', code: 'KeyM' },
+			{ key: 'Delete', code: 'Delete' },
+			{ key: 'f', code: 'KeyF', ctrlKey: true },
+		]) {
+			expect(press(init).defaultPrevented).toBe(false)
+		}
+		expect(handlers.onToggleMute).not.toHaveBeenCalled()
+		expect(handlers.onDeleteSelected).not.toHaveBeenCalled()
+		expect(handlers.onFocusSearch).not.toHaveBeenCalled()
+
+		shortcutCaptureActive.set(false)
+		press({ key: 'm', code: 'KeyM' })
+		expect(handlers.onToggleMute).toHaveBeenCalledTimes(1)
 	})
 
 	it('reads both delete action bindings independently', async () => {
