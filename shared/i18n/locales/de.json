@@ -66,7 +66,8 @@
 			"sound": "Ton",
 			"storage": "Speicher",
 			"diagnostics": "Diagnose",
-			"about": "Über"
+			"about": "Über",
+			"shortcuts": "Tastenkürzel"
 		},
 		"general": {
 			"language": "Sprache",
@@ -262,6 +263,43 @@
 			"upToDate": "Aktuell",
 			"updateAvailable": "{version} verfügbar",
 			"project": "Projekt"
+		},
+		"shortcuts": {
+			"title": "Tastenkürzel",
+			"description": "Klicken Sie auf ein Tastenkürzel, um eine neue Tastenkombination aufzunehmen. Änderungen werden automatisch gespeichert.",
+			"capture": "Tastenkürzel für {action} aufnehmen",
+			"recording": "Tasten drücken...",
+			"reset": "Standard für {action} wiederherstellen",
+			"resetAll": "Alle Standards wiederherstellen",
+			"invalid": "Ungültige Tastenkombination",
+			"conflict": "Bereits {action} zugewiesen",
+			"saveFailed": "Tastenkürzel konnten nicht gespeichert werden",
+			"actions": {
+				"playPause": "Wiedergabe / Pause",
+				"focusSearch": "Suche fokussieren",
+				"clearSelection": "Auswahl aufheben",
+				"selectAll": "Alles auswählen",
+				"openSettings": "Einstellungen öffnen",
+				"newPlaylist": "Neue Playlist",
+				"newFolder": "Neuer Ordner",
+				"import": "Titel importieren",
+				"quickExport": "Schnellexport",
+				"jumpToPlayingTrack": "Zum wiedergegebenen Titel springen",
+				"deleteSelected": "Ausgewählte Titel löschen",
+				"deleteSelectedBackspace": "Ausgewählte Titel löschen (Rücktaste)",
+				"playSelected": "Ausgewählten Titel abspielen",
+				"seekBackward": "10 s zurückspulen",
+				"seekForward": "10 s vorspulen",
+				"fineSeekBackward": "1 s zurückspulen",
+				"fineSeekForward": "1 s vorspulen",
+				"previousTrack": "Vorheriger Titel",
+				"nextTrack": "Nächster Titel",
+				"volumeUp": "Lautstärke erhöhen",
+				"volumeDown": "Lautstärke verringern",
+				"toggleMute": "Stummschaltung umschalten",
+				"selectPreviousTrack": "Vorherigen Titel auswählen",
+				"selectNextTrack": "Nächsten Titel auswählen"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +733,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "M3U-Wiedergabeliste",
+		"m3uFileFilter": "M3U-Wiedergabeliste",
 		"exporting": "Exportieren...",
 		"title": "Auf Gerät exportieren",
 		"quickExport": "Schnellexport",

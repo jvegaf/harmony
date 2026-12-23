@@ -6,7 +6,7 @@
 	type Props = {
 		open: boolean
 		title?: string
-		size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl'
+		size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | 'settings'
 		flush?: boolean
 		onClose: () => void
 		onSubmit?: () => void
@@ -21,6 +21,8 @@
 		md: 'max-w-md',
 		lg: 'max-w-xl',
 		xl: 'max-w-2xl',
+		// Room for the Settings sidebar plus tab content.
+		settings: 'max-w-5xl',
 		// Wide enough for five 208px candidate cards plus the skip button.
 		'2xl': 'max-w-7xl',
 		// Near-full-viewport width for data-dense replica screens (Beatport recommendations).

@@ -66,7 +66,8 @@
 			"sound": "Ljud",
 			"storage": "Lagring",
 			"diagnostics": "Diagnostik",
-			"about": "Om"
+			"about": "Om",
+			"shortcuts": "Genvägar"
 		},
 		"general": {
 			"language": "Språk",
@@ -262,6 +263,43 @@
 			"upToDate": "Uppdaterad",
 			"updateAvailable": "{version} tillgänglig",
 			"project": "Projekt"
+		},
+		"shortcuts": {
+			"title": "Tangentbordsgenvägar",
+			"description": "Klicka på en genväg för att spela in en ny tangentkombination. Ändringar sparas automatiskt.",
+			"capture": "Spela in genväg för {action}",
+			"recording": "Tryck på tangenterna...",
+			"reset": "Återställ standard för {action}",
+			"resetAll": "Återställ alla standarder",
+			"invalid": "Ogiltig tangentkombination",
+			"conflict": "Redan tilldelad {action}",
+			"saveFailed": "Kunde inte spara genvägarna",
+			"actions": {
+				"playPause": "Spela / Pausa",
+				"focusSearch": "Fokusera sökning",
+				"clearSelection": "Rensa markering",
+				"selectAll": "Markera allt",
+				"openSettings": "Öppna inställningar",
+				"newPlaylist": "Ny spellista",
+				"newFolder": "Ny mapp",
+				"import": "Importera spår",
+				"quickExport": "Snabbexport",
+				"jumpToPlayingTrack": "Hoppa till spelande spår",
+				"deleteSelected": "Ta bort markerade spår",
+				"deleteSelectedBackspace": "Ta bort markerade spår (Backspace)",
+				"playSelected": "Spela markerat spår",
+				"seekBackward": "Spola bakåt 10 s",
+				"seekForward": "Spola framåt 10 s",
+				"fineSeekBackward": "Spola bakåt 1 s",
+				"fineSeekForward": "Spola framåt 1 s",
+				"previousTrack": "Föregående spår",
+				"nextTrack": "Nästa spår",
+				"volumeUp": "Öka volym",
+				"volumeDown": "Minska volym",
+				"toggleMute": "Slå på/av ljudlöshet",
+				"selectPreviousTrack": "Markera föregående spår",
+				"selectNextTrack": "Markera nästa spår"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +733,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "M3U-spellista",
+		"m3uFileFilter": "M3U-spellista",
 		"exporting": "Exporterar...",
 		"title": "Exportera till enhet",
 		"quickExport": "Snabbexport",

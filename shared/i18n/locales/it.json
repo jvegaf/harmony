@@ -66,7 +66,8 @@
 			"sound": "Suono",
 			"storage": "Archiviazione",
 			"diagnostics": "Diagnostica",
-			"about": "Informazioni"
+			"about": "Informazioni",
+			"shortcuts": "Scorciatoie"
 		},
 		"general": {
 			"language": "Lingua",
@@ -262,6 +263,43 @@
 			"upToDate": "Aggiornato",
 			"updateAvailable": "{version} disponibile",
 			"project": "Progetto"
+		},
+		"shortcuts": {
+			"title": "Scorciatoie da tastiera",
+			"description": "Fai clic su una scorciatoia per registrare una nuova combinazione di tasti. Le modifiche vengono salvate automaticamente.",
+			"capture": "Registra scorciatoia per {action}",
+			"recording": "Premi i tasti...",
+			"reset": "Ripristina predefinita per {action}",
+			"resetAll": "Ripristina tutte le predefinite",
+			"invalid": "Combinazione di tasti non valida",
+			"conflict": "Già assegnata a {action}",
+			"saveFailed": "Impossibile salvare le scorciatoie",
+			"actions": {
+				"playPause": "Riproduci / Pausa",
+				"focusSearch": "Attiva ricerca",
+				"clearSelection": "Cancella selezione",
+				"selectAll": "Seleziona tutto",
+				"openSettings": "Apri impostazioni",
+				"newPlaylist": "Nuova playlist",
+				"newFolder": "Nuova cartella",
+				"import": "Importa tracce",
+				"quickExport": "Esportazione rapida",
+				"jumpToPlayingTrack": "Vai alla traccia in riproduzione",
+				"deleteSelected": "Elimina tracce selezionate",
+				"deleteSelectedBackspace": "Elimina tracce selezionate (Backspace)",
+				"playSelected": "Riproduci traccia selezionata",
+				"seekBackward": "Indietro di 10 s",
+				"seekForward": "Avanti di 10 s",
+				"fineSeekBackward": "Indietro di 1 s",
+				"fineSeekForward": "Avanti di 1 s",
+				"previousTrack": "Traccia precedente",
+				"nextTrack": "Traccia successiva",
+				"volumeUp": "Aumenta volume",
+				"volumeDown": "Riduci volume",
+				"toggleMute": "Attiva/disattiva silenzio",
+				"selectPreviousTrack": "Seleziona traccia precedente",
+				"selectNextTrack": "Seleziona traccia successiva"
+			}
 		}
 	},
 	"player": {
@@ -695,7 +733,7 @@
 		}
 	},
 	"export": {
-	"m3uFileFilter": "Playlist M3U",
+		"m3uFileFilter": "Playlist M3U",
 		"exporting": "Esportazione...",
 		"title": "Esporta su dispositivo",
 		"quickExport": "Esportazione rapida",
