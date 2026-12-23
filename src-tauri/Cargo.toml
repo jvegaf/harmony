@@ -132,6 +132,52 @@ tempfile = "3"
 
 # `pnpm exec tauri dev` builds dependencies at opt-level 0 by default, which makes
 # Symphonia's audio decode an order of magnitude slower than release. Optimize only
-# dependencies; the workspace crates keep the debuggable default dev profile.
-[profile.dev.package."*"]
+# the audio decode dependencies; everything else keeps the debuggable default dev
+# profile.
+[profile.dev.package.symphonia]
+opt-level = 2
+
+[profile.dev.package.symphonia-bundle-flac]
+opt-level = 2
+
+[profile.dev.package.symphonia-bundle-mp3]
+opt-level = 2
+
+[profile.dev.package.symphonia-codec-aac]
+opt-level = 2
+
+[profile.dev.package.symphonia-codec-adpcm]
+opt-level = 2
+
+[profile.dev.package.symphonia-codec-alac]
+opt-level = 2
+
+[profile.dev.package.symphonia-codec-pcm]
+opt-level = 2
+
+[profile.dev.package.symphonia-codec-vorbis]
+opt-level = 2
+
+[profile.dev.package.symphonia-core]
+opt-level = 2
+
+[profile.dev.package.symphonia-format-caf]
+opt-level = 2
+
+[profile.dev.package.symphonia-format-isomp4]
+opt-level = 2
+
+[profile.dev.package.symphonia-format-mkv]
+opt-level = 2
+
+[profile.dev.package.symphonia-format-ogg]
+opt-level = 2
+
+[profile.dev.package.symphonia-format-riff]
+opt-level = 2
+
+[profile.dev.package.symphonia-metadata]
+opt-level = 2
+
+[profile.dev.package.symphonia-utils-xiph]
 opt-level = 2
