@@ -497,8 +497,9 @@ pub const SHORTCUT_SINGLE_PUNCTUATION: &[char] =
     &[',', '.', '/', ';', '\'', '[', ']', '\\', '-', '=', '`'];
 
 /// Bare modifier key names rejected as standalone captures, also exported to TS.
-pub const SHORTCUT_BARE_MODIFIER_KEYS: &[&str] =
-    &["Shift", "Control", "Alt", "Meta", "Command", "Cmd", "Option"];
+pub const SHORTCUT_BARE_MODIFIER_KEYS: &[&str] = &[
+    "Shift", "Control", "Alt", "Meta", "Command", "Cmd", "Option",
+];
 
 impl ShortcutBinding {
     /// Defaults matching every key currently handled by `useKeyboardShortcuts`.
@@ -653,7 +654,11 @@ pub fn validate_shortcuts(bindings: &[ShortcutBinding]) -> std::result::Result<(
 #[test]
 fn export_bindings_shortcut_grammar() {
     fn ts_str(raw: &str) -> String {
-        let quote = if raw.contains('\'') && !raw.contains('"') { '"' } else { '\'' };
+        let quote = if raw.contains('\'') && !raw.contains('"') {
+            '"'
+        } else {
+            '\''
+        };
         let mut out = String::new();
         out.push(quote);
         for ch in raw.chars() {
@@ -675,7 +680,9 @@ fn export_bindings_shortcut_grammar() {
     fn ts_key(raw: &str) -> String {
         let identifier = !raw.is_empty()
             && !raw.starts_with(|ch: char| ch.is_ascii_digit())
-            && raw.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_');
+            && raw
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || ch == '_');
         if identifier {
             raw.to_string()
         } else {
@@ -701,7 +708,9 @@ fn export_bindings_shortcut_grammar() {
     let mut out = String::new();
     out.push_str("// Generated from `harmony-domain/src/settings.rs` by `pnpm gen:types`. Do not edit manually.\n");
     out.push_str("import type { ShortcutBinding } from './ShortcutBinding'\n\n");
-    out.push_str("/** Authoritative default bindings for every global shortcut action (Rust-owned). */\n");
+    out.push_str(
+        "/** Authoritative default bindings for every global shortcut action (Rust-owned). */\n",
+    );
     out.push_str("export const DEFAULT_SHORTCUT_BINDINGS: ShortcutBinding[] = [\n");
     for entry in ShortcutBinding::default_bindings() {
         out.push_str(&format!(
@@ -712,7 +721,9 @@ fn export_bindings_shortcut_grammar() {
     }
     out.push_str("]\n\n");
 
-    out.push_str("/** Authoritative modifier aliases -> canonical modifier name (Rust-owned). */\n");
+    out.push_str(
+        "/** Authoritative modifier aliases -> canonical modifier name (Rust-owned). */\n",
+    );
     out.push_str("export const SHORTCUT_MODIFIER_ALIASES: { [key in string]: 'cmd' | 'alt' | 'shift' } = {\n");
     for (alias, canonical) in SHORTCUT_MODIFIER_ALIASES {
         out.push_str(&format!("\t{}: {},\n", ts_key(alias), ts_str(canonical)));
@@ -737,7 +748,10 @@ fn export_bindings_shortcut_grammar() {
         &punctuation,
     );
 
-    let modifiers: Vec<String> = SHORTCUT_BARE_MODIFIER_KEYS.iter().map(|name| ts_str(name)).collect();
+    let modifiers: Vec<String> = SHORTCUT_BARE_MODIFIER_KEYS
+        .iter()
+        .map(|name| ts_str(name))
+        .collect();
     emit_string_array(
         &mut out,
         "/** Authoritative bare modifier key names rejected as captures (Rust-owned). */",

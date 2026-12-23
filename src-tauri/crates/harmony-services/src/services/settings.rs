@@ -768,7 +768,8 @@ mod tests {
     }
 
     fn incomplete_or_duplicate_action_shortcuts_json() -> Vec<String> {
-        let partial = serde_json::json!([{ "action": "playPause", "binding": "Space" }]).to_string();
+        let partial =
+            serde_json::json!([{ "action": "playPause", "binding": "Space" }]).to_string();
         let mut duplicate = default_shortcuts_json().as_array().unwrap().clone();
         duplicate.pop();
         duplicate.push(serde_json::json!({ "action": "playPause", "binding": "Alt+9" }));
