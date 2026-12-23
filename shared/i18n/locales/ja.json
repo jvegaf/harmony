@@ -363,6 +363,7 @@
 			"bpm": "BPM",
 			"key": "キー",
 			"time": "時間",
+			"waveform": "波形",
 			"bitrate": "ビットレート",
 			"year": "年",
 			"dateAdded": "追加日",

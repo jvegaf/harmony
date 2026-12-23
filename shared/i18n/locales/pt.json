@@ -363,6 +363,7 @@
 			"bpm": "BPM",
 			"key": "Tom",
 			"time": "Tempo",
+			"waveform": "Forma de onda",
 			"bitrate": "Bitrate",
 			"year": "Ano",
 			"dateAdded": "Adicionado em",

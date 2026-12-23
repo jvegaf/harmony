@@ -363,6 +363,7 @@
 			"bpm": "BPM",
 			"key": "키",
 			"time": "시간",
+			"waveform": "파형",
 			"bitrate": "비트레이트",
 			"year": "연도",
 			"dateAdded": "추가일",

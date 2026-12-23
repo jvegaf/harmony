@@ -363,6 +363,7 @@
 			"bpm": "BPM",
 			"key": "Ton",
 			"time": "Timp",
+			"waveform": "Formă de undă",
 			"bitrate": "Bitrate",
 			"year": "An",
 			"dateAdded": "Adăugat la",

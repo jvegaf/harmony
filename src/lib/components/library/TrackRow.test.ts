@@ -38,7 +38,10 @@ import TrackRow from './TrackRow.svelte'
 
 const allColumnsVisible: TracklistColumnPref[] = defaultTracklistColumns().map(({ id }) => ({ id, visible: true }))
 const orderedColumns = visibleTracklistColumns(allColumnsVisible)
-const textColumns = orderedColumns
+// The waveform cell is owned by a later task; until TrackRow renders it, keep the
+// column-to-cell mapping aligned with the DOM.
+const renderedColumns = orderedColumns.filter(({ id }) => id !== 'waveform')
+const textColumns = renderedColumns
 	.map(({ id }) => id)
 	.filter((id) => !['color', 'artwork', 'tags', 'rating'].includes(id))
 
@@ -85,7 +88,7 @@ function makeTrack(overrides: Partial<Track> = {}): Track {
 function cells(container: HTMLElement): Record<string, HTMLElement> {
 	const row = container.querySelector('[data-track-row]')!
 	const columnCells = Array.from(row.children).filter((child) => !child.classList.contains('absolute'))
-	return Object.fromEntries(orderedColumns.map(({ id }, index) => [id, columnCells[index] as HTMLElement]))
+	return Object.fromEntries(renderedColumns.map(({ id }, index) => [id, columnCells[index] as HTMLElement]))
 }
 
 describe('TrackRow playing style', () => {

@@ -28,6 +28,7 @@ export const TRACKLIST_COLUMN_DEFINITIONS: TracklistColumnDefinition[] = [
 	{ id: 'bpm', labelKey: 'library.columns.bpm', width: '80px', sortable: true, defaultVisible: true },
 	{ id: 'key', labelKey: 'library.columns.key', width: '60px', sortable: true, defaultVisible: true },
 	{ id: 'duration_ms', labelKey: 'library.columns.time', width: '80px', sortable: true, defaultVisible: true },
+	{ id: 'waveform', labelKey: 'library.columns.waveform', width: '140px', sortable: false, defaultVisible: true },
 	{ id: 'bitrate', labelKey: 'library.columns.bitrate', width: '90px', sortable: true, defaultVisible: false },
 	{ id: 'year', labelKey: 'library.columns.year', width: '56px', sortable: true, defaultVisible: false },
 	{ id: 'date_added', labelKey: 'library.columns.dateAdded', width: '110px', sortable: true, defaultVisible: false },
