@@ -5,7 +5,8 @@
 	import { missingTrackIds } from '$lib/stores'
 	import { buildPlaylistMenuItems } from '$shared/stores/playlists'
 	import { buildTagMenuItems, commonTagIds, tagsStore } from '$shared/stores/tags'
-	import { getStoreName, joinMenuGroups } from '$shared/utils'
+	import { searchEngines } from '$shared/stores/settings'
+	import { buildSearchUrl, getStoreName, joinMenuGroups } from '$shared/utils'
 	import { extractBeatportTrackId } from '$shared/utils/beatport'
 	import { openUrl } from '@tauri-apps/plugin-opener'
 	import { translate } from '$shared/i18n'
@@ -208,6 +209,22 @@
 						: get(translate)('contextMenu.viewInStore'),
 					icon: 'external-link',
 					action: () => openUrl(storeUrl).catch(() => {}),
+				})
+			}
+			if ($searchEngines.length > 0) {
+				const track = selectedTracks[0]
+				const searchItems: ContextMenuItem[] = $searchEngines.map((engine) => ({
+					id: `search-${engine.id}`,
+					label: get(translate)('contextMenu.searchIn', { values: { engine: engine.name } }),
+					icon: 'external-link',
+					action: () =>
+						openUrl(buildSearchUrl(engine.urlTemplate, track.artist ?? '', track.title ?? '')).catch(() => {}),
+				}))
+				navigate.push({
+					id: 'search',
+					label: get(translate)('contextMenu.search'),
+					icon: 'search',
+					submenu: searchItems,
 				})
 			}
 		}

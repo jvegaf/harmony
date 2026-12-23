@@ -78,6 +78,21 @@
 			"dateFormatUs": "US (MM/DD/YYYY)",
 			"dateFormatEu": "Europeo (DD/MM/YYYY)",
 			"dateFormatDot": "Punto (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "Motores de búsqueda",
+				"description": "Administra los motores de búsqueda disponibles en el menú contextual de la lista de pistas.",
+				"name": "Nombre",
+				"urlTemplate": "Plantilla de URL",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "Incluye {placeholder} donde debe insertarse el texto de búsqueda.",
+				"addEngine": "Agregar motor de búsqueda",
+				"removeEngine": "Quitar motor de búsqueda",
+				"defaultCannotRemove": "Los motores predeterminados no se pueden quitar",
+				"nameRequired": "El nombre es obligatorio",
+				"templateRequired": "La plantilla de URL es obligatoria",
+				"templateMissingPlaceholder": "La plantilla de URL debe incluir {placeholder}",
+				"templateInvalidUrl": "La plantilla de URL no es una URL válida"
+			},
 			"backup": {
 				"title": "Copia de seguridad y restauración",
 				"description": "Crea una copia de seguridad de tu biblioteca o restaura desde una copia de seguridad anterior.",
@@ -438,6 +453,8 @@
 		"removeTag": "Quitar etiqueta"
 	},
 	"contextMenu": {
+		"search": "Buscar",
+		"searchIn": "Buscar en {engine}",
 		"findTrackTags": "Buscar etiquetas de la pista",
 		"beatportRecommendations": "Recomendaciones de Beatport",
 		"viewInFinder": "Ver en Finder",

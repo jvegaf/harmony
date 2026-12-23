@@ -8,6 +8,7 @@ import type { Font } from './Font'
 import type { KeyNotationFormat } from './KeyNotationFormat'
 import type { Language } from './Language'
 import type { LibraryOrganization } from './LibraryOrganization'
+import type { SearchEngineConfig } from './SearchEngineConfig'
 import type { Theme } from './Theme'
 import type { TracklistColumnPref } from './TracklistColumnPref'
 
@@ -86,4 +87,8 @@ export type AppSettings = {
 	 * provider id both default to on.
 	 */
 	taggerProvidersEnabled: { [key in string]: boolean }
+	/**
+	 * Device-local list of context-menu search engines (defaults plus user-added ones).
+	 */
+	searchEngines: Array<SearchEngineConfig>
 }

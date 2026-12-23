@@ -78,6 +78,21 @@
 			"dateFormatUs": "US (MM/DD/YYYY)",
 			"dateFormatEu": "Europees (DD/MM/YYYY)",
 			"dateFormatDot": "Punt (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "Zoekmachines",
+				"description": "Beheer de zoekmachines in het contextmenu van de tracklijst.",
+				"name": "Naam",
+				"urlTemplate": "URL-sjabloon",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "Neem {placeholder} op waar de zoektekst moet worden ingevoegd.",
+				"addEngine": "Zoekmachine toevoegen",
+				"removeEngine": "Zoekmachine verwijderen",
+				"defaultCannotRemove": "Standaardzoekmachines kunnen niet worden verwijderd",
+				"nameRequired": "Een naam is vereist",
+				"templateRequired": "Een URL-sjabloon is vereist",
+				"templateMissingPlaceholder": "Het URL-sjabloon moet {placeholder} bevatten",
+				"templateInvalidUrl": "Het URL-sjabloon is geen geldige URL"
+			},
 			"backup": {
 				"title": "Back-up en herstellen",
 				"description": "Maak een back-up van uw bibliotheek of herstel vanuit een eerdere back-up.",
@@ -430,6 +445,8 @@
 		"removeTag": "Tag verwijderen"
 	},
 	"contextMenu": {
+		"search": "Zoeken",
+		"searchIn": "Zoeken op {engine}",
 		"findTrackTags": "Tracktags zoeken",
 		"viewInFinder": "Bekijken in Finder",
 		"viewInExplorer": "Bekijken in Verkenner",

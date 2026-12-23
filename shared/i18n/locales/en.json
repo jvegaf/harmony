@@ -105,6 +105,21 @@
 			"dateFormatUs": "US (MM/DD/YYYY)",
 			"dateFormatEu": "European (DD/MM/YYYY)",
 			"dateFormatDot": "Dot (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "Search Engines",
+				"description": "Manage the search engines available in the tracklist context menu.",
+				"name": "Name",
+				"urlTemplate": "URL Template",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "Include {placeholder} where the track search text should be inserted.",
+				"addEngine": "Add Engine",
+				"removeEngine": "Remove engine",
+				"defaultCannotRemove": "Default engines cannot be removed",
+				"nameRequired": "Name is required",
+				"templateRequired": "URL template is required",
+				"templateMissingPlaceholder": "URL template must include {placeholder}",
+				"templateInvalidUrl": "URL template is not a valid URL"
+			},
 			"backup": {
 				"title": "Backup & Restore",
 				"description": "Create a backup of your library or restore from a previous backup.",
@@ -542,6 +557,8 @@
 		"removeTag": "Remove tag"
 	},
 	"contextMenu": {
+		"search": "Search",
+		"searchIn": "Search in {engine}",
 		"viewInFinder": "View in Finder",
 		"viewInExplorer": "View in Explorer",
 		"viewInFileManager": "View in File Manager",

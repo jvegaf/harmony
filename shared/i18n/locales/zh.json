@@ -78,6 +78,21 @@
 			"dateFormatUs": "US (MM/DD/YYYY)",
 			"dateFormatEu": "欧洲 (DD/MM/YYYY)",
 			"dateFormatDot": "点 (DD.MM.YYYY)",
+			"searchEngines": {
+				"title": "搜索引擎",
+				"description": "管理曲目列表右键菜单中可用的搜索引擎。",
+				"name": "名称",
+				"urlTemplate": "URL 模板",
+				"templatePlaceholder": "https://example.com/search?q={placeholder}",
+				"templateHint": "在需要插入搜索文本的位置加入 {placeholder}。",
+				"addEngine": "添加搜索引擎",
+				"removeEngine": "移除搜索引擎",
+				"defaultCannotRemove": "默认搜索引擎无法移除",
+				"nameRequired": "请输入名称",
+				"templateRequired": "请输入 URL 模板",
+				"templateMissingPlaceholder": "URL 模板必须包含 {placeholder}",
+				"templateInvalidUrl": "URL 模板不是有效的 URL"
+			},
 			"backup": {
 				"title": "备份和还原",
 				"description": "创建您曲库的备份或从之前的备份还原。",
@@ -430,6 +445,8 @@
 		"removeTag": "移除标签"
 	},
 	"contextMenu": {
+		"search": "搜索",
+		"searchIn": "在 {engine} 中搜索",
 		"findTrackTags": "查找曲目标签",
 		"viewInFinder": "在访达中显示",
 		"viewInExplorer": "在资源管理器中显示",
