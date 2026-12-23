@@ -291,8 +291,41 @@ describe('useKeyboardShortcuts', () => {
 		expect(handlers.onOpenSettings).toHaveBeenCalledTimes(1)
 	})
 
-	it('uses configured bindings for the typing exceptions instead of hardcoded keys', async () => {
+	it('never fires plain-key or Alt-only remaps of typing-exception actions while typing', async () => {
+		await setBindings({ focusSearch: 'G', selectAll: 'S', openSettings: 'O' })
+		const handlers = mount()
+		const input = document.createElement('input')
+		document.body.append(input)
+		input.focus()
+		const selectSpy = vi.spyOn(input, 'select')
+
+		for (const init of [
+			{ key: 'g', code: 'KeyG' },
+			{ key: 's', code: 'KeyS' },
+			{ key: 'o', code: 'KeyO' },
+		]) {
+			expect(press(init).defaultPrevented, `${init.key} should not preventDefault`).toBe(false)
+		}
+		expect(handlers.onFocusSearch).not.toHaveBeenCalled()
+		expect(selectSpy).not.toHaveBeenCalled()
+		expect(handlers.onSelectAll).not.toHaveBeenCalled()
+		expect(handlers.onOpenSettings).not.toHaveBeenCalled()
+
 		await setBindings({ focusSearch: 'Alt+G', selectAll: 'Alt+S', openSettings: 'Alt+O' })
+		for (const init of [
+			{ key: 'g', code: 'KeyG', altKey: true },
+			{ key: 's', code: 'KeyS', altKey: true },
+			{ key: 'o', code: 'KeyO', altKey: true },
+		]) {
+			expect(press(init).defaultPrevented, `Alt+${init.key} should not preventDefault`).toBe(false)
+		}
+		expect(handlers.onFocusSearch).not.toHaveBeenCalled()
+		expect(selectSpy).not.toHaveBeenCalled()
+		expect(handlers.onOpenSettings).not.toHaveBeenCalled()
+	})
+
+	it('uses configured Cmd/Ctrl bindings for the typing exceptions instead of hardcoded keys', async () => {
+		await setBindings({ focusSearch: 'Cmd+G', selectAll: 'Ctrl+S', openSettings: 'Cmd+O' })
 		const handlers = mount()
 		const input = document.createElement('input')
 		document.body.append(input)
@@ -306,9 +339,9 @@ describe('useKeyboardShortcuts', () => {
 		expect(selectSpy).not.toHaveBeenCalled()
 		expect(handlers.onOpenSettings).not.toHaveBeenCalled()
 
-		press({ key: 'g', code: 'KeyG', altKey: true })
-		press({ key: 's', code: 'KeyS', altKey: true })
-		press({ key: 'o', code: 'KeyO', altKey: true })
+		press({ key: 'g', code: 'KeyG', metaKey: true })
+		press({ key: 's', code: 'KeyS', ctrlKey: true })
+		press({ key: 'o', code: 'KeyO', metaKey: true })
 		expect(handlers.onFocusSearch).toHaveBeenCalledTimes(1)
 		expect(selectSpy).toHaveBeenCalledTimes(1)
 		expect(handlers.onSelectAll).not.toHaveBeenCalled()

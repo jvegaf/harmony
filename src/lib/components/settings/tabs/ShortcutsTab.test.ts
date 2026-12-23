@@ -69,6 +69,7 @@ function captureKey(action: string, init: Partial<KeyboardEventInit>) {
 describe('ShortcutsTab', () => {
 	beforeEach(async () => {
 		vi.clearAllMocks()
+		vi.mocked(settingsApi.setSetting).mockImplementation(async () => {})
 		settingsStore.reset()
 		shortcutCaptureActive.set(false)
 		vi.stubGlobal('matchMedia', () => ({
@@ -172,7 +173,7 @@ describe('ShortcutsTab', () => {
 		await fireEvent.click(within(rowFor('toggleMute')).getByTestId('shortcut-reset'))
 
 		expect(persistedShortcuts()).toEqual(defaults)
-		expect(get(shortcuts)).toEqual(defaults)
+		await vi.waitFor(() => expect(get(shortcuts)).toEqual(defaults))
 		expect(within(rowFor('toggleMute')).getByTestId('shortcut-capture').textContent?.trim()).toBe('M')
 	})
 
@@ -187,7 +188,7 @@ describe('ShortcutsTab', () => {
 		await fireEvent.click(screen.getByTestId('shortcut-reset-all'))
 
 		expect(persistedShortcuts()).toEqual(defaults)
-		expect(get(shortcuts)).toEqual(defaults)
+		await vi.waitFor(() => expect(get(shortcuts)).toEqual(defaults))
 		for (const entry of defaults) {
 			expect(within(rowFor(entry.action)).getByTestId('shortcut-capture').textContent?.trim()).toBe(entry.binding)
 		}

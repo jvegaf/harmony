@@ -215,6 +215,57 @@ describe('settingsStore.setShortcuts', () => {
 		expect(get(shortcuts)).toEqual(second)
 	})
 
+	it('keeps the store equal to the persisted list when an earlier write fails before a later write succeeds', async () => {
+		let rejectFirst!: (reason: unknown) => void
+		mocks.setSetting.mockImplementationOnce(
+			() =>
+				new Promise<void>((_resolve, reject) => {
+					rejectFirst = reject
+				})
+		)
+		const first = defaultBindings.map((b) => (b.action === 'playPause' ? { ...b, binding: 'P' } : b))
+		const second = defaultBindings.map((b) => (b.action === 'toggleMute' ? { ...b, binding: 'Alt+K' } : b))
+
+		const firstWrite = settingsStore.setShortcuts(first)
+		const secondWrite = settingsStore.setShortcuts(second)
+
+		rejectFirst('first write failed')
+		expect(await firstWrite).toBe(false)
+		expect(await secondWrite).toBe(true)
+		expect(get(shortcuts)).toEqual(second)
+		expect(mocks.toastError).toHaveBeenCalledWith('first write failed')
+	})
+
+	it('keeps the last persisted bindings when a later overlapping write fails after an earlier one succeeds', async () => {
+		let resolveFirst!: () => void
+		let rejectSecond!: (reason: unknown) => void
+		mocks.setSetting.mockImplementationOnce(
+			() =>
+				new Promise<void>((resolve) => {
+					resolveFirst = resolve
+				})
+		)
+		mocks.setSetting.mockImplementationOnce(
+			() =>
+				new Promise<void>((_resolve, reject) => {
+					rejectSecond = reject
+				})
+		)
+		const first = defaultBindings.map((b) => (b.action === 'playPause' ? { ...b, binding: 'P' } : b))
+		const second = defaultBindings.map((b) => (b.action === 'toggleMute' ? { ...b, binding: 'Alt+K' } : b))
+
+		const firstWrite = settingsStore.setShortcuts(first)
+		const secondWrite = settingsStore.setShortcuts(second)
+
+		resolveFirst()
+		expect(await firstWrite).toBe(true)
+		expect(get(shortcuts)).toEqual(first)
+
+		rejectSecond('second write failed')
+		expect(await secondWrite).toBe(false)
+		expect(get(shortcuts)).toEqual(first)
+	})
+
 	it('keeps the last persisted bindings when two overlapping writes both fail', async () => {
 		let rejectFirst!: (reason: unknown) => void
 		let rejectSecond!: (reason: unknown) => void

@@ -5,6 +5,7 @@ import {
 	shortcuts,
 	shortcutCaptureActive,
 	shortcutMatchesEvent,
+	parseShortcutBinding,
 } from '$shared/stores/settings'
 
 // =============================================================================
@@ -113,19 +114,21 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): () => 
 		for (const { action, binding } of get(shortcuts)) bindings.set(action, binding)
 		const matches = (action: string): boolean => shortcutMatchesEvent(bindings.get(action) ?? '', e)
 
-		// Typing guard (S1): the keystroke belongs to the editable field, except for the
-		// input-meaningful modifier shortcuts users expect while typing.
+		// Typing guard (S1): the keystroke belongs to the editable field, except for
+		// shortcuts whose configured binding includes Cmd/Ctrl (never action-based).
 		if (isInputFocused()) {
-			if (matches('focusSearch')) {
+			const matchesModified = (action: string): boolean =>
+				Boolean(parseShortcutBinding(bindings.get(action) ?? '')?.cmd) && matches(action)
+			if (matchesModified('focusSearch')) {
 				e.preventDefault()
 				onFocusSearch()
-			} else if (matches('selectAll')) {
+			} else if (matchesModified('selectAll')) {
 				const active = document.activeElement
 				if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
 					e.preventDefault()
 					active.select()
 				}
-			} else if (matches('openSettings')) {
+			} else if (matchesModified('openSettings')) {
 				e.preventDefault()
 				onOpenSettings()
 			}

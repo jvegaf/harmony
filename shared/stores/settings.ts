@@ -483,7 +483,6 @@ function createSettingsStore() {
 				])
 				const resolvedTheme = resolveTheme(settings.theme)
 				const loadedShortcuts = settings.shortcuts ?? defaultShortcutBindings()
-				lastPersistedShortcuts = loadedShortcuts
 
 				update((s) => ({
 					...s,
@@ -944,20 +943,18 @@ function createSettingsStore() {
 			}
 		},
 
-		/** Persist configurable shortcut bindings (S2, S4); rolls back and notifies on failure. */
+		/** Persist configurable shortcut bindings (S2, S4) before exposing them; notifies on failure. */
 		async setShortcuts(bindings: ShortcutBinding[]): Promise<boolean> {
 			const validationError = validateShortcutBindings(bindings)
 			if (validationError) {
 				toastStore.error(validationError)
 				return false
 			}
-			update((s) => ({ ...s, shortcuts: bindings }))
 			try {
 				await settingsApi.setSetting('shortcuts', JSON.stringify(bindings))
-				lastPersistedShortcuts = bindings
+				update((s) => ({ ...s, shortcuts: bindings }))
 				return true
 			} catch (error) {
-				update((s) => ({ ...s, shortcuts: lastPersistedShortcuts }))
 				toastStore.error(errMsg(error, 'Failed to save shortcut bindings'))
 				return false
 			}
@@ -1105,7 +1102,6 @@ function createSettingsStore() {
 		 * Reset store to initial state
 		 */
 		reset() {
-			lastPersistedShortcuts = initialState.shortcuts
 			set(initialState)
 		},
 	}
@@ -1199,5 +1195,3 @@ export const shortcuts = derived(settingsStore, ($s) => $s.shortcuts)
 /** True while the Shortcuts tab is recording a key, so the global hook stays inert. */
 export const shortcutCaptureActive = writable(false)
 
-/** Last successfully persisted shortcut bindings; rollback baseline for overlapping writes. */
-let lastPersistedShortcuts: ShortcutBinding[] = defaultShortcutBindings()
