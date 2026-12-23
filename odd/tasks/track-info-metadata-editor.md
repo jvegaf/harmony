@@ -1,0 +1,26 @@
+# Track info metadata editor
+
+Move single-track metadata editing from the metadata modal into the track info side panel, make the panel follow the currently playing track, and highlight the whole playing row.
+Branch: `feat/track-info-metadata-editor`
+
+## Specs
+
+- **S1** The user wants to «migrar todo lo que tenemos en track metadata al panel lateral de track info», «de tal manera que se va a poder editar los metadatos en ese track info», «De esa manera aprovechamos ese panel lateral». The side panel becomes the only metadata editor: both the metadata modal and the context-menu action «Editar metadatos» are removed («Se eliminan los dos»), and every field/action the modal offered today (text/number fields, rating, tags, embedded artwork, Harmony artwork, read-only track details, validation and the partial-save error model) is available in the panel.
+- **S2** The user wants to «cambiar el comportamiento. Para que muestre la información de la canción que está reproduciéndose. De tal manera que si cambiamos la canción que se esta reproduciendo si el panel estuviera abierto muestre los metadatos de esa canción». The panel always shows the currently playing track («Solo la que suena»), replacing the selection-based bulk editor; with no playing track it shows an empty state. If the playing track changes while there are unsaved edits, the panel asks for confirmation before discarding them («Avisar antes de cambiar»).
+- **S3** Today «solamente se cambia el color de tipo de letra en azul en el título de la canción que se está reproduciendo»; the user wants «que se ponga el color azul de tipo de letra en todas las columnas de esa fila para que se visualice mejor»: every column of the playing row uses the blue playing style, not only the title.
+
+## Tasks
+
+| ID  | Specs  | Work unit                                                                                                                    | Route             | Commit  |
+| --- | ------ | ---------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------- |
+| T1  | S1-S3  | Map the metadata modal, track info panel, playing-track store and playing-row styling                                        | gentle-ai-explore | -       |
+| T2  | S1, S2 | Move metadata editing into the playing-track side panel, extract the save path, remove the modal and the context-menu action | gentle-ai-worker  | 2607ec0 |
+| T3  | S3     | Apply the blue playing style to every column of the playing row                                                              | gentle-ai-worker  | b360ad0 |
+| T4  | S1-S3  | Full verification: vitest, svelte-check, lint                                                                                | verified (parent) | -       |
+
+## Log
+
+- **L1** (user, verbatim) «Para esta sesión vamos a hacer la siguiente tarea, que es que vamos a migrar todo lo que tenemos en track metadata al panel lateral de track info, de tal manera que se va a poder editar los metadatos en ese track info. De esa manera aprovechamos ese panel lateral.Ademas tenemos que cambiar el comportamiento. Para que muestre la información de la canción que está reproduciéndose. De tal manera que si cambiamos la canción que se esta reproduciendo si el panel estuviera abierto muestre los metadatos de esa canción. Para terminar, Actualmente, solamente se cambia el color de tipo de letra en azul en el título de la canción que se está reproduciendo. Pues quiero que se ponga el color azul de tipo de letra en todas las columnas de esa fila para que se visualice mejor.»
+- **L2** (decisions, user answers) Panel vs selection: «Solo la que suena» (the panel always shows the playing track; bulk selection editing ceases to exist). Unsaved edits on track change: «Avisar antes de cambiar» (confirm before discarding pending changes). Modal and context-menu action: «Se eliminan los dos» (metadata is edited only from the playing-track panel).
+- **L3** (evidence, explorer) Two different "track info" concepts exist today: `src/lib/components/player/TrackInfo.svelte` is a small now-playing widget, while the side panel is `RightSidebar.svelte` hosting `TrackEditor` with the `editor.trackInfo` header (`src/routes/+page.svelte:468-477`). The metadata editor is `src/lib/components/common/TrackMetadataModal.svelte`; its save path lives in `src/lib/components/common/ModalOrchestrator.svelte:790-869` (`updateTrackMetadata`, tags, artwork, store refresh). Playing state is `currentTrack` from `shared/stores/player.ts:167-170` (nullable). The playing row gets `text-brand-primary` at the root (`src/lib/components/library/TrackRow.svelte:129-141`) but most column cells hardcode `text-text-secondary`, which is why only the title looks blue today.
+- **L4** (evidence, verification) `pnpm exec vitest run`: 33 files / 275 tests passed. `pnpm check:svelte`: 0 errors, 0 warnings. `pnpm lint:check`: exit 0. `pnpm format:check` fails only on the pre-existing untracked `.atl/.skill-registry.cache.json`; every changed or new file passes Prettier. Slice boundary: 1619 authored changed lines across the two commits, past the ~400-line guidance, so delivery shape (chained PR / review slices) is a decision at publish time.
