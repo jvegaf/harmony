@@ -280,6 +280,14 @@ export interface LibraryImportProgress {
 }
 
 /**
+ * Payload of the `library-artwork-started` event: the ids a background artwork pass
+ * is about to process, so the UI can show a pending indicator on those rows.
+ */
+export interface LibraryArtworkStarted {
+	track_ids: string[]
+}
+
+/**
  * Payload of the `library-artwork-ready` event: the deferred artwork worker
  * finished a track, so the frontend can patch its row without a refetch.
  */

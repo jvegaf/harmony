@@ -7,7 +7,9 @@ use crate::models::{
     AppSettings, DuplicateResolution, DuplicateScanParams, DuplicateScanResult, FileMatchResult,
     ImportResult, ImportResultWithDuplicates, Track, TrackFilter, TrackMetadataPatch, TrackUpdate,
 };
-use crate::services::library::{process_pending_artwork, LibraryFolderScanResult, RescanResult};
+use crate::services::library::{
+    process_pending_artwork_with_started, LibraryFolderScanResult, RescanResult,
+};
 use crate::services::waveform_worker::{
     spawn_peaks_then_artwork, spawn_peaks_worker, PeaksTrigger, PeaksWorkerGate,
 };
@@ -324,7 +326,8 @@ pub async fn scan_music_library_folder(
 
 /// Fire-and-forget background pass that fills in artwork deferred by the folder scan.
 ///
-/// Emits `library-artwork-ready` per track and `library-artwork-progress` per processed
+/// Emits `library-artwork-started` with the pending ids before processing begins,
+/// `library-artwork-ready` per track and `library-artwork-progress` per processed
 /// row with snake_case keys (like `library-scan-progress`), then
 /// `library-artwork-finished` with the pass totals when anything was pending. Never
 /// awaited: the scan command already returned.
@@ -332,8 +335,15 @@ fn spawn_artwork_worker(library: LibraryService, app: tauri::AppHandle) {
     tauri::async_runtime::spawn_blocking(move || {
         let started = std::time::Instant::now();
         let progress_app = app.clone();
-        let outcome = process_pending_artwork(
+        let started_app = app.clone();
+        let outcome = process_pending_artwork_with_started(
             &library,
+            |track_ids| {
+                let _ = started_app.emit(
+                    "library-artwork-started",
+                    serde_json::json!({ "track_ids": track_ids }),
+                );
+            },
             |track_id, artwork_path| {
                 let _ = app.emit(
                     "library-artwork-ready",

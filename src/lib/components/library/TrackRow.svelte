@@ -27,6 +27,7 @@
 		tracklistColumns,
 	} from '$lib/stores'
 	import { translate } from '$shared/i18n'
+	import { pendingArtworkIds } from '$shared/stores/artwork'
 	import { DRAG_THRESHOLD, getDistance } from '$shared/utils/drag'
 	import TrackColorCell from './TrackColorCell.svelte'
 	import WaveformCell from './WaveformCell.svelte'
@@ -190,13 +191,22 @@
 			</div>
 		{:else if column.id === 'artwork'}
 			<!-- Artwork -->
-			<div class="flex justify-center">
+			<div class="relative flex justify-center">
 				<AlbumArt
 					artworkPath={track.artwork_path}
 					size="xs"
 					onclick={handleArtworkClick}
 					class={track.artwork_path ? 'cursor-zoom-in' : ''}
 				/>
+				{#if $pendingArtworkIds.has(track.id)}
+					<div
+						data-artwork-spinner
+						aria-busy="true"
+						class="pointer-events-none absolute inset-0 flex items-center justify-center rounded bg-surface-2"
+					>
+						<Spinner class="h-3.5 w-3.5" />
+					</div>
+				{/if}
 			</div>
 		{:else if column.id === 'title'}
 			<!-- Title -->

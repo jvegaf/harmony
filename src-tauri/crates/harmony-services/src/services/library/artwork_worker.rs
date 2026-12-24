@@ -81,6 +81,23 @@ where
     F: Fn(&str, &str) + Sync,
     P: Fn(usize, usize) + Sync,
 {
+    process_pending_artwork_with_started(service, |_| {}, on_ready, on_progress)
+}
+
+/// Same as [`process_pending_artwork`], but calls `on_started` once with the exact
+/// pending ids immediately after the snapshot and before any row is processed, so
+/// callers can announce which tracks are about to get an artwork spinner.
+pub fn process_pending_artwork_with_started<F, P, S>(
+    service: &LibraryService,
+    on_started: S,
+    on_ready: F,
+    on_progress: P,
+) -> Result<ArtworkWorkerStats>
+where
+    F: Fn(&str, &str) + Sync,
+    P: Fn(usize, usize) + Sync,
+    S: FnOnce(&[String]),
+{
     // Snapshot the queue under one short lock, then release it: all file and image work
     // below runs without the database lock.
     let pending: Vec<(String, String)> = service.artwork_db.pending_rows()?;
@@ -94,6 +111,9 @@ where
     if pending.is_empty() {
         return Ok(stats);
     }
+
+    let ids: Vec<String> = pending.iter().map(|(id, _)| id.clone()).collect();
+    on_started(&ids);
 
     // One shared cursor: each thread claims the next index atomically, so a track is
     // processed exactly once and slower files do not leave other threads idle.
@@ -705,6 +725,44 @@ mod tests {
         let mut current: Vec<usize> = ticks.iter().map(|&(current, _)| current).collect();
         current.sort_unstable();
         assert_eq!(current, (1..=pending).collect::<Vec<_>>());
+
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// `on_started` receives the exact pending ids once, before any row is processed.
+    #[test]
+    fn started_callback_receives_pending_ids_before_processing() {
+        let (service, tmp) = service();
+        for (id, artwork_path, artwork_source) in [
+            ("track-a", None, Some("pending")),
+            ("track-b", None, Some("pending")),
+            ("already-done", Some("done.webp"), Some("extracted")),
+        ] {
+            let path = tmp.join(format!("{id}.wav"));
+            write_wav(&path, 1, 512);
+            embed_id3_apic(&path, &jpeg_cover(0));
+            insert_track(&service, id, &path, artwork_path, artwork_source);
+        }
+
+        let steps = Mutex::new(Vec::<&'static str>::new());
+        let stats = process_pending_artwork_with_started(
+            &service,
+            |ids| {
+                let mut sorted = ids.to_vec();
+                sorted.sort();
+                assert_eq!(sorted, vec!["track-a", "track-b"]);
+                steps.lock().unwrap().push("started");
+            },
+            |_, _| steps.lock().unwrap().push("ready"),
+            |_, _| {},
+        )
+        .unwrap();
+
+        assert_eq!(stats.total, 2);
+        let steps = steps.into_inner().unwrap();
+        assert_eq!(steps.first(), Some(&"started"));
+        assert_eq!(steps.iter().filter(|&&s| s == "started").count(), 1);
+        assert_eq!(steps.iter().filter(|&&s| s == "ready").count(), 2);
 
         std::fs::remove_dir_all(&tmp).ok();
     }

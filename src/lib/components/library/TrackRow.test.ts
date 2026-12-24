@@ -1,9 +1,11 @@
 import { render } from '@testing-library/svelte'
+import { tick } from 'svelte'
 import { readable, writable, type Writable } from 'svelte/store'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Track, TracklistColumnPref } from '$shared/types'
 import { defaultTracklistColumns, visibleTracklistColumns } from '$shared/utils/tracklistColumns'
 import { keyColor } from '$shared/utils'
+import { addPendingArtworkIds, clearPendingArtworkIds, removePendingArtworkId } from '$shared/stores/artwork'
 
 vi.mock('$shared/i18n', async () => {
 	const { readable } = await import('svelte/store')
@@ -115,6 +117,41 @@ describe('TrackRow waveform column', () => {
 		const waveformCell = cells(container).waveform
 		expect(waveformCell.hasAttribute('data-waveform-cell')).toBe(true)
 		expect(waveformCell.querySelector('[data-waveform-placeholder]')).not.toBeNull()
+	})
+})
+
+describe('TrackRow artwork spinner', () => {
+	beforeEach(() => {
+		clearPendingArtworkIds()
+		;(missingTrackIds as unknown as Writable<Set<string>>).set(new Set())
+	})
+
+	it('shows an animated spinner in the artwork cell while that track is pending', () => {
+		addPendingArtworkIds(['t1'])
+		const { container } = render(TrackRow, { props: { track: makeTrack({ id: 't1' }) } })
+
+		const spinner = cells(container).artwork.querySelector('[data-artwork-spinner]')
+		expect(spinner).not.toBeNull()
+		expect(spinner!.querySelector('.animate-spin')).not.toBeNull()
+		expect(spinner!.getAttribute('aria-busy')).toBe('true')
+	})
+
+	it('shows no spinner when no artwork pass is pending for the track', () => {
+		addPendingArtworkIds(['other'])
+		const { container } = render(TrackRow, { props: { track: makeTrack({ id: 't1' }) } })
+
+		expect(cells(container).artwork.querySelector('[data-artwork-spinner]')).toBeNull()
+	})
+
+	it('clears the spinner when the track is no longer pending', async () => {
+		addPendingArtworkIds(['t1'])
+		const { container } = render(TrackRow, { props: { track: makeTrack({ id: 't1' }) } })
+		expect(cells(container).artwork.querySelector('[data-artwork-spinner]')).not.toBeNull()
+
+		removePendingArtworkId('t1')
+		await tick()
+
+		expect(cells(container).artwork.querySelector('[data-artwork-spinner]')).toBeNull()
 	})
 })
 
