@@ -26,6 +26,7 @@ export interface ChangelogSection {
 const CATEGORY_ORDER: ChangelogCategory[] = ['added', 'changed', 'fixed', 'removed', 'security', 'deprecated']
 const CATEGORY_HEADER = /^###\s+(Added|Changed|Deprecated|Removed|Fixed|Security)\s*$/i
 const SECTION_HEADER = /^##\s+\[([^\]]+)\](?:\s*-\s*(\d{4}-\d{2}-\d{2}))?\s*$/
+const LEVEL_TWO_HEADER = /^##(?:\s|$)/
 const BULLET = /^\s*[-*+]\s+(.*)$/
 const CONTINUATION = /^[ \t]+\S/
 const LINK_DEFINITION = /^\[[^\]]+\]:\s/
@@ -51,6 +52,19 @@ function parseVersion(value: unknown): ParsedVersion | null {
 		patch: Number(match[3]),
 		pre: match[4] ? match[4].split('.') : [],
 	}
+}
+
+function isValidDate(value: string | undefined): boolean {
+	if (!value) return true
+	const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+	if (!match) return false
+	const year = Number(match[1])
+	const month = Number(match[2])
+	const day = Number(match[3])
+	if (month < 1 || month > 12 || day < 1) return false
+	const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+	const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	return day <= daysInMonth[month - 1]
 }
 
 function compareNumericIdentifiers(a: string, b: string): number {
@@ -119,12 +133,17 @@ export function parseChangelog(changelogText: string): ChangelogSection[] {
 	for (const line of changelogText.replace(/\r\n?/g, '\n').split('\n')) {
 		if (LINK_DEFINITION.test(line)) continue
 
-		const header = line.match(SECTION_HEADER)
-		if (header) {
+		// Every level-2 header ends the open release section, even when it is not a valid
+		// version header: annotated, malformed or non-version headers start an ignored region.
+		if (LEVEL_TWO_HEADER.test(line)) {
 			finishSection()
-			const version = header[1].replace(/^v(?=\d)/i, '')
-			if (/^unreleased$/i.test(version) || !parseVersion(version)) continue
-			current = { version, ...(header[2] ? { date: header[2] } : {}), entries: new Map() }
+			const header = line.match(SECTION_HEADER)
+			if (header && isValidDate(header[2])) {
+				const version = header[1].replace(/^v(?=\d)/i, '')
+				if (!/^unreleased$/i.test(version) && parseVersion(version)) {
+					current = { version, ...(header[2] ? { date: header[2] } : {}), entries: new Map() }
+				}
+			}
 			continue
 		}
 

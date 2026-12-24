@@ -130,6 +130,168 @@ describe('parseChangelog', () => {
 			categories: [{ category: 'added', entries: ['Something'] }],
 		})
 	})
+
+	it('closes the open section on an annotated/yanked version header and ignores its bullets', () => {
+		const changelog = `## [2.1.0] - 2026-12-23
+
+### Added
+
+- Kept feature.
+
+## [2.0.0] - 2026-12-22 [YANKED]
+
+### Added
+
+- Yanked feature.
+
+### Fixed
+
+- Yanked fix.
+
+## [1.0.0] - 2026-12-20
+
+### Fixed
+
+- Next valid fix.
+`
+		expect(parseChangelog(changelog)).toEqual([
+			{
+				version: '2.1.0',
+				date: '2026-12-23',
+				categories: [{ category: 'added', entries: ['Kept feature.'] }],
+			},
+			{
+				version: '1.0.0',
+				date: '2026-12-20',
+				categories: [{ category: 'fixed', entries: ['Next valid fix.'] }],
+			},
+		])
+		expect(changelogBetween(changelog, '1.0.0', '2.1.0').map((s) => s.version)).toEqual(['2.1.0'])
+	})
+
+	it('closes the open section on a version header with a malformed date', () => {
+		const changelog = `## [2.1.0] - 2026-12-23
+
+### Added
+
+- Kept feature.
+
+## [2.0.0] - 2026-13-45
+
+### Fixed
+
+- Malformed-date fix.
+
+## [1.5.0] - not-a-date
+
+### Added
+
+- Unparseable-date feature.
+
+## [1.0.0]
+
+### Added
+
+- Older feature.
+`
+		expect(parseChangelog(changelog)).toEqual([
+			{
+				version: '2.1.0',
+				date: '2026-12-23',
+				categories: [{ category: 'added', entries: ['Kept feature.'] }],
+			},
+			{
+				version: '1.0.0',
+				categories: [{ category: 'added', entries: ['Older feature.'] }],
+			},
+		])
+	})
+
+	it('closes the open section on a non-version level-2 header', () => {
+		const changelog = `## [2.1.0] - 2026-12-23
+
+### Added
+
+- Kept feature.
+
+## Release notes
+
+### Added
+
+- Unversioned feature.
+
+## [not-a-version]
+
+### Fixed
+
+- Unversioned fix.
+
+## [1.0.0] - 2026-12-20
+
+### Fixed
+
+- Older fix.
+`
+		expect(parseChangelog(changelog)).toEqual([
+			{
+				version: '2.1.0',
+				date: '2026-12-23',
+				categories: [{ category: 'added', entries: ['Kept feature.'] }],
+			},
+			{
+				version: '1.0.0',
+				date: '2026-12-20',
+				categories: [{ category: 'fixed', entries: ['Older fix.'] }],
+			},
+		])
+	})
+
+	it('ignores bullets after a closed invalid section with no following valid header', () => {
+		const changelog = `## [2.1.0] - 2026-12-23
+
+### Added
+
+- Kept feature.
+
+## [2.0.0] - 2026-12-22 [YANKED]
+
+### Added
+
+- Yanked feature.
+  with continuation
+`
+		const expected = [
+			{
+				version: '2.1.0',
+				date: '2026-12-23',
+				categories: [{ category: 'added', entries: ['Kept feature.'] }],
+			},
+		]
+		expect(parseChangelog(changelog)).toEqual(expected)
+		expect(changelogBetween(changelog, '1.0.0', '2.1.0')).toEqual(expected)
+	})
+
+	it('does not attribute bullets following [Unreleased] to the previous version', () => {
+		const changelog = `## [2.1.0] - 2026-12-23
+
+### Added
+
+- Kept feature.
+
+## [Unreleased]
+
+### Added
+
+- Unfinished work.
+`
+		expect(parseChangelog(changelog)).toEqual([
+			{
+				version: '2.1.0',
+				date: '2026-12-23',
+				categories: [{ category: 'added', entries: ['Kept feature.'] }],
+			},
+		])
+	})
 })
 
 describe('compareVersions', () => {
