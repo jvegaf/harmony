@@ -7,6 +7,7 @@
 		"build": "vite build",
 		"bump": "node scripts/version.js",
 		"changelog:graduate": "node scripts/changelog.js graduate",
+		"changelog:notes": "node scripts/changelog.js notes",
 		"changelog:prepare": "node scripts/changelog.js prepare",
 		"check": "pnpm check:cargo && pnpm check:svelte",
 		"check:cargo": "cd src-tauri/ && cargo check --release",
@@ -27,7 +28,8 @@
 		"prepare:svelte": "svelte-kit sync || echo ''",
 		"prepare:husky": "husky install",
 		"preview": "vite preview",
-		"tauri": "tauri"
+		"tauri": "tauri",
+		"test:scripts": "node --test scripts/changelog.test.js"
 	},
 	"license": "MIT",
 	"dependencies": {

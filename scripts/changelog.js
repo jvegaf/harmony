@@ -5,17 +5,20 @@
  * Usage:
  *   node scripts/changelog.js prepare <version>   # Move Unreleased to version section
  *   node scripts/changelog.js graduate <version>  # Consolidate prereleases to stable
+ *   node scripts/changelog.js notes [version]     # Print release notes for version (default: package.json)
  */
 
 import { readFileSync, writeFileSync } from 'fs'
-import { join, dirname } from 'path'
-import { fileURLToPath } from 'url'
+import { join, dirname, resolve } from 'path'
+import { fileURLToPath, pathToFileURL } from 'url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
 const CHANGELOG_PATH = join(ROOT, 'CHANGELOG.md')
+const PACKAGE_PATH = join(ROOT, 'package.json')
 
 const CATEGORIES = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security']
+export const DEFAULT_RELEASE_NOTES = 'See the assets to download this version and install.'
 
 function getToday() {
 	const now = new Date()
@@ -304,40 +307,105 @@ function graduateRelease(stableVersion) {
 	console.log(`Graduated ${prereleaseIndices.length} prerelease(s) to ${stableVersion}`)
 }
 
+function normalizeVersion(version) {
+	if (typeof version !== 'string') return ''
+	return version.trim().replace(/^v(?=\d)/i, '')
+}
+
+function isLinkOrCompareLine(line) {
+	return /^\[[^\]]+\]:\s/.test(line) || /\/compare\//.test(line)
+}
+
+/**
+ * Render the CHANGELOG.md section for an exact version as release notes.
+ * Returns `fallback` (the static release body) when the section is missing or empty.
+ */
+export function extractReleaseNotes(markdown, version, fallback = DEFAULT_RELEASE_NOTES) {
+	const safeFallback = typeof fallback === 'string' ? fallback : DEFAULT_RELEASE_NOTES
+	const target = normalizeVersion(version)
+	if (!target) return safeFallback
+
+	const { sections } = parseChangelog(markdown)
+	const section = sections.find((s) => s.version === target)
+	if (!section) return safeFallback
+
+	const blocks = []
+	for (const category of CATEGORIES) {
+		const items = (section.categories[category] || []).filter((item) => !isLinkOrCompareLine(item))
+		if (items.length > 0) {
+			blocks.push([`### ${category}`, '', ...items].join('\n'))
+		}
+	}
+
+	return blocks.length > 0 ? blocks.join('\n\n') : safeFallback
+}
+
+function resolveRequestedVersion(arg) {
+	if (arg === undefined) {
+		const pkg = JSON.parse(readFileSync(PACKAGE_PATH, 'utf-8'))
+		if (!pkg.version) {
+			throw new Error(`No version found in ${PACKAGE_PATH}; pass a version explicitly`)
+		}
+		return normalizeVersion(pkg.version)
+	}
+	return normalizeVersion(arg)
+}
+
 function printUsage() {
 	console.error(`
 Usage:
   yarn changelog:prepare <version>   # Move Unreleased content to version section
   yarn changelog:graduate <version>  # Consolidate prereleases to stable version
+  yarn changelog:notes [version]     # Print release notes for version (default: package.json)
 
 Examples:
   yarn changelog:prepare 0.2.0-staging.1   # Create staging release entry
   yarn changelog:graduate 0.2.0            # Consolidate all 0.2.0-staging.* entries to 0.2.0
+  yarn changelog:notes 0.2.0               # Print the release body for 0.2.0
 `)
 }
 
-const command = process.argv[2]
-const version = process.argv[3]
+function main() {
+	try {
+		const command = process.argv[2]
 
-if (!command || !version) {
-	printUsage()
-	process.exit(1)
-}
+		if (command === 'notes') {
+			const args = process.argv.slice(3)
+			if (args.length > 1 || args[0]?.startsWith('-')) {
+				printUsage()
+				process.exit(1)
+			}
+			const content = readFileSync(CHANGELOG_PATH, 'utf-8')
+			const version = resolveRequestedVersion(args[0])
+			process.stdout.write(`${extractReleaseNotes(content, version)}\n`)
+			return
+		}
 
-try {
-	switch (command) {
-		case 'prepare':
-			prepareRelease(version)
-			break
-		case 'graduate':
-			graduateRelease(version)
-			break
-		default:
-			console.error(`Unknown command: ${command}`)
+		const version = process.argv[3]
+
+		if (!command || !version) {
 			printUsage()
 			process.exit(1)
+		}
+
+		switch (command) {
+			case 'prepare':
+				prepareRelease(version)
+				break
+			case 'graduate':
+				graduateRelease(version)
+				break
+			default:
+				console.error(`Unknown command: ${command}`)
+				printUsage()
+				process.exit(1)
+		}
+	} catch (error) {
+		console.error(`Error: ${error.message}`)
+		process.exit(1)
 	}
-} catch (error) {
-	console.error(`Error: ${error.message}`)
-	process.exit(1)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+	main()
 }

@@ -50,6 +50,19 @@ jobs:
         # If you don't have `beforeBuildCommand` configured you may want to build your frontend here too.
         run: pnpm install --frozen-lockfile
 
+      - name: Extract release notes
+        id: release-notes
+        shell: bash
+        run: |
+          # Notes are read from CHANGELOG.md at the released commit (package.json version).
+          # Write them straight to GITHUB_OUTPUT so the body is never interpolated into shell code.
+          delimiter="RELEASE_NOTES_$(date +%s)_$$"
+          {
+            echo "body<<$delimiter"
+            node scripts/changelog.js notes
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,7 +71,7 @@ jobs:
         with:
           tagName: v__VERSION__ # the action automatically replaces __VERSION__ with the app version.
           releaseName: 'App v__VERSION__'
-          releaseBody: 'See the assets to download this version and install.'
+          releaseBody: ${{ steps.release-notes.outputs.body }}
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
