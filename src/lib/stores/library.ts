@@ -522,6 +522,18 @@ function createLibraryStore() {
 		},
 
 		/**
+		 * Patch one track's waveform peaks by ID, without refetching the library.
+		 * Used when the background peaks worker finishes a track.
+		 */
+		updateTrackWaveform(trackId: string, waveformData: number[]) {
+			update((state) => ({
+				...state,
+				tracks: state.tracks.map((t) => (t.id === trackId ? { ...t, waveform_data: waveformData } : t)),
+				playlistTracks: state.playlistTracks.map((t) => (t.id === trackId ? { ...t, waveform_data: waveformData } : t)),
+			}))
+		},
+
+		/**
 		 * Remove tracks from state by ID
 		 */
 		removeTracksFromState(ids: string[]) {

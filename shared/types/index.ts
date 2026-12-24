@@ -288,6 +288,38 @@ export interface LibraryArtworkReady {
 	artwork_path: string
 }
 
+/** Trigger of a background peaks pass, matching the backend `PeaksTrigger` snake_case names. */
+export type WaveformTrigger = 'import' | 'scan' | 'startup'
+
+/**
+ * Payload of the `library-waveform-started` event: the ids a background peaks pass
+ * is about to process, so the UI can mark those rows as pending.
+ */
+export interface LibraryWaveformStarted {
+	trigger: WaveformTrigger
+	track_ids: string[]
+}
+
+/**
+ * Payload of the `library-waveform-ready` event: one computed track's shallow peaks,
+ * so the frontend can patch its row without a refetch.
+ */
+export interface LibraryWaveformReady {
+	track_id: string
+	waveform_data: number[]
+}
+
+/**
+ * Payload of the `library-waveform-finished` event: the batch counts of one peaks pass.
+ */
+export interface LibraryWaveformFinished {
+	trigger: WaveformTrigger
+	requested: number
+	computed: number
+	skipped: number
+	failed: number
+}
+
 // =============================================================================
 // Duplicate Track Detection Types
 // =============================================================================

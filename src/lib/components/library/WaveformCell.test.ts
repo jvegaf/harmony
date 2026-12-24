@@ -352,6 +352,20 @@ describe('WaveformCell lazy extraction', () => {
 		expect(mocks.computeTrackWaveforms).not.toHaveBeenCalled()
 	})
 
+	it('does not re-request a row whose waveform_data was patched after mount', async () => {
+		const { container, rerender } = render(WaveformCell, {
+			props: { track: makeTrack({ id: 'patched', waveform_data: null }) },
+		})
+		await vi.waitFor(() => expect(mocks.computeTrackWaveforms).toHaveBeenCalledTimes(1))
+		await tick()
+
+		await rerender({ track: makeTrack({ id: 'patched', waveform_data: [10, 20, 30] }) })
+		await tick()
+
+		expect(mocks.computeTrackWaveforms).toHaveBeenCalledTimes(1)
+		expect(container.querySelector('[data-waveform-bars]')).not.toBeNull()
+	})
+
 	it('degrades gracefully when extraction fails and does not retry the same row', async () => {
 		mocks.computeTrackWaveforms.mockRejectedValue(new Error('decode failed'))
 		const { container } = render(WaveformCell, { props: { track: makeTrack({ id: 'broken', waveform_data: null }) } })

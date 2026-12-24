@@ -1,6 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { get } from 'svelte/store'
 import type { Track } from '../types'
-import { createWaveformQueue } from './waveforms'
+import {
+	addPendingWaveformIds,
+	clearPendingWaveformIds,
+	createWaveformQueue,
+	pendingWaveformIds,
+	removePendingWaveformId,
+} from './waveforms'
 
 function trackWithWaveform(id: string, waveformData: number[] | null): Track {
 	return { id, waveform_data: waveformData } as Track
@@ -104,5 +111,22 @@ describe('createWaveformQueue', () => {
 		await settle()
 
 		expect(compute).toHaveBeenCalledTimes(2)
+	})
+})
+
+describe('pendingWaveformIds', () => {
+	beforeEach(() => {
+		clearPendingWaveformIds()
+	})
+
+	it('deduplicates started ids, removes a ready id, and clears the remaining batch', () => {
+		addPendingWaveformIds(['a', 'b', 'a'])
+		expect([...get(pendingWaveformIds)]).toEqual(['a', 'b'])
+
+		removePendingWaveformId('a')
+		expect([...get(pendingWaveformIds)]).toEqual(['b'])
+
+		clearPendingWaveformIds()
+		expect([...get(pendingWaveformIds)]).toEqual([])
 	})
 })
