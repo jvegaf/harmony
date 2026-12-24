@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { updaterStore } from '$lib/stores/updater'
+	import { updaterStore, releaseNotesBody } from '$lib/stores/updater'
 	import { translate } from '$shared/i18n'
 	import Modal from './Modal.svelte'
 	import Button from './Button.svelte'
@@ -14,20 +14,49 @@
 	let { open, onClose }: Props = $props()
 
 	const busy = $derived($updaterStore.status === 'downloading' || $updaterStore.status === 'installing')
+	const hasNotes = $derived(($updaterStore.notes?.length ?? 0) > 0)
 </script>
 
 <Modal {open} title={$translate('modals.update.title')} onClose={busy ? () => {} : onClose}>
 	<div class="space-y-4">
-		<Text size="sm" color="secondary">
-			{$translate('modals.update.description', { values: { version: $updaterStore.version ?? '' } })}
-		</Text>
-
-		{#if $updaterStore.body}
+		{#if hasNotes}
+			<div>
+				<Text size="sm" weight="medium" class="mb-1">{$translate('modals.update.releaseNotes')}</Text>
+				{#if $updaterStore.installedVersion}
+					<Text size="xs" color="secondary" class="mb-2">
+						{$translate('modals.update.changesSince', { values: { version: $updaterStore.installedVersion } })}
+					</Text>
+				{/if}
+				<div class="max-h-64 space-y-3 overflow-y-auto pr-1" data-testid="update-changelog">
+					{#each $updaterStore.notes ?? [] as section (section.version)}
+						<div class="space-y-2">
+							<Text size="sm" weight="semibold">v{section.version}</Text>
+							{#each section.categories as group (group.category)}
+								<div class="space-y-1">
+									<Text size="xs" weight="medium" color="secondary">
+										{$translate(`modals.update.categories.${group.category}`)}
+									</Text>
+									<ul class="list-disc space-y-1 pl-4 text-xs text-text-secondary">
+										{#each group.entries as entry, i (i)}
+											<li class="break-words">{entry}</li>
+										{/each}
+									</ul>
+								</div>
+							{/each}
+						</div>
+					{/each}
+				</div>
+			</div>
+		{:else if $releaseNotesBody}
 			<div>
 				<Text size="sm" weight="medium" class="mb-2">{$translate('modals.update.releaseNotes')}</Text>
 				<pre
-					class="max-h-48 overflow-y-auto rounded-md bg-surface-2 p-3 text-xs text-text-secondary">{$updaterStore.body}</pre>
+					class="max-h-48 overflow-y-auto rounded-md bg-surface-2 p-3 text-xs text-text-secondary">{$releaseNotesBody}</pre>
 			</div>
+		{:else}
+			<Text size="sm" color="secondary">
+				{$translate('modals.update.description', { values: { version: $updaterStore.version ?? '' } })}
+			</Text>
 		{/if}
 
 		{#if $updaterStore.status === 'downloading'}
