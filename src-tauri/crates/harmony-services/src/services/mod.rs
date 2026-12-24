@@ -21,7 +21,9 @@ pub mod traktor_import;
 pub mod ui_zoom;
 pub mod watch_gate;
 
-pub use analysis::{AnalysisService, PeaksWorkerOutcome, PeaksWorkerSummary};
+pub use analysis::{
+    analysis_worker_limit, AnalysisService, PeaksWorkerOutcome, PeaksWorkerSummary, WaveformTrigger,
+};
 pub use artwork::ArtworkService;
 pub use cue::CueService;
 pub use export::ExportService;

@@ -6,6 +6,7 @@
 
 use std::future::Future;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use harmony_services::services::analysis::{PeaksWorkerOutcome, PeaksWorkerSummary};
 use serde::Serialize;
@@ -13,14 +14,15 @@ use tauri::{AppHandle, Emitter};
 
 use crate::error::Result;
 use crate::models::Track;
-use crate::services::AnalysisService;
+use crate::services::{analysis_worker_limit, AnalysisService, WaveformTrigger};
 
-/// Which flow triggered a background peaks pass (serialized as `import` / `scan`).
+/// Which flow triggered a background peaks pass (serialized as `import` / `scan` / `startup`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PeaksTrigger {
     Import,
     Scan,
+    Startup,
 }
 
 impl PeaksTrigger {
@@ -28,8 +30,61 @@ impl PeaksTrigger {
         match self {
             Self::Import => "import",
             Self::Scan => "scan",
+            Self::Startup => "startup",
         }
     }
+}
+
+impl From<PeaksTrigger> for WaveformTrigger {
+    fn from(trigger: PeaksTrigger) -> Self {
+        match trigger {
+            PeaksTrigger::Import => Self::Import,
+            PeaksTrigger::Scan => Self::Scan,
+            PeaksTrigger::Startup => Self::Startup,
+        }
+    }
+}
+
+/// One compact key=value metrics line for a background peaks pass.
+fn waveform_worker_line(
+    trigger: PeaksTrigger,
+    summary: &PeaksWorkerSummary,
+    elapsed: Duration,
+    concurrency: usize,
+    batch_size: usize,
+) -> String {
+    format!(
+        "waveform worker: trigger={} requested={} computed={} skipped={} failed={} \
+         elapsed_ms={} avg_ms={} max_ms={} concurrency={} batch_size={}",
+        trigger.as_str(),
+        summary.requested,
+        summary.computed,
+        summary.skipped,
+        summary.failed,
+        elapsed.as_millis(),
+        summary.avg_ms,
+        summary.max_ms,
+        concurrency,
+        batch_size,
+    )
+}
+
+fn log_worker_summary(
+    trigger: PeaksTrigger,
+    summary: &PeaksWorkerSummary,
+    started: Instant,
+    batch_size: usize,
+) {
+    log::info!(
+        "{}",
+        waveform_worker_line(
+            trigger,
+            summary,
+            started.elapsed(),
+            analysis_worker_limit(),
+            batch_size,
+        )
+    );
 }
 
 /// Payload of `library-waveform-started`: the ids a peaks pass is about to process.
@@ -97,14 +152,17 @@ where
     Fut: Future<Output = Result<PeaksWorkerOutcome>>,
     E: Fn(WaveformEvent) + Send + Sync + 'static,
 {
+    let started = Instant::now();
+    let requested = track_ids.len();
     if track_ids.is_empty() {
-        return PeaksWorkerSummary::default();
+        let summary = PeaksWorkerSummary::default();
+        log_worker_summary(trigger, &summary, started, requested);
+        return summary;
     }
 
     // Hold the gate across the whole pass: a second request waits here and only emits
     // its own `Started` once the first pass has finished, keeping event order truthful.
     let _guard = gate.0.lock().await;
-    let requested = track_ids.len();
     let emit = Arc::new(emit);
     let ready_emit = emit.clone();
 
@@ -132,12 +190,12 @@ where
             log::warn!("peaks worker ({}) failed: {error}", trigger.as_str());
             PeaksWorkerSummary {
                 requested,
-                computed: 0,
-                skipped: 0,
                 failed: requested,
+                ..Default::default()
             }
         }
     };
+    log_worker_summary(trigger, &summary, started, requested);
     emit(WaveformEvent::Finished(WaveformFinishedPayload {
         trigger,
         requested: summary.requested,
@@ -184,10 +242,13 @@ fn emit_waveform_event(app: &AppHandle, event: WaveformEvent) {
 
 async fn compute_peaks(
     analysis: AnalysisService,
+    trigger: PeaksTrigger,
     track_ids: Vec<String>,
     on_ready: Box<dyn Fn(&Track) + Send>,
 ) -> Result<PeaksWorkerOutcome> {
-    analysis.compute_peaks_for_ids(track_ids, on_ready).await
+    analysis
+        .compute_peaks_for_ids_with_trigger(track_ids, trigger.into(), on_ready)
+        .await
 }
 
 /// Run one real peaks pass under the session-wide gate, emitting Tauri events.
@@ -207,7 +268,7 @@ pub async fn run_peaks_worker(
         gate,
         trigger,
         track_ids,
-        |ids, on_ready| compute_peaks(analysis.clone(), ids, on_ready),
+        |ids, on_ready| compute_peaks(analysis.clone(), trigger, ids, on_ready),
         move |event| emit_waveform_event(&app, event),
     )
     .await
@@ -243,7 +304,7 @@ pub fn spawn_peaks_then_artwork(
             &gate,
             trigger,
             track_ids,
-            |ids, on_ready| compute_peaks(analysis.clone(), ids, on_ready),
+            |ids, on_ready| compute_peaks(analysis.clone(), trigger, ids, on_ready),
             move |event| emit_waveform_event(&app, event),
             spawn_artwork,
         )
@@ -254,7 +315,7 @@ pub fn spawn_peaks_then_artwork(
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::{Arc, Mutex};
+    use std::sync::{Arc, Mutex, Once};
     use std::time::Duration;
 
     use tokio::sync::Notify;
@@ -345,6 +406,7 @@ mod tests {
                             computed: 2,
                             skipped: 1,
                             failed: 0,
+                            ..Default::default()
                         },
                         computed_tracks: vec![],
                     })
@@ -360,7 +422,8 @@ mod tests {
                 requested: 3,
                 computed: 2,
                 skipped: 1,
-                failed: 0
+                failed: 0,
+                ..Default::default()
             }
         );
         assert_eq!(*seen_ids.lock().unwrap(), vec!["a", "b", "c"]);
@@ -424,7 +487,8 @@ mod tests {
                 requested: 2,
                 computed: 0,
                 skipped: 0,
-                failed: 2
+                failed: 2,
+                ..Default::default()
             }
         );
         assert_eq!(
@@ -497,6 +561,7 @@ mod tests {
                     computed: 1,
                     skipped: 0,
                     failed: 0,
+                    ..Default::default()
                 },
                 computed_tracks: vec![],
             })
@@ -574,6 +639,152 @@ mod tests {
         assert_eq!(
             *seen.lock().unwrap(),
             vec![vec!["first".to_string()], vec!["second".to_string()]]
+        );
+    }
+
+    // --- Metrics summary logging ---
+
+    /// One worker summary line pins every field in a fixed order, including the shared
+    /// concurrency limit and the requested batch size.
+    #[test]
+    fn waveform_worker_line_pins_every_field() {
+        let summary = PeaksWorkerSummary {
+            requested: 4,
+            computed: 2,
+            skipped: 1,
+            failed: 1,
+            avg_ms: 150,
+            max_ms: 250,
+        };
+
+        assert_eq!(
+            waveform_worker_line(PeaksTrigger::Scan, &summary, Duration::from_millis(500), 6, 4),
+            "waveform worker: trigger=scan requested=4 computed=2 skipped=1 failed=1 \
+             elapsed_ms=500 avg_ms=150 max_ms=250 concurrency=6 batch_size=4"
+        );
+    }
+
+    /// Every trigger label maps to its metrics label, and the service's default stays lazy.
+    #[test]
+    fn peaks_trigger_maps_to_metrics_trigger() {
+        assert_eq!(WaveformTrigger::from(PeaksTrigger::Import), WaveformTrigger::Import);
+        assert_eq!(WaveformTrigger::from(PeaksTrigger::Scan), WaveformTrigger::Scan);
+        assert_eq!(
+            WaveformTrigger::from(PeaksTrigger::Startup),
+            WaveformTrigger::Startup
+        );
+        assert_eq!(WaveformTrigger::default(), WaveformTrigger::Lazy);
+    }
+
+    struct CapturingLogger;
+
+    static LOG_LINES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    static LOGGER: CapturingLogger = CapturingLogger;
+    static LOG_INIT: Once = Once::new();
+
+    impl log::Log for CapturingLogger {
+        fn enabled(&self, _metadata: &log::Metadata<'_>) -> bool {
+            true
+        }
+
+        fn log(&self, record: &log::Record<'_>) {
+            LOG_LINES.lock().unwrap().push(record.args().to_string());
+        }
+
+        fn flush(&self) {}
+    }
+
+    fn capture_info_logs() {
+        LOG_INIT.call_once(|| {
+            log::set_logger(&LOGGER).unwrap();
+            log::set_max_level(log::LevelFilter::Info);
+        });
+        LOG_LINES.lock().unwrap().clear();
+    }
+
+    fn worker_log_lines() -> Vec<String> {
+        LOG_LINES
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|line| line.starts_with("waveform worker: "))
+            .cloned()
+            .collect()
+    }
+
+    /// Every peaks pass emits the worker summary line with its trigger, counts, timings,
+    /// shared concurrency limit and requested batch size — including an empty batch.
+    /// Distinctive timings isolate this pass's line from other concurrent tests' logs.
+    #[tokio::test]
+    async fn run_peaks_pass_logs_worker_summary_for_import_and_empty_passes() {
+        capture_info_logs();
+        let gate = PeaksWorkerGate::new();
+        let (_, emit) = sink();
+
+        let summary = run_peaks_pass(
+            &gate,
+            PeaksTrigger::Import,
+            vec![
+                "a".into(),
+                "b".into(),
+                "c".into(),
+                "d".into(),
+                "e".into(),
+                "f".into(),
+                "g".into(),
+            ],
+            |ids, _on_ready| async move {
+                assert_eq!(ids.len(), 7);
+                Ok(PeaksWorkerOutcome {
+                    summary: PeaksWorkerSummary {
+                        requested: 7,
+                        computed: 5,
+                        skipped: 1,
+                        failed: 1,
+                        avg_ms: 137,
+                        max_ms: 271,
+                    },
+                    computed_tracks: vec![],
+                })
+            },
+            emit,
+        )
+        .await;
+        assert_eq!(summary.computed, 5);
+
+        let lines: Vec<String> = worker_log_lines()
+            .into_iter()
+            .filter(|line| line.contains("avg_ms=137"))
+            .collect();
+        assert_eq!(lines.len(), 1, "one summary line per pass: {lines:?}");
+        let line = &lines[0];
+        for field in [
+            "waveform worker: trigger=import",
+            "requested=7",
+            "computed=5",
+            "skipped=1",
+            "failed=1",
+            "elapsed_ms=",
+            "avg_ms=137",
+            "max_ms=271",
+            &format!("concurrency={}", analysis_worker_limit()),
+            "batch_size=7",
+        ] {
+            assert!(line.contains(field), "missing {field} in {line}");
+        }
+
+        let empty = run_peaks_pass(&gate, PeaksTrigger::Scan, vec![], |_, _| async move {
+            panic!("empty batch must not call the worker")
+        }, |_| {})
+        .await;
+        assert_eq!(empty, PeaksWorkerSummary::default());
+        assert!(
+            worker_log_lines().iter().any(|line| {
+                line.contains("waveform worker: trigger=scan")
+                    && line.contains("requested=0")
+                    && line.contains("batch_size=0")
+            }),
+            "empty pass still logs a summary"
         );
     }
 }
