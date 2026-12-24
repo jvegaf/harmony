@@ -125,11 +125,31 @@ pub enum WaveformEvent {
 /// Managed as Tauri state: clones share the same lock, so a second import/scan/startup
 /// request queues behind the running pass instead of decoding concurrently.
 #[derive(Clone, Default)]
-pub struct PeaksWorkerGate(Arc<tokio::sync::Mutex<()>>);
+pub struct PeaksWorkerGate {
+    lock: Arc<tokio::sync::Mutex<()>>,
+    startup_claimed: Arc<std::sync::atomic::AtomicBool>,
+}
 
 impl PeaksWorkerGate {
     pub fn new() -> Self {
-        Self(Arc::new(tokio::sync::Mutex::new(())))
+        Self {
+            lock: Arc::new(tokio::sync::Mutex::new(())),
+            startup_claimed: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        }
+    }
+
+    /// Acquire the session lock for a multi-step pass that must read the database only
+    /// after any in-flight import/scan peaks pass has finished.
+    pub async fn lock(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.lock.lock().await
+    }
+
+    /// Claim the one startup-resume pass allowed per session. Returns `false` if a
+    /// startup worker was already spawned.
+    pub fn claim_startup_resume(&self) -> bool {
+        !self
+            .startup_claimed
+            .swap(true, std::sync::atomic::Ordering::SeqCst)
     }
 }
 
@@ -162,7 +182,30 @@ where
 
     // Hold the gate across the whole pass: a second request waits here and only emits
     // its own `Started` once the first pass has finished, keeping event order truthful.
-    let _guard = gate.0.lock().await;
+    let _guard = gate.lock().await;
+    run_peaks_pass_locked(trigger, track_ids, run_worker, emit, started).await
+}
+
+/// Core of [`run_peaks_pass`] for callers that already hold `gate.lock()`.
+async fn run_peaks_pass_locked<R, Fut, E>(
+    trigger: PeaksTrigger,
+    track_ids: Vec<String>,
+    run_worker: R,
+    emit: E,
+    started: Instant,
+) -> PeaksWorkerSummary
+where
+    R: FnOnce(Vec<String>, Box<dyn Fn(&Track) + Send>) -> Fut,
+    Fut: Future<Output = Result<PeaksWorkerOutcome>>,
+    E: Fn(WaveformEvent) + Send + Sync + 'static,
+{
+    let requested = track_ids.len();
+    if track_ids.is_empty() {
+        let summary = PeaksWorkerSummary::default();
+        log_worker_summary(trigger, &summary, started, requested);
+        return summary;
+    }
+
     let emit = Arc::new(emit);
     let ready_emit = emit.clone();
 
@@ -229,7 +272,7 @@ where
     summary
 }
 
-fn emit_waveform_event(app: &AppHandle, event: WaveformEvent) {
+pub(crate) fn emit_waveform_event(app: &AppHandle, event: WaveformEvent) {
     let emitted = match event {
         WaveformEvent::Started(payload) => app.emit("library-waveform-started", payload),
         WaveformEvent::Ready(payload) => app.emit("library-waveform-ready", payload),
@@ -240,7 +283,7 @@ fn emit_waveform_event(app: &AppHandle, event: WaveformEvent) {
     }
 }
 
-async fn compute_peaks(
+pub(crate) async fn compute_peaks(
     analysis: AnalysisService,
     trigger: PeaksTrigger,
     track_ids: Vec<String>,
@@ -272,6 +315,57 @@ pub async fn run_peaks_worker(
         move |event| emit_waveform_event(&app, event),
     )
     .await
+}
+
+/// Startup-resume pipeline (S7): read the ids still missing peaks *under the shared
+/// gate*, run one `startup` peaks pass, then spawn the artwork worker when pending rows
+/// exist. Holding the gate across the query means an import/scan pass in the same
+/// session finishes first, so only what is still missing is processed. Injected
+/// callbacks let tests drive the whole pipeline without a Tauri runtime.
+pub async fn run_startup_resume<Q, QFut, P, PFut, R, RFut, E, A>(
+    gate: &PeaksWorkerGate,
+    missing_ids: Q,
+    has_pending_artwork: P,
+    run_worker: R,
+    emit: E,
+    spawn_artwork: A,
+) -> PeaksWorkerSummary
+where
+    Q: FnOnce() -> QFut,
+    QFut: Future<Output = Result<Vec<String>>>,
+    P: FnOnce() -> PFut,
+    PFut: Future<Output = Result<bool>>,
+    R: FnOnce(Vec<String>, Box<dyn Fn(&Track) + Send>) -> RFut,
+    RFut: Future<Output = Result<PeaksWorkerOutcome>>,
+    E: Fn(WaveformEvent) + Send + Sync + 'static,
+    A: FnOnce(),
+{
+    let started = Instant::now();
+    let guard = gate.lock().await;
+    let track_ids = match missing_ids().await {
+        Ok(ids) => ids,
+        Err(error) => {
+            log::warn!("startup resume: could not query tracks missing waveform peaks: {error}");
+            Vec::new()
+        }
+    };
+    let summary =
+        run_peaks_pass_locked(PeaksTrigger::Startup, track_ids, run_worker, emit, started).await;
+    drop(guard);
+
+    let spawn = match has_pending_artwork().await {
+        Ok(true) => true,
+        Ok(false) => false,
+        Err(error) => {
+            log::warn!("startup resume: could not query pending artwork: {error}");
+            // Let the normal artwork worker surface the failure rather than strand rows.
+            true
+        }
+    };
+    if spawn {
+        spawn_artwork();
+    }
+    summary
 }
 
 /// Fire-and-forget background peaks worker for import commands: never blocks the response.
@@ -314,7 +408,7 @@ pub fn spawn_peaks_then_artwork(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex, Once};
     use std::time::Duration;
 
@@ -786,5 +880,250 @@ mod tests {
             }),
             "empty pass still logs a summary"
         );
+    }
+
+    // --- Startup resume (S7) ---
+
+    #[tokio::test]
+    async fn startup_resume_runs_peaks_with_startup_trigger_then_artwork() {
+        let gate = PeaksWorkerGate::new();
+        let (events, emit) = sink();
+        let steps = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+        let seen_ids = Arc::new(Mutex::new(Vec::<String>::new()));
+        let worker_steps = steps.clone();
+        let worker_seen = seen_ids.clone();
+        let artwork_steps = steps.clone();
+
+        let summary = run_startup_resume(
+            &gate,
+            || async { Ok(vec!["t1".into(), "t2".into()]) },
+            || async { Ok(true) },
+            |ids, on_ready| {
+                let steps = worker_steps.clone();
+                let seen = worker_seen.clone();
+                async move {
+                    *seen.lock().unwrap() = ids;
+                    steps.lock().unwrap().push("peaks");
+                    on_ready(&track_with_peaks("t1", &[7, 8]));
+                    Ok(PeaksWorkerOutcome {
+                        summary: PeaksWorkerSummary {
+                            requested: 2,
+                            computed: 1,
+                            skipped: 1,
+                            failed: 0,
+                            ..Default::default()
+                        },
+                        computed_tracks: vec![],
+                    })
+                }
+            },
+            emit,
+            move || artwork_steps.lock().unwrap().push("artwork"),
+        )
+        .await;
+
+        assert_eq!(summary.computed, 1);
+        assert_eq!(*seen_ids.lock().unwrap(), vec!["t1", "t2"]);
+        assert_eq!(*steps.lock().unwrap(), vec!["peaks", "artwork"]);
+        assert_eq!(
+            *events.lock().unwrap(),
+            vec![
+                WaveformEvent::Started(WaveformStartedPayload {
+                    trigger: PeaksTrigger::Startup,
+                    track_ids: vec!["t1".into(), "t2".into()],
+                }),
+                WaveformEvent::Ready(WaveformReadyPayload {
+                    track_id: "t1".into(),
+                    waveform_data: vec![7, 8],
+                }),
+                WaveformEvent::Finished(WaveformFinishedPayload {
+                    trigger: PeaksTrigger::Startup,
+                    requested: 2,
+                    computed: 1,
+                    skipped: 1,
+                    failed: 0,
+                }),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn startup_resume_runs_artwork_even_when_peaks_errors() {
+        let gate = PeaksWorkerGate::new();
+        let (events, emit) = sink();
+        let steps = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+        let worker_steps = steps.clone();
+        let artwork_steps = steps.clone();
+
+        let summary = run_startup_resume(
+            &gate,
+            || async { Ok(vec!["x".into(), "y".into()]) },
+            || async { Ok(true) },
+            move |ids, _on_ready| {
+                let steps = worker_steps.clone();
+                async move {
+                    assert_eq!(ids, vec!["x", "y"]);
+                    steps.lock().unwrap().push("peaks");
+                    Err::<PeaksWorkerOutcome, _>(HarmonyError::InvalidOperation(
+                        "decode broke".into(),
+                    ))
+                }
+            },
+            emit,
+            move || artwork_steps.lock().unwrap().push("artwork"),
+        )
+        .await;
+
+        assert_eq!(summary.failed, 2);
+        assert_eq!(*steps.lock().unwrap(), vec!["peaks", "artwork"]);
+        assert_eq!(
+            *events.lock().unwrap(),
+            vec![
+                WaveformEvent::Started(WaveformStartedPayload {
+                    trigger: PeaksTrigger::Startup,
+                    track_ids: vec!["x".into(), "y".into()],
+                }),
+                WaveformEvent::Finished(WaveformFinishedPayload {
+                    trigger: PeaksTrigger::Startup,
+                    requested: 2,
+                    computed: 0,
+                    skipped: 0,
+                    failed: 2,
+                }),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn startup_resume_with_empty_ids_and_no_pending_artwork_stays_quiet() {
+        let gate = PeaksWorkerGate::new();
+        let (events, emit) = sink();
+        let steps = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+        let worker_steps = steps.clone();
+        let artwork_steps = steps.clone();
+
+        let summary = run_startup_resume(
+            &gate,
+            || async { Ok(vec![]) },
+            || async { Ok(false) },
+            move |_, _| {
+                let steps = worker_steps.clone();
+                async move {
+                    steps.lock().unwrap().push("peaks");
+                    Err::<PeaksWorkerOutcome, _>(HarmonyError::InvalidOperation(
+                        "unexpected".into(),
+                    ))
+                }
+            },
+            emit,
+            move || artwork_steps.lock().unwrap().push("artwork"),
+        )
+        .await;
+
+        assert_eq!(summary, PeaksWorkerSummary::default());
+        assert!(steps.lock().unwrap().is_empty());
+        assert!(events.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn startup_resume_waits_for_import_then_queries_only_missing_ids() {
+        let gate = PeaksWorkerGate::new();
+        let import_started = Arc::new(Notify::new());
+        let import_release = Arc::new(Notify::new());
+        let import_finished = Arc::new(AtomicBool::new(false));
+        let import_started_probe = import_started.clone();
+        let import_release_probe = import_release.clone();
+        let import_finished_probe = import_finished.clone();
+
+        let gate_for_import = gate.clone();
+        let import_task = tokio::spawn(async move {
+            run_peaks_pass(
+                &gate_for_import,
+                PeaksTrigger::Import,
+                vec!["t1".into()],
+                move |_ids, _on_ready| {
+                    let started = import_started_probe.clone();
+                    let release = import_release_probe.clone();
+                    let finished = import_finished_probe.clone();
+                    async move {
+                        started.notify_one();
+                        release.notified().await;
+                        finished.store(true, Ordering::SeqCst);
+                        Ok(PeaksWorkerOutcome::default())
+                    }
+                },
+                |_| {},
+            )
+            .await
+        });
+        timeout(Duration::from_millis(200), import_started.notified())
+            .await
+            .expect("import pass must start");
+
+        let query_saw_finished = Arc::new(AtomicBool::new(false));
+        let query_flag = query_saw_finished.clone();
+        let finished_flag = import_finished.clone();
+        let (events, emit) = sink();
+        let gate_for_startup = gate.clone();
+        let startup_task = tokio::spawn(async move {
+            run_startup_resume(
+                &gate_for_startup,
+                move || {
+                    let flag = finished_flag.clone();
+                    let query_flag = query_flag.clone();
+                    async move {
+                        query_flag.store(flag.load(Ordering::SeqCst), Ordering::SeqCst);
+                        Ok(vec!["t2".into()])
+                    }
+                },
+                || async { Ok(false) },
+                |ids, _on_ready| async move {
+                    assert_eq!(ids, vec!["t2"]);
+                    Ok(PeaksWorkerOutcome {
+                        summary: PeaksWorkerSummary {
+                            requested: 1,
+                            computed: 1,
+                            ..Default::default()
+                        },
+                        computed_tracks: vec![],
+                    })
+                },
+                emit,
+                || {},
+            )
+            .await
+        });
+
+        assert!(
+            timeout(Duration::from_millis(50), async {
+                while !query_saw_finished.load(Ordering::SeqCst) {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .is_err(),
+            "startup must wait for the running import pass before querying missing ids"
+        );
+
+        import_release.notify_one();
+        import_task.await.unwrap();
+        let summary = startup_task.await.unwrap();
+        assert_eq!(summary.computed, 1);
+        assert!(query_saw_finished.load(Ordering::SeqCst));
+        let events = events.lock().unwrap();
+        assert_eq!(events.len(), 2);
+        assert!(matches!(
+            &events[0],
+            WaveformEvent::Started(payload)
+                if payload.trigger == PeaksTrigger::Startup && payload.track_ids == vec!["t2"]
+        ));
+    }
+
+    #[test]
+    fn startup_resume_claim_is_single_shot() {
+        let gate = PeaksWorkerGate::new();
+        assert!(gate.claim_startup_resume());
+        assert!(!gate.claim_startup_resume());
+        assert!(!gate.clone().claim_startup_resume());
     }
 }

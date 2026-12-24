@@ -7,6 +7,7 @@ use harmony_ports::{
     AnalysisRepository, AudioOutputPort, BackupRepository, CollectionRepository, CueRepository,
     DiscoveryRepository, ExportRepository, FollowRepository, HttpClient, PlaylistRepository,
     SettingsRepository, SyncRepository, TagRepository, TraktorImportRepository,
+    WaveformQueueRepository,
 };
 use tauri::Manager;
 
@@ -153,12 +154,12 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     // Composition root for analysis: one SQLite repository; the connection is kept only
     // as the bridge for legacy callers.
-    let analysis_repository: Arc<dyn AnalysisRepository> = Arc::new(
-        db::analysis_repo::SqliteAnalysisRepository::new(conn.clone()),
-    );
+    let analysis_repository = Arc::new(db::analysis_repo::SqliteAnalysisRepository::new(
+        conn.clone(),
+    ));
     let analysis_service = AnalysisService::new(
         AnalysisPorts {
-            repo: analysis_repository,
+            repo: analysis_repository.clone() as Arc<dyn AnalysisRepository>,
             legacy: Some(conn.clone()),
         },
         file_tags_service,
@@ -292,6 +293,22 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(ScanEnrichmentCache::new());
     app.manage(EnrichmentSkipIds::new());
     app.manage(AvatarCache::new());
+
+    // S7: resume unfinished peaks and artwork from the database in the background.
+    // Shares the session-wide gate with import/scan workers so it waits for and never
+    // duplicates an in-flight pass, and never delays the rest of bootstrap.
+    {
+        let gate = app.state::<PeaksWorkerGate>().inner().clone();
+        let analysis = app.state::<AnalysisService>().inner().clone();
+        let library = app.state::<LibraryService>().inner().clone();
+        crate::commands::library::spawn_startup_resume(
+            gate,
+            analysis_repository.clone() as Arc<dyn WaveformQueueRepository>,
+            analysis,
+            library,
+            app.handle().clone(),
+        );
+    }
 
     // Start device monitoring (USB device attach/detach)
     {

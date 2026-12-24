@@ -30,3 +30,11 @@ pub trait AnalysisRepository: Send + Sync {
     /// yet. Existing peak data is never overwritten.
     fn update_waveform(&self, track_id: &str, waveform: &[u8]) -> Result<()>;
 }
+
+/// Startup-resume query for unfinished waveform work, kept separate from
+/// [`AnalysisRepository`] so analysis-service fakes stay scoped to per-track IO.
+pub trait WaveformQueueRepository: Send + Sync {
+    /// Ids of tracks whose `waveform_data` is NULL or empty, in stable `date_added, id`
+    /// order so a resume pass is deterministic and skips already-completed tracks.
+    fn missing_waveform_ids(&self) -> Result<Vec<String>>;
+}

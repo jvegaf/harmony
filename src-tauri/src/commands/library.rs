@@ -1,5 +1,7 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
+use harmony_ports::WaveformQueueRepository;
 use tauri::{Emitter, State};
 
 use crate::error::{HarmonyError, Result};
@@ -11,7 +13,8 @@ use crate::services::library::{
     process_pending_artwork_with_started, LibraryFolderScanResult, RescanResult,
 };
 use crate::services::waveform_worker::{
-    spawn_peaks_then_artwork, spawn_peaks_worker, PeaksTrigger, PeaksWorkerGate,
+    compute_peaks, emit_waveform_event, run_startup_resume, spawn_peaks_then_artwork,
+    spawn_peaks_worker, PeaksTrigger, PeaksWorkerGate,
 };
 use crate::services::{AnalysisService, LibraryService, SettingsService};
 
@@ -385,6 +388,56 @@ fn spawn_artwork_worker(library: LibraryService, app: tauri::AppHandle) {
             }
             Err(e) => log::warn!("artwork worker failed: {e}"),
         }
+    });
+}
+
+/// Fire-and-forget startup resume (S7): finish peaks for tracks whose `waveform_data`
+/// is NULL/empty, then run the artwork worker for rows with `artwork_source = 'pending'`.
+///
+/// Runs entirely in the background so bootstrap is never delayed. The single-flight gate
+/// serializes this pass with any import/scan worker in the same session and the one-shot
+/// claim prevents duplicate startup workers. Injected callbacks keep the pipeline
+/// testable without a Tauri runtime.
+pub fn spawn_startup_resume(
+    gate: PeaksWorkerGate,
+    waveform_repo: Arc<dyn WaveformQueueRepository>,
+    analysis: AnalysisService,
+    library: LibraryService,
+    app: tauri::AppHandle,
+) {
+    if !gate.claim_startup_resume() {
+        return;
+    }
+    let artwork_library = library.clone();
+    let artwork_app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        run_startup_resume(
+            &gate,
+            move || {
+                let repo = waveform_repo.clone();
+                async move {
+                    tauri::async_runtime::spawn_blocking(move || repo.missing_waveform_ids())
+                        .await
+                        .map_err(|e| HarmonyError::InvalidOperation(e.to_string()))?
+                        .map_err(|e| HarmonyError::InvalidOperation(e.to_string()))
+                }
+            },
+            move || {
+                let library = library.clone();
+                async move {
+                    tauri::async_runtime::spawn_blocking(move || library.has_pending_artwork())
+                        .await
+                        .map_err(|e| HarmonyError::InvalidOperation(e.to_string()))?
+                        .map_err(|e| HarmonyError::InvalidOperation(e.to_string()))
+                }
+            },
+            move |ids, on_ready| {
+                compute_peaks(analysis.clone(), PeaksTrigger::Startup, ids, on_ready)
+            },
+            move |event| emit_waveform_event(&app, event),
+            move || spawn_artwork_worker(artwork_library, artwork_app),
+        )
+        .await;
     });
 }
 

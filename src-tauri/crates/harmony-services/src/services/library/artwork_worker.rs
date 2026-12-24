@@ -10,6 +10,17 @@ use crate::services::artwork::ArtworkTimings;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+impl LibraryService {
+    /// Whether any rows are still marked `artwork_source = 'pending'`.
+    ///
+    /// Startup resume uses this to avoid spawning a blocking artwork worker on a
+    /// quiet library, while still going through the normal `spawn_artwork_worker` path
+    /// whenever work is pending.
+    pub fn has_pending_artwork(&self) -> Result<bool> {
+        Ok(!self.artwork_db.pending_rows()?.is_empty())
+    }
+}
+
 /// Counts of what one pending-artwork pass did, one bucket per processed row.
 ///
 /// The `decode`..`cleanup` fields aggregate the per-call artwork timings across the
@@ -402,6 +413,20 @@ mod tests {
         let riff_size = (audio_len + 8 + tag.len() as u64 + pad as u64 - 8) as u32;
         file.seek(SeekFrom::Start(4)).unwrap();
         file.write_all(&riff_size.to_le_bytes()).unwrap();
+    }
+
+    /// Startup resume checks for pending artwork without spawning a worker on a quiet library.
+    #[test]
+    fn has_pending_artwork_reflects_pending_rows() {
+        let (service, tmp) = service();
+        assert!(!service.has_pending_artwork().unwrap());
+
+        let path = tmp.join("pending.wav");
+        write_wav(&path, 1, 64);
+        insert_track(&service, "track-pending", &path, None, Some("pending"));
+        assert!(service.has_pending_artwork().unwrap());
+
+        std::fs::remove_dir_all(&tmp).ok();
     }
 
     /// A pending track with an embedded cover is extracted, persisted and announced.
