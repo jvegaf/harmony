@@ -90,6 +90,119 @@
 	let validationError = $state<string | null>(null)
 	let saveErrors = $state<string[]>([])
 
+	const maxGenreSuggestions = 8
+	const genreListboxId = 'genre-suggestions'
+	let genreSuggestionsOpen = $state(false)
+	let highlightedGenreIndex = $state(-1)
+	let genreWrapper: HTMLDivElement | undefined = $state()
+	let genresLoading = false
+
+	const genreQuery = $derived(fieldValue('genre').trim().toLocaleLowerCase())
+	const visibleGenreSuggestions = $derived.by(() => {
+		const query = genreQuery
+		return $libraryStore.genres
+			.filter((genre) => genre.toLocaleLowerCase().includes(query))
+			.filter((genre) => genre.toLocaleLowerCase() !== query)
+			.slice(0, maxGenreSuggestions)
+	})
+	const genreListVisible = $derived(genreSuggestionsOpen && visibleGenreSuggestions.length > 0)
+	const activeGenreOptionId = $derived(
+		genreListVisible && highlightedGenreIndex >= 0 && highlightedGenreIndex < visibleGenreSuggestions.length
+			? `genre-suggestion-${highlightedGenreIndex}`
+			: undefined
+	)
+
+	$effect(() => {
+		if (!genreSuggestionsOpen) return
+		function handleOutsidePointerDown(event: PointerEvent) {
+			if (event.target instanceof Node && !genreWrapper?.contains(event.target)) closeGenreSuggestions()
+		}
+		window.addEventListener('pointerdown', handleOutsidePointerDown)
+		return () => window.removeEventListener('pointerdown', handleOutsidePointerDown)
+	})
+
+	async function ensureGenreSuggestions() {
+		if (genresLoading) return
+		genresLoading = true
+		try {
+			await libraryStore.ensureGenres()
+		} catch {
+			// Suggestions are optional: keep the input usable when the lookup fails.
+		} finally {
+			genresLoading = false
+		}
+	}
+
+	function closeGenreSuggestions() {
+		genreSuggestionsOpen = false
+		highlightedGenreIndex = -1
+	}
+
+	function handleGenreFocus() {
+		genreSuggestionsOpen = true
+		highlightedGenreIndex = -1
+		void ensureGenreSuggestions()
+	}
+
+	function handleGenreInput(value: string) {
+		setField('genre', value)
+		genreSuggestionsOpen = true
+		highlightedGenreIndex = -1
+		if ($libraryStore.genres.length === 0) void ensureGenreSuggestions()
+	}
+
+	function selectGenreSuggestion(genre: string) {
+		setField('genre', genre)
+		closeGenreSuggestions()
+	}
+
+	function moveGenreHighlight(delta: number) {
+		const count = visibleGenreSuggestions.length
+		if (count === 0) {
+			void ensureGenreSuggestions()
+			return
+		}
+		genreSuggestionsOpen = true
+		highlightedGenreIndex =
+			highlightedGenreIndex < 0 ? (delta > 0 ? 0 : count - 1) : (highlightedGenreIndex + delta + count) % count
+	}
+
+	function handleGenreKeydown(event: KeyboardEvent) {
+		switch (event.key) {
+			case 'ArrowDown':
+				event.preventDefault()
+				event.stopPropagation()
+				moveGenreHighlight(1)
+				break
+			case 'ArrowUp':
+				event.preventDefault()
+				event.stopPropagation()
+				moveGenreHighlight(-1)
+				break
+			case 'Enter':
+				if (genreListVisible) {
+					event.preventDefault()
+					event.stopPropagation()
+					if (highlightedGenreIndex >= 0 && highlightedGenreIndex < visibleGenreSuggestions.length) {
+						selectGenreSuggestion(visibleGenreSuggestions[highlightedGenreIndex])
+					} else {
+						closeGenreSuggestions()
+					}
+				}
+				break
+			case 'Escape':
+				if (genreSuggestionsOpen) {
+					event.preventDefault()
+					event.stopPropagation()
+					closeGenreSuggestions()
+				}
+				break
+			case 'Tab':
+				closeGenreSuggestions()
+				break
+		}
+	}
+
 	$effect(() => {
 		const playing = $currentTrack
 		untrack(() => {
@@ -139,6 +252,7 @@
 	})
 
 	function loadTrack(next: Track | null) {
+		closeGenreSuggestions()
 		displayedTrack = next
 		draft = {}
 		clearedFields = []
@@ -568,12 +682,20 @@
 				</div>
 				<label class="block space-y-1 text-sm text-text-secondary">
 					<span>{$translate(`modals.trackMetadata.fields.${fieldLabels.genre}`)}</span>
-					<div class="relative">
+					<div class="relative" bind:this={genreWrapper}>
 						<input
 							class="w-full rounded-md border border-stroke bg-surface-0 px-3 py-2 pr-8 text-text-primary outline-none focus:border-brand-primary"
 							type="text"
+							role="combobox"
+							aria-autocomplete="list"
+							aria-expanded={genreListVisible}
+							aria-controls={genreListboxId}
+							aria-activedescendant={activeGenreOptionId}
 							value={fieldValue('genre')}
-							oninput={(event) => setField('genre', event.currentTarget.value)}
+							onfocus={handleGenreFocus}
+							oninput={(event) => handleGenreInput(event.currentTarget.value)}
+							onkeydown={handleGenreKeydown}
+							onblur={closeGenreSuggestions}
 						/>
 						{#if fieldValue('genre') !== ''}
 							<IconButton
@@ -584,6 +706,36 @@
 								disabled={saving}
 								onclick={() => clearField('genre')}
 							/>
+						{/if}
+						{#if genreListVisible}
+							<div
+								id={genreListboxId}
+								role="listbox"
+								aria-label={$translate(`modals.trackMetadata.fields.${fieldLabels.genre}`)}
+								class="absolute top-full left-0 z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-stroke bg-surface-2 py-1 shadow-lg"
+							>
+								{#each visibleGenreSuggestions as suggestion, index (suggestion)}
+									<button
+										type="button"
+										id={`genre-suggestion-${index}`}
+										role="option"
+										aria-selected={highlightedGenreIndex === index}
+										class="block w-full px-3 py-1.5 text-left text-sm hover:cursor-pointer {highlightedGenreIndex ===
+										index
+											? 'bg-surface-1 text-brand-primary'
+											: 'text-text-primary hover:bg-surface-1'}"
+										onmousedown={(event) => event.preventDefault()}
+										onmouseenter={() => (highlightedGenreIndex = index)}
+										onclick={(event) => {
+											event.preventDefault()
+											event.stopPropagation()
+											selectGenreSuggestion(suggestion)
+										}}
+									>
+										{suggestion}
+									</button>
+								{/each}
+							</div>
 						{/if}
 					</div>
 				</label>
