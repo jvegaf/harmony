@@ -13,6 +13,9 @@ export const UPDATER_ENABLED = true
 /** Static release body placeholder used before real release notes were published. */
 export const GENERIC_RELEASE_BODY = 'See the assets to download this version and install.'
 
+/** Bounded timeout for the best-effort changelog fetch so notesLoading cannot hang. */
+export const CHANGELOG_FETCH_TIMEOUT_MS = 10_000
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -73,11 +76,41 @@ async function resolveInstalledVersion(): Promise<string | null> {
 function createUpdaterStore() {
 	const { subscribe, set, update } = writable<UpdaterState>(initialState)
 	let notesRequestId = 0
+	let activeNotesController: AbortController | null = null
+
+	function invalidateNotesFetch() {
+		notesRequestId++
+		activeNotesController?.abort()
+		activeNotesController = null
+	}
 
 	async function loadChangelogNotes(targetVersion: string, currentVersion: string, requestId: number) {
+		if (requestId !== notesRequestId) return
 		const url = `https://raw.githubusercontent.com/jvegaf/harmony/v${targetVersion}/CHANGELOG.md`
+		const controller = new AbortController()
+		activeNotesController = controller
+		let timedOut = false
+		const timeoutId = setTimeout(() => {
+			timedOut = true
+			controller.abort()
+			if (requestId !== notesRequestId) return
+			update((s) => ({
+				...s,
+				notes: null,
+				notesLoading: false,
+				notesError: 'Changelog request timed out',
+			}))
+		}, CHANGELOG_FETCH_TIMEOUT_MS)
+		const cleanup = () => {
+			clearTimeout(timeoutId)
+			controller.signal.removeEventListener('abort', cleanup)
+			if (activeNotesController === controller) activeNotesController = null
+		}
+		controller.signal.addEventListener('abort', cleanup, { once: true })
+
 		try {
-			const response = await fetch(url)
+			const response = await fetch(url, { signal: controller.signal })
+			if (requestId !== notesRequestId) return
 			if (!response.ok) throw new Error(`HTTP ${response.status}`)
 			const sections = changelogBetween(await response.text(), currentVersion, targetVersion)
 			if (requestId !== notesRequestId) return
@@ -88,13 +121,15 @@ function createUpdaterStore() {
 				notesError: null,
 			}))
 		} catch (error) {
-			if (requestId !== notesRequestId) return
+			if (requestId !== notesRequestId || timedOut) return
 			update((s) => ({
 				...s,
 				notes: null,
 				notesLoading: false,
 				notesError: error instanceof Error ? error.message : String(error),
 			}))
+		} finally {
+			cleanup()
 		}
 	}
 
@@ -108,7 +143,8 @@ function createUpdaterStore() {
 			const current = get({ subscribe })
 			if (current.status === 'checking') return
 
-			update((s) => ({ ...s, status: 'checking', error: null }))
+			update((s) => ({ ...s, status: 'checking', error: null, notesLoading: false }))
+			invalidateNotesFetch()
 
 			try {
 				const result = await checkForUpdate()
@@ -200,7 +236,7 @@ function createUpdaterStore() {
 		},
 
 		reset() {
-			notesRequestId++
+			invalidateNotesFetch()
 			set(initialState)
 		},
 	}

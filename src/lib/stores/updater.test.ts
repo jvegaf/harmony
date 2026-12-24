@@ -25,7 +25,7 @@ vi.mock('$shared/i18n', async () => {
 })
 
 import { appVersion, isDev } from '$lib/stores/app'
-import { UPDATER_ENABLED, updaterStore } from '$lib/stores/updater'
+import { CHANGELOG_FETCH_TIMEOUT_MS, UPDATER_ENABLED, updaterStore } from '$lib/stores/updater'
 
 const devMode = isDev as unknown as Writable<boolean>
 const installedVersion = appVersion as unknown as Writable<string>
@@ -93,6 +93,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+	vi.useRealTimers()
 	vi.unstubAllGlobals()
 })
 
@@ -185,7 +186,9 @@ describe('updater store', () => {
 
 		await updaterStore.check(true)
 
-		expect(fetchMock).toHaveBeenCalledWith('https://raw.githubusercontent.com/jvegaf/harmony/v2.2.0/CHANGELOG.md')
+		expect(fetchMock).toHaveBeenCalledWith('https://raw.githubusercontent.com/jvegaf/harmony/v2.2.0/CHANGELOG.md', {
+			signal: expect.any(AbortSignal),
+		})
 		await waitFor(() => {
 			expect(get(updaterStore).notes).toEqual([
 				{
@@ -300,5 +303,110 @@ describe('updater store', () => {
 			body: 'real release notes',
 			notes: null,
 		})
+	})
+
+	it('times out a stalled changelog fetch, clears notesLoading and keeps the fallback intact', async () => {
+		vi.useFakeTimers()
+		checkForUpdate.mockResolvedValueOnce(foundUpdate('2.2.0', 'real release notes'))
+		const pending = new Promise<string>(() => {})
+		fetchMock.mockReturnValueOnce(pending)
+
+		await updaterStore.check(true)
+		await vi.advanceTimersByTimeAsync(0)
+
+		expect(fetchMock).toHaveBeenCalledTimes(1)
+		const signal = fetchMock.mock.calls[0][1].signal as AbortSignal
+		expect(signal.aborted).toBe(false)
+		expect(get(updaterStore)).toMatchObject({ status: 'available', notesLoading: true, notes: null })
+
+		await vi.advanceTimersByTimeAsync(CHANGELOG_FETCH_TIMEOUT_MS - 1)
+		expect(signal.aborted).toBe(false)
+		expect(get(updaterStore).notesLoading).toBe(true)
+
+		await vi.advanceTimersByTimeAsync(1)
+		expect(signal.aborted).toBe(true)
+		expect(get(updaterStore)).toMatchObject({
+			status: 'available',
+			version: '2.2.0',
+			body: 'real release notes',
+			notes: null,
+			notesLoading: false,
+			error: null,
+		})
+		expect(vi.getTimerCount()).toBe(0)
+	})
+
+	it('aborts the previous changelog fetch when a newer check supersedes it', async () => {
+		let firstSignal!: AbortSignal
+		fetchMock.mockImplementationOnce((_url: string, init?: RequestInit) => {
+			firstSignal = init?.signal as AbortSignal
+			return new Promise((_resolve, reject) => {
+				firstSignal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+			})
+		})
+		fetchMock.mockResolvedValueOnce(fetchResponse(CHANGELOG))
+		checkForUpdate.mockResolvedValueOnce(foundUpdate('2.1.0'))
+		checkForUpdate.mockResolvedValueOnce(foundUpdate('2.2.0'))
+
+		await updaterStore.check(true)
+		await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+		expect(firstSignal.aborted).toBe(false)
+		expect(get(updaterStore).notesLoading).toBe(true)
+
+		await updaterStore.check(true)
+		expect(firstSignal.aborted).toBe(true)
+		await waitFor(() => {
+			expect(get(updaterStore).version).toBe('2.2.0')
+			expect(get(updaterStore).notesLoading).toBe(false)
+		})
+		expect(get(updaterStore).notes?.map((s) => s.version)).toEqual(['2.2.0', '2.1.0', '1.5.0'])
+	})
+
+	it('aborts an in-flight changelog fetch on reset', async () => {
+		let signal!: AbortSignal
+		fetchMock.mockImplementationOnce((_url: string, init?: RequestInit) => {
+			signal = init?.signal as AbortSignal
+			return new Promise((_resolve, reject) => {
+				signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+			})
+		})
+		checkForUpdate.mockResolvedValueOnce(foundUpdate('2.2.0'))
+
+		await updaterStore.check(true)
+		await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+		expect(signal.aborted).toBe(false)
+
+		updaterStore.reset()
+		expect(signal.aborted).toBe(true)
+		await waitFor(() => expect(get(updaterStore).notesLoading).toBe(false))
+		expect(get(updaterStore)).toMatchObject({ status: 'idle', notes: null, notesLoading: false })
+	})
+
+	it('handles an abort rejection without an unhandled rejection', async () => {
+		const unhandled: unknown[] = []
+		const onUnhandled = (event: PromiseRejectionEvent) => {
+			event.preventDefault()
+			unhandled.push(event.reason)
+		}
+		window.addEventListener('unhandledrejection', onUnhandled)
+		try {
+			checkForUpdate.mockResolvedValueOnce(foundUpdate('2.2.0', 'real release notes'))
+			let signal!: AbortSignal
+			fetchMock.mockImplementationOnce((_url: string, init?: RequestInit) => {
+				signal = init?.signal as AbortSignal
+				return new Promise((_resolve, reject) => {
+					signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+				})
+			})
+
+			await updaterStore.check(true)
+			await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+
+			updaterStore.reset()
+			await new Promise((resolve) => setTimeout(resolve, 0))
+			expect(unhandled).toEqual([])
+		} finally {
+			window.removeEventListener('unhandledrejection', onUnhandled)
+		}
 	})
 })
