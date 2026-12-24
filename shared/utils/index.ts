@@ -1,6 +1,7 @@
 export * from './artwork'
 export * from './autoOrder'
 export * from './bulkEdit'
+export * from './changelog'
 export * from './contextMenu'
 export * from './dom'
 export * from './duplicateFinder'

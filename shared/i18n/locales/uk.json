@@ -618,7 +618,16 @@
 			"installAndRestart": "Встановити та перезавантажити",
 			"later": "Пізніше",
 			"downloading": "Завантаження... {progress}%",
-			"installing": "Встановлення..."
+			"installing": "Встановлення...",
+			"changesSince": "Зміни з {version}",
+			"categories": {
+				"added": "Додано",
+				"changed": "Змінено",
+				"fixed": "Виправлено",
+				"removed": "Вилучено",
+				"security": "Безпека",
+				"deprecated": "Застаріло"
+			}
 		},
 		"conflict": {
 			"title": "Конфлікт імен",

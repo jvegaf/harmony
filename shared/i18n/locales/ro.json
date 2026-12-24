@@ -618,7 +618,16 @@
 			"installAndRestart": "Instalează și Repornește",
 			"later": "Mai târziu",
 			"downloading": "Se descarcă... {progress}%",
-			"installing": "Se instalează..."
+			"installing": "Se instalează...",
+			"changesSince": "Modificări de la {version}",
+			"categories": {
+				"added": "Adăugat",
+				"changed": "Modificat",
+				"fixed": "Corectat",
+				"removed": "Eliminat",
+				"security": "Securitate",
+				"deprecated": "Învechit"
+			}
 		},
 		"conflict": {
 			"title": "Conflict Nume",

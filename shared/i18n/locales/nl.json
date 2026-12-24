@@ -618,7 +618,16 @@
 			"installAndRestart": "Installeren en herstarten",
 			"later": "Later",
 			"downloading": "Downloaden... {progress}%",
-			"installing": "Installeren..."
+			"installing": "Installeren...",
+			"changesSince": "Wijzigingen sinds {version}",
+			"categories": {
+				"added": "Toegevoegd",
+				"changed": "Gewijzigd",
+				"fixed": "Opgelost",
+				"removed": "Verwijderd",
+				"security": "Beveiliging",
+				"deprecated": "Verouderd"
+			}
 		},
 		"conflict": {
 			"title": "Naamconflict",

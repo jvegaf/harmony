@@ -618,7 +618,16 @@
 			"installAndRestart": "安装并重启",
 			"later": "稍后",
 			"downloading": "下载中... {progress}%",
-			"installing": "安装中..."
+			"installing": "安装中...",
+			"changesSince": "自 {version} 以来的更改",
+			"categories": {
+				"added": "新增",
+				"changed": "变更",
+				"fixed": "修复",
+				"removed": "移除",
+				"security": "安全",
+				"deprecated": "弃用"
+			}
 		},
 		"conflict": {
 			"title": "名称冲突",
