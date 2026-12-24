@@ -451,7 +451,10 @@ mod tests {
             waveform_data: vec![7, 8],
         })
         .unwrap();
-        assert_eq!(ready, serde_json::json!({"track_id": "t1", "waveform_data": [7, 8]}));
+        assert_eq!(
+            ready,
+            serde_json::json!({"track_id": "t1", "waveform_data": [7, 8]})
+        );
 
         let import_finished = serde_json::to_value(WaveformFinishedPayload {
             trigger: PeaksTrigger::Import,
@@ -722,9 +725,11 @@ mod tests {
             .await
         });
 
-        assert!(timeout(Duration::from_millis(50), second_started.notified())
-            .await
-            .is_err());
+        assert!(
+            timeout(Duration::from_millis(50), second_started.notified())
+                .await
+                .is_err()
+        );
 
         first_release.notify_one();
         assert_eq!(first_task.await.unwrap().computed, 1);
@@ -752,7 +757,13 @@ mod tests {
         };
 
         assert_eq!(
-            waveform_worker_line(PeaksTrigger::Scan, &summary, Duration::from_millis(500), 6, 4),
+            waveform_worker_line(
+                PeaksTrigger::Scan,
+                &summary,
+                Duration::from_millis(500),
+                6,
+                4
+            ),
             "waveform worker: trigger=scan requested=4 computed=2 skipped=1 failed=1 \
              elapsed_ms=500 avg_ms=150 max_ms=250 concurrency=6 batch_size=4"
         );
@@ -761,8 +772,14 @@ mod tests {
     /// Every trigger label maps to its metrics label, and the service's default stays lazy.
     #[test]
     fn peaks_trigger_maps_to_metrics_trigger() {
-        assert_eq!(WaveformTrigger::from(PeaksTrigger::Import), WaveformTrigger::Import);
-        assert_eq!(WaveformTrigger::from(PeaksTrigger::Scan), WaveformTrigger::Scan);
+        assert_eq!(
+            WaveformTrigger::from(PeaksTrigger::Import),
+            WaveformTrigger::Import
+        );
+        assert_eq!(
+            WaveformTrigger::from(PeaksTrigger::Scan),
+            WaveformTrigger::Scan
+        );
         assert_eq!(
             WaveformTrigger::from(PeaksTrigger::Startup),
             WaveformTrigger::Startup
@@ -867,9 +884,13 @@ mod tests {
             assert!(line.contains(field), "missing {field} in {line}");
         }
 
-        let empty = run_peaks_pass(&gate, PeaksTrigger::Scan, vec![], |_, _| async move {
-            panic!("empty batch must not call the worker")
-        }, |_| {})
+        let empty = run_peaks_pass(
+            &gate,
+            PeaksTrigger::Scan,
+            vec![],
+            |_, _| async move { panic!("empty batch must not call the worker") },
+            |_| {},
+        )
         .await;
         assert_eq!(empty, PeaksWorkerSummary::default());
         assert!(

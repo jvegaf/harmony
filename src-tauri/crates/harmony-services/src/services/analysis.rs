@@ -1425,7 +1425,10 @@ impl AnalysisService {
                 Some((index, track_id)) => {
                     let service = self.clone();
                     set.spawn(async move {
-                        (index, service.compute_track_waveform(&track_id, trigger).await)
+                        (
+                            index,
+                            service.compute_track_waveform(&track_id, trigger).await,
+                        )
                     });
                 }
                 None => break,
@@ -1455,7 +1458,10 @@ impl AnalysisService {
             if let Some((index, track_id)) = pending.next() {
                 let service = self.clone();
                 set.spawn(async move {
-                    (index, service.compute_track_waveform(&track_id, trigger).await)
+                    (
+                        index,
+                        service.compute_track_waveform(&track_id, trigger).await,
+                    )
                 });
             }
         }
@@ -3039,7 +3045,10 @@ mod fake_tests {
                 .unwrap()
                 .insert(id.into(), path.to_string_lossy().into_owned());
         }
-        repo.waveforms.lock().unwrap().insert("skip".into(), vec![1, 2]);
+        repo.waveforms
+            .lock()
+            .unwrap()
+            .insert("skip".into(), vec![1, 2]);
         repo.persist_delay
             .lock()
             .unwrap()
