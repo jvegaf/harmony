@@ -57,7 +57,12 @@ vi.mock('$shared/stores/player', async () => {
 	return { playerStore, playbackPosition }
 })
 
-import { waveformQueue } from '$shared/stores/waveforms'
+import {
+	addPendingWaveformIds,
+	clearPendingWaveformIds,
+	removePendingWaveformId,
+	waveformQueue,
+} from '$shared/stores/waveforms'
 import WaveformCell from './WaveformCell.svelte'
 
 const DURATION_MS = 200_000
@@ -127,6 +132,7 @@ function pathPoints(path: string): { x: number; y: number }[] {
 
 beforeEach(() => {
 	waveformQueue.reset()
+	clearPendingWaveformIds()
 	mocks.computeTrackWaveforms.mockReset()
 	mocks.computeTrackWaveforms.mockResolvedValue([])
 	mocks.updateTracksInState.mockReset()
@@ -331,6 +337,65 @@ describe('WaveformCell playback progress', () => {
 	})
 })
 
+describe('WaveformCell pending indicator', () => {
+	it('shows an animated spinner instead of the placeholder for a pending track without peaks', () => {
+		addPendingWaveformIds(['t1'])
+		const { container } = render(WaveformCell, { props: { track: makeTrack({ id: 't1', waveform_data: null }) } })
+
+		const spinner = container.querySelector('[data-waveform-spinner]')
+		expect(spinner).not.toBeNull()
+		expect(spinner!.querySelector('.animate-spin')).not.toBeNull()
+		expect(spinner!.getAttribute('aria-busy')).toBe('true')
+		expect(container.querySelector('[data-waveform-placeholder]')).toBeNull()
+		expect(container.querySelector('[data-waveform-bars]')).toBeNull()
+	})
+
+	it('keeps the static placeholder when the track is not pending', () => {
+		addPendingWaveformIds(['other'])
+		const { container } = render(WaveformCell, { props: { track: makeTrack({ id: 't1', waveform_data: null }) } })
+
+		expect(container.querySelector('[data-waveform-spinner]')).toBeNull()
+		expect(container.querySelector('[data-waveform-placeholder]')).not.toBeNull()
+	})
+
+	it('renders the waveform and no spinner when peaks exist even if the track is pending', () => {
+		addPendingWaveformIds(['t1'])
+		const { container } = render(WaveformCell, {
+			props: { track: makeTrack({ id: 't1', waveform_data: [0, 64, 128, 255] }) },
+		})
+
+		expect(container.querySelector('[data-waveform-bars]')).not.toBeNull()
+		expect(container.querySelector('[data-waveform-spinner]')).toBeNull()
+	})
+
+	it('returns to the placeholder when pending state clears without peaks', async () => {
+		addPendingWaveformIds(['t1'])
+		const { container } = render(WaveformCell, { props: { track: makeTrack({ id: 't1', waveform_data: null }) } })
+		expect(container.querySelector('[data-waveform-spinner]')).not.toBeNull()
+
+		removePendingWaveformId('t1')
+		await tick()
+
+		expect(container.querySelector('[data-waveform-spinner]')).toBeNull()
+		expect(container.querySelector('[data-waveform-placeholder]')).not.toBeNull()
+	})
+
+	it('does not let a click on the spinner bubble past the track row', async () => {
+		addPendingWaveformIds(['t1'])
+		const onAncestorClick = vi.fn()
+		const { container } = render(WaveformCell, { props: { track: makeTrack({ id: 't1', waveform_data: null }) } })
+		document.body.addEventListener('click', onAncestorClick)
+
+		try {
+			await fireEvent.click(container.querySelector('[data-waveform-spinner]')!)
+		} finally {
+			document.body.removeEventListener('click', onAncestorClick)
+		}
+
+		expect(onAncestorClick).not.toHaveBeenCalled()
+	})
+})
+
 describe('WaveformCell lazy extraction', () => {
 	it('requests missing waveform data once per track and batches visible cells', async () => {
 		const updated = [makeTrack({ id: 'a', waveform_data: [1, 2] }), makeTrack({ id: 'b', waveform_data: [3, 4] })]
@@ -350,6 +415,20 @@ describe('WaveformCell lazy extraction', () => {
 		await tick()
 
 		expect(mocks.computeTrackWaveforms).not.toHaveBeenCalled()
+	})
+
+	it('does not re-request a row whose waveform_data was patched after mount', async () => {
+		const { container, rerender } = render(WaveformCell, {
+			props: { track: makeTrack({ id: 'patched', waveform_data: null }) },
+		})
+		await vi.waitFor(() => expect(mocks.computeTrackWaveforms).toHaveBeenCalledTimes(1))
+		await tick()
+
+		await rerender({ track: makeTrack({ id: 'patched', waveform_data: [10, 20, 30] }) })
+		await tick()
+
+		expect(mocks.computeTrackWaveforms).toHaveBeenCalledTimes(1)
+		expect(container.querySelector('[data-waveform-bars]')).not.toBeNull()
 	})
 
 	it('degrades gracefully when extraction fails and does not retry the same row', async () => {

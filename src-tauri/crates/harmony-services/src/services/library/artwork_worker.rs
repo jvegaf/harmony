@@ -10,6 +10,17 @@ use crate::services::artwork::ArtworkTimings;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+impl LibraryService {
+    /// Whether any rows are still marked `artwork_source = 'pending'`.
+    ///
+    /// Startup resume uses this to avoid spawning a blocking artwork worker on a
+    /// quiet library, while still going through the normal `spawn_artwork_worker` path
+    /// whenever work is pending.
+    pub fn has_pending_artwork(&self) -> Result<bool> {
+        Ok(!self.artwork_db.pending_rows()?.is_empty())
+    }
+}
+
 /// Counts of what one pending-artwork pass did, one bucket per processed row.
 ///
 /// The `decode`..`cleanup` fields aggregate the per-call artwork timings across the
@@ -81,6 +92,23 @@ where
     F: Fn(&str, &str) + Sync,
     P: Fn(usize, usize) + Sync,
 {
+    process_pending_artwork_with_started(service, |_| {}, on_ready, on_progress)
+}
+
+/// Same as [`process_pending_artwork`], but calls `on_started` once with the exact
+/// pending ids immediately after the snapshot and before any row is processed, so
+/// callers can announce which tracks are about to get an artwork spinner.
+pub fn process_pending_artwork_with_started<F, P, S>(
+    service: &LibraryService,
+    on_started: S,
+    on_ready: F,
+    on_progress: P,
+) -> Result<ArtworkWorkerStats>
+where
+    F: Fn(&str, &str) + Sync,
+    P: Fn(usize, usize) + Sync,
+    S: FnOnce(&[String]),
+{
     // Snapshot the queue under one short lock, then release it: all file and image work
     // below runs without the database lock.
     let pending: Vec<(String, String)> = service.artwork_db.pending_rows()?;
@@ -94,6 +122,9 @@ where
     if pending.is_empty() {
         return Ok(stats);
     }
+
+    let ids: Vec<String> = pending.iter().map(|(id, _)| id.clone()).collect();
+    on_started(&ids);
 
     // One shared cursor: each thread claims the next index atomically, so a track is
     // processed exactly once and slower files do not leave other threads idle.
@@ -382,6 +413,20 @@ mod tests {
         let riff_size = (audio_len + 8 + tag.len() as u64 + pad as u64 - 8) as u32;
         file.seek(SeekFrom::Start(4)).unwrap();
         file.write_all(&riff_size.to_le_bytes()).unwrap();
+    }
+
+    /// Startup resume checks for pending artwork without spawning a worker on a quiet library.
+    #[test]
+    fn has_pending_artwork_reflects_pending_rows() {
+        let (service, tmp) = service();
+        assert!(!service.has_pending_artwork().unwrap());
+
+        let path = tmp.join("pending.wav");
+        write_wav(&path, 1, 64);
+        insert_track(&service, "track-pending", &path, None, Some("pending"));
+        assert!(service.has_pending_artwork().unwrap());
+
+        std::fs::remove_dir_all(&tmp).ok();
     }
 
     /// A pending track with an embedded cover is extracted, persisted and announced.
@@ -705,6 +750,44 @@ mod tests {
         let mut current: Vec<usize> = ticks.iter().map(|&(current, _)| current).collect();
         current.sort_unstable();
         assert_eq!(current, (1..=pending).collect::<Vec<_>>());
+
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// `on_started` receives the exact pending ids once, before any row is processed.
+    #[test]
+    fn started_callback_receives_pending_ids_before_processing() {
+        let (service, tmp) = service();
+        for (id, artwork_path, artwork_source) in [
+            ("track-a", None, Some("pending")),
+            ("track-b", None, Some("pending")),
+            ("already-done", Some("done.webp"), Some("extracted")),
+        ] {
+            let path = tmp.join(format!("{id}.wav"));
+            write_wav(&path, 1, 512);
+            embed_id3_apic(&path, &jpeg_cover(0));
+            insert_track(&service, id, &path, artwork_path, artwork_source);
+        }
+
+        let steps = Mutex::new(Vec::<&'static str>::new());
+        let stats = process_pending_artwork_with_started(
+            &service,
+            |ids| {
+                let mut sorted = ids.to_vec();
+                sorted.sort();
+                assert_eq!(sorted, vec!["track-a", "track-b"]);
+                steps.lock().unwrap().push("started");
+            },
+            |_, _| steps.lock().unwrap().push("ready"),
+            |_, _| {},
+        )
+        .unwrap();
+
+        assert_eq!(stats.total, 2);
+        let steps = steps.into_inner().unwrap();
+        assert_eq!(steps.first(), Some(&"started"));
+        assert_eq!(steps.iter().filter(|&&s| s == "started").count(), 1);
+        assert_eq!(steps.iter().filter(|&&s| s == "ready").count(), 2);
 
         std::fs::remove_dir_all(&tmp).ok();
     }

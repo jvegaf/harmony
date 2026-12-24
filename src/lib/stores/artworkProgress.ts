@@ -2,6 +2,8 @@ import { writable, get } from 'svelte/store'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { translate } from '$shared/i18n'
 import { toastStore } from '$shared/stores/toast'
+import { addPendingArtworkIds, clearPendingArtworkIds, removePendingArtworkId } from '$shared/stores/artwork'
+import type { LibraryArtworkReady, LibraryArtworkStarted } from '$shared/types'
 import { libraryStore } from './library'
 
 // =============================================================================
@@ -29,6 +31,8 @@ export interface ArtworkFinished {
 /** Live progress of the background artwork pass, or null when no pass is active. */
 export const artworkProgress = writable<ArtworkProgress | null>(null)
 
+let unlistenStarted: UnlistenFn | null = null
+let unlistenReady: UnlistenFn | null = null
 let unlistenProgress: UnlistenFn | null = null
 let unlistenFinished: UnlistenFn | null = null
 let toastId: string | null = null
@@ -42,7 +46,15 @@ let toastId: string | null = null
  * calls are no-ops while the listeners are active.
  */
 export async function startListening() {
-	if (unlistenProgress || unlistenFinished) return
+	if (unlistenStarted || unlistenReady || unlistenProgress || unlistenFinished) return
+
+	unlistenStarted = await listen<LibraryArtworkStarted>('library-artwork-started', (event) => {
+		addPendingArtworkIds(event.payload.track_ids)
+	})
+
+	unlistenReady = await listen<LibraryArtworkReady>('library-artwork-ready', (event) => {
+		removePendingArtworkId(event.payload.track_id)
+	})
 
 	unlistenProgress = await listen<ArtworkProgress>('library-artwork-progress', (event) => {
 		const payload = event.payload
@@ -65,6 +77,8 @@ export async function startListening() {
 	unlistenFinished = await listen<ArtworkFinished>('library-artwork-finished', (event) => {
 		const { extracted, failed } = event.payload
 		artworkProgress.set(null)
+		// Skipped/cleared and failed ids never emit `ready`, so clear any leftovers at batch end.
+		clearPendingArtworkIds()
 
 		if (toastId) {
 			toastStore.dismiss(toastId)
@@ -89,6 +103,14 @@ export async function startListening() {
  * Stop listening for the background artwork worker events.
  */
 export function stopListening() {
+	if (unlistenStarted) {
+		unlistenStarted()
+		unlistenStarted = null
+	}
+	if (unlistenReady) {
+		unlistenReady()
+		unlistenReady = null
+	}
 	if (unlistenProgress) {
 		unlistenProgress()
 		unlistenProgress = null

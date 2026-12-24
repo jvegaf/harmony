@@ -198,7 +198,7 @@ const ANALYSIS_WORKER_LIMIT_MAX: usize = 64;
 /// How many tracks may be analyzed at once: half the available cores, capped at
 /// [`ANALYSIS_WORKER_LIMIT_MAX`] and never zero. A host that refuses to report its parallelism is
 /// treated as a small machine rather than as an unbounded one.
-fn analysis_worker_limit() -> usize {
+pub fn analysis_worker_limit() -> usize {
     std::thread::available_parallelism()
         .map(|cores| (cores.get() / 2).clamp(1, ANALYSIS_WORKER_LIMIT_MAX))
         .unwrap_or(2)
@@ -426,15 +426,41 @@ fn compact_reason(reason: &str) -> String {
     }
 }
 
+/// Which flow triggered waveform extraction, as reported in `waveform profile:` lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum WaveformTrigger {
+    Import,
+    Scan,
+    Startup,
+    #[default]
+    Lazy,
+}
+
+impl WaveformTrigger {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Import => "import",
+            Self::Scan => "scan",
+            Self::Startup => "startup",
+            Self::Lazy => "lazy",
+        }
+    }
+}
+
 /// Timing and parameter metrics for one track's waveform extraction.
 #[derive(Debug, Clone)]
 struct WaveformTrackMetrics {
     track_id: String,
+    trigger: WaveformTrigger,
     status: WaveformStatus,
     reason: Option<String>,
     total: Duration,
+    /// Time spent waiting for the shared analysis semaphore before decoding.
+    queue: Duration,
     decode: Duration,
     finish: Duration,
+    /// Time spent in the `update_waveform` DB write.
+    persist: Duration,
     frames: u64,
     sample_rate: u32,
     channels: usize,
@@ -445,14 +471,17 @@ struct WaveformTrackMetrics {
 }
 
 impl WaveformTrackMetrics {
-    fn new(track_id: &str, status: WaveformStatus) -> Self {
+    fn new(track_id: &str, trigger: WaveformTrigger, status: WaveformStatus) -> Self {
         Self {
             track_id: track_id.to_string(),
+            trigger,
             status,
             reason: None,
             total: Duration::ZERO,
+            queue: Duration::ZERO,
             decode: Duration::ZERO,
             finish: Duration::ZERO,
+            persist: Duration::ZERO,
             frames: 0,
             sample_rate: 0,
             channels: 0,
@@ -476,11 +505,14 @@ impl WaveformTrackMetrics {
     fn line(&self) -> String {
         match self.status {
             WaveformStatus::Computed => format!(
-                "waveform profile: track={} status=computed total_ms={} decode_ms={} finish_ms={} frames={} sample_rate={} channels={} file_bytes={} buckets={} blocks={} peak_max={} duration_ms={}",
+                "waveform profile: track={} trigger={} status=computed total_ms={} queue_ms={} decode_ms={} finish_ms={} persist_ms={} frames={} sample_rate={} channels={} file_bytes={} buckets={} blocks={} peak_max={} duration_ms={}",
                 self.track_id,
+                self.trigger.as_str(),
                 self.total.as_millis(),
+                self.queue.as_millis(),
                 self.decode.as_millis(),
                 self.finish.as_millis(),
+                self.persist.as_millis(),
                 self.frames,
                 self.sample_rate,
                 self.channels,
@@ -491,14 +523,17 @@ impl WaveformTrackMetrics {
                 self.duration_ms(),
             ),
             _ => format!(
-                "waveform profile: track={} status={} reason={} total_ms={}",
+                "waveform profile: track={} trigger={} status={} reason={} total_ms={} queue_ms={} persist_ms={}",
                 self.track_id,
+                self.trigger.as_str(),
                 self.status.as_str(),
                 self.reason
                     .as_deref()
                     .filter(|reason| !reason.is_empty())
                     .unwrap_or("unknown"),
                 self.total.as_millis(),
+                self.queue.as_millis(),
+                self.persist.as_millis(),
             ),
         }
     }
@@ -567,6 +602,25 @@ impl WaveformBatchSummary {
             self.concurrency,
         )
     }
+}
+
+/// Counts and computed-track timings for one ids-driven peaks worker pass.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct PeaksWorkerSummary {
+    pub requested: usize,
+    pub computed: usize,
+    pub skipped: usize,
+    pub failed: usize,
+    pub avg_ms: u64,
+    pub max_ms: u64,
+}
+
+/// Outcome of one ids-driven peaks worker pass: batch counts plus the tracks whose
+/// peaks were computed, in requested order.
+#[derive(Debug, Default)]
+pub struct PeaksWorkerOutcome {
+    pub summary: PeaksWorkerSummary,
+    pub computed_tracks: Vec<Track>,
 }
 
 /// One track's batch contribution: the track to return (if any) and its metrics.
@@ -1339,15 +1393,21 @@ impl AnalysisService {
         self.get_track(track_id)
     }
 
-    /// Compute shallow waveform peaks for the requested tracks concurrently.
+    /// Shared ids-driven extraction loop for the on-demand and worker entry points.
     ///
-    /// Every decode still takes a shared worker slot, so parallelism is bounded by the
-    /// same semaphore as BPM/key analysis. Results keep the requested order: tracks that
-    /// already carry waveform data are returned untouched (never recomputed), missing or
-    /// undecodable tracks are logged and omitted, and every other track is decoded
-    /// without BPM/key DSP and its peaks persisted. A summary line records the batch
-    /// counts and timings.
-    pub async fn compute_track_waveforms(&self, track_ids: Vec<String>) -> Result<Vec<Track>> {
+    /// Only the given ids are looked up; the JoinSet window and the shared analysis
+    /// semaphore bound concurrency. `on_computed` runs in the parent task as each
+    /// computed track finishes (completion order), before the batch is complete, so
+    /// callers can announce results incrementally without depending on Tauri.
+    async fn compute_waveforms_with<F>(
+        &self,
+        track_ids: Vec<String>,
+        trigger: WaveformTrigger,
+        on_computed: F,
+    ) -> Result<(WaveformBatchSummary, Vec<Option<WaveformTrackOutcome>>)>
+    where
+        F: Fn(&Track) + Send,
+    {
         let started = Instant::now();
         let requested = track_ids.len();
         let concurrency = analysis_worker_limit().min(requested);
@@ -1364,9 +1424,12 @@ impl AnalysisService {
             match pending.next() {
                 Some((index, track_id)) => {
                     let service = self.clone();
-                    set.spawn(
-                        async move { (index, service.compute_track_waveform(&track_id).await) },
-                    );
+                    set.spawn(async move {
+                        (
+                            index,
+                            service.compute_track_waveform(&track_id, trigger).await,
+                        )
+                    });
                 }
                 None => break,
             }
@@ -1376,6 +1439,11 @@ impl AnalysisService {
             match joined {
                 Ok((index, outcome)) => {
                     log::info!("{}", outcome.metrics.line());
+                    if outcome.metrics.status == WaveformStatus::Computed {
+                        if let Some(track) = outcome.track.as_ref() {
+                            on_computed(track);
+                        }
+                    }
                     summary.record(&outcome.metrics);
                     outcomes[index] = Some(outcome);
                 }
@@ -1389,13 +1457,33 @@ impl AnalysisService {
 
             if let Some((index, track_id)) = pending.next() {
                 let service = self.clone();
-                set.spawn(async move { (index, service.compute_track_waveform(&track_id).await) });
+                set.spawn(async move {
+                    (
+                        index,
+                        service.compute_track_waveform(&track_id, trigger).await,
+                    )
+                });
             }
         }
 
         summary.total = started.elapsed();
         log::info!("{}", summary.line());
 
+        Ok((summary, outcomes))
+    }
+
+    /// Compute shallow waveform peaks for the requested tracks concurrently.
+    ///
+    /// Every decode still takes a shared worker slot, so parallelism is bounded by the
+    /// same semaphore as BPM/key analysis. Results keep the requested order: tracks that
+    /// already carry waveform data are returned untouched (never recomputed), missing or
+    /// undecodable tracks are logged and omitted, and every other track is decoded
+    /// without BPM/key DSP and its peaks persisted. A summary line records the batch
+    /// counts and timings.
+    pub async fn compute_track_waveforms(&self, track_ids: Vec<String>) -> Result<Vec<Track>> {
+        let (_, outcomes) = self
+            .compute_waveforms_with(track_ids, WaveformTrigger::Lazy, |_| {})
+            .await?;
         Ok(outcomes
             .into_iter()
             .flatten()
@@ -1403,11 +1491,70 @@ impl AnalysisService {
             .collect())
     }
 
+    /// Ids-driven background peaks worker: extract shallow peaks for the given track
+    /// ids that still lack non-empty `waveform_data`, without scanning the library.
+    ///
+    /// Reuses the exact shallow extraction, skip guard, streaming accumulator and shared
+    /// `analysis_worker_limit()` semaphore used by [`Self::compute_track_waveforms`];
+    /// cloning this service shares the same slot pool. Tracks that already carry peaks
+    /// are counted as skipped without decoding, per-track failures are counted without
+    /// aborting the batch, and `on_ready` is called with each computed track as it
+    /// finishes so the caller can emit UI events incrementally (no Tauri dependency).
+    /// Kept as the backward-compatible entry point: metrics use the `lazy` trigger.
+    pub async fn compute_peaks_for_ids<F>(
+        &self,
+        track_ids: Vec<String>,
+        on_ready: F,
+    ) -> Result<PeaksWorkerOutcome>
+    where
+        F: Fn(&Track) + Send,
+    {
+        self.compute_peaks_for_ids_with_trigger(track_ids, WaveformTrigger::Lazy, on_ready)
+            .await
+    }
+
+    /// Same ids-driven worker, tagging every `waveform profile:` line with `trigger`
+    /// and carrying computed-track `avg_ms`/`max_ms` in the summary for worker metrics.
+    pub async fn compute_peaks_for_ids_with_trigger<F>(
+        &self,
+        track_ids: Vec<String>,
+        trigger: WaveformTrigger,
+        on_ready: F,
+    ) -> Result<PeaksWorkerOutcome>
+    where
+        F: Fn(&Track) + Send,
+    {
+        let (summary, outcomes) = self
+            .compute_waveforms_with(track_ids, trigger, on_ready)
+            .await?;
+        let computed_tracks = outcomes
+            .into_iter()
+            .flatten()
+            .filter(|outcome| outcome.metrics.status == WaveformStatus::Computed)
+            .filter_map(|outcome| outcome.track)
+            .collect();
+        Ok(PeaksWorkerOutcome {
+            summary: PeaksWorkerSummary {
+                requested: summary.requested,
+                computed: summary.computed,
+                skipped: summary.skipped,
+                failed: summary.failed,
+                avg_ms: summary.avg_ms(),
+                max_ms: summary.max_ms,
+            },
+            computed_tracks,
+        })
+    }
+
     /// One track's waveform extraction: bounded by the shared worker semaphore, decoded
     /// on the blocking pool, and reported as a metrics-carrying outcome.
-    async fn compute_track_waveform(&self, track_id: &str) -> WaveformTrackOutcome {
+    async fn compute_track_waveform(
+        &self,
+        track_id: &str,
+        trigger: WaveformTrigger,
+    ) -> WaveformTrackOutcome {
         let started = Instant::now();
-        let mut metrics = WaveformTrackMetrics::new(track_id, WaveformStatus::Failed);
+        let mut metrics = WaveformTrackMetrics::new(track_id, trigger, WaveformStatus::Failed);
 
         let track = match self.repo.track(track_id) {
             Ok(track) => track,
@@ -1452,9 +1599,11 @@ impl AnalysisService {
             .map(|metadata| metadata.len())
             .unwrap_or(0);
 
+        let queue_started = Instant::now();
         let _slot = match self.slots.clone().acquire_owned().await {
             Ok(slot) => slot,
             Err(_) => {
+                metrics.queue = queue_started.elapsed();
                 metrics.reason = Some("worker_queue_closed".to_string());
                 metrics.total = started.elapsed();
                 return WaveformTrackOutcome {
@@ -1463,6 +1612,7 @@ impl AnalysisService {
                 };
             }
         };
+        metrics.queue = queue_started.elapsed();
 
         // Cancelling this future (for example when the command is aborted) cancels the
         // decode loop on the blocking thread as well.
@@ -1512,7 +1662,10 @@ impl AnalysisService {
             };
         }
 
-        if let Err(error) = self.repo.update_waveform(track_id, &peaks) {
+        let persist_started = Instant::now();
+        let persist_result = self.repo.update_waveform(track_id, &peaks);
+        metrics.persist = persist_started.elapsed();
+        if let Err(error) = persist_result {
             metrics.reason = Some(compact_reason(&error.to_string()));
             metrics.total = started.elapsed();
             return WaveformTrackOutcome {
@@ -2175,10 +2328,13 @@ mod tests {
     /// consumers (and this test) can rely on the shape.
     #[test]
     fn waveform_metrics_line_pins_every_field() {
-        let mut metrics = WaveformTrackMetrics::new("track-1", WaveformStatus::Computed);
+        let mut metrics =
+            WaveformTrackMetrics::new("track-1", WaveformTrigger::Import, WaveformStatus::Computed);
         metrics.total = Duration::from_millis(120);
+        metrics.queue = Duration::from_millis(12);
         metrics.decode = Duration::from_millis(100);
         metrics.finish = Duration::from_millis(5);
+        metrics.persist = Duration::from_millis(3);
         metrics.frames = 44_100;
         metrics.sample_rate = 44_100;
         metrics.channels = 2;
@@ -2189,30 +2345,34 @@ mod tests {
 
         assert_eq!(
             metrics.line(),
-            "waveform profile: track=track-1 status=computed total_ms=120 decode_ms=100 \
-             finish_ms=5 frames=44100 sample_rate=44100 channels=2 file_bytes=176400 \
-             buckets=200 blocks=44 peak_max=255 duration_ms=1000"
+            "waveform profile: track=track-1 trigger=import status=computed total_ms=120 \
+             queue_ms=12 decode_ms=100 finish_ms=5 persist_ms=3 frames=44100 \
+             sample_rate=44100 channels=2 file_bytes=176400 buckets=200 blocks=44 \
+             peak_max=255 duration_ms=1000"
         );
     }
 
-    /// Skipped and failed tracks stay compact but always say which track, what happened
-    /// and why.
+    /// Skipped and failed tracks stay compact but always say which track, what happened,
+    /// why and which trigger produced them.
     #[test]
     fn waveform_metrics_short_lines_report_status_and_reason() {
-        let mut skipped = WaveformTrackMetrics::new("t2", WaveformStatus::Skipped);
+        let mut skipped =
+            WaveformTrackMetrics::new("t2", WaveformTrigger::Scan, WaveformStatus::Skipped);
         skipped.reason = Some(compact_reason("already has waveform"));
         skipped.total = Duration::from_millis(3);
         assert_eq!(
             skipped.line(),
-            "waveform profile: track=t2 status=skipped reason=already_has_waveform total_ms=3"
+            "waveform profile: track=t2 trigger=scan status=skipped \
+             reason=already_has_waveform total_ms=3 queue_ms=0 persist_ms=0"
         );
 
-        let mut failed = WaveformTrackMetrics::new("t3", WaveformStatus::Failed);
+        let mut failed =
+            WaveformTrackMetrics::new("t3", WaveformTrigger::Startup, WaveformStatus::Failed);
         failed.reason = Some(compact_reason("Failed to probe audio: unsupported\ncodec"));
         assert_eq!(
             failed.line(),
-            "waveform profile: track=t3 status=failed \
-             reason=Failed_to_probe_audio:_unsupported_codec total_ms=0"
+            "waveform profile: track=t3 trigger=startup status=failed \
+             reason=Failed_to_probe_audio:_unsupported_codec total_ms=0 queue_ms=0 persist_ms=0"
         );
     }
 
@@ -2229,9 +2389,20 @@ mod tests {
     }
 
     fn metrics_with(status: WaveformStatus, total_ms: u64) -> WaveformTrackMetrics {
-        let mut metrics = WaveformTrackMetrics::new("t", status);
+        let mut metrics = WaveformTrackMetrics::new("t", WaveformTrigger::Lazy, status);
         metrics.total = Duration::from_millis(total_ms);
         metrics
+    }
+
+    /// Every trigger label has a stable metrics token, and the default keeps lazy
+    /// on-demand behaviour for callers that do not specify one.
+    #[test]
+    fn waveform_trigger_labels_and_default_are_stable() {
+        assert_eq!(WaveformTrigger::default(), WaveformTrigger::Lazy);
+        assert_eq!(WaveformTrigger::Import.as_str(), "import");
+        assert_eq!(WaveformTrigger::Scan.as_str(), "scan");
+        assert_eq!(WaveformTrigger::Startup.as_str(), "startup");
+        assert_eq!(WaveformTrigger::Lazy.as_str(), "lazy");
     }
 
     /// The batch summary counts each status and averages/maxes the computed tracks'
@@ -2270,12 +2441,14 @@ mod fake_tests {
         analysis: Mutex<HashMap<String, (f64, String)>>,
         tags: Mutex<Vec<(String, Tag)>>,
         updates: Mutex<Vec<AnalysisUpdate>>,
+        lookups: Mutex<Vec<String>>,
         keys: Mutex<Vec<(String, String)>>,
         updated_keys: Mutex<Vec<(String, String)>>,
         waveforms: Mutex<HashMap<String, Vec<u8>>>,
         waveform_updates: Mutex<Vec<(String, Vec<u8>)>>,
         paths: Mutex<HashMap<String, String>>,
         missing_ids: Mutex<std::collections::HashSet<String>>,
+        persist_delay: Mutex<Option<Duration>>,
     }
 
     impl AnalysisRepository for FakeAnalysisRepo {
@@ -2287,6 +2460,7 @@ mod fake_tests {
         }
 
         fn track(&self, id: &str) -> harmony_ports::Result<Track> {
+            self.lookups.lock().unwrap().push(id.to_string());
             if self.missing_ids.lock().unwrap().contains(id) {
                 return Err(harmony_ports::PortError::TrackNotFound(id.to_string()));
             }
@@ -2344,6 +2518,9 @@ mod fake_tests {
         }
 
         fn update_waveform(&self, track_id: &str, waveform: &[u8]) -> harmony_ports::Result<()> {
+            if let Some(delay) = *self.persist_delay.lock().unwrap() {
+                std::thread::sleep(delay);
+            }
             self.waveform_updates
                 .lock()
                 .unwrap()
@@ -2643,6 +2820,262 @@ mod fake_tests {
             service.slots.available_permits(),
             permits_before,
             "every decode must release its slot"
+        );
+    }
+
+    /// The ids-driven worker only touches the requested tracks: missing peaks are
+    /// decoded and persisted, already-populated ids are skipped without decoding,
+    /// failures are counted without aborting the batch, and each computed track is
+    /// announced through the callback as it completes.
+    #[tokio::test]
+    async fn peaks_worker_extracts_only_requested_missing_ids_and_reports_counts() {
+        let dir = tempfile::tempdir().unwrap();
+        let loud = write_test_wav_named(dir.path(), "loud.wav", &[i16::MAX; 4000], 44_100);
+        let quiet = write_test_wav_named(dir.path(), "quiet.wav", &[0i16; 4000], 44_100);
+        let outside = write_test_wav_named(dir.path(), "outside.wav", &[i16::MAX; 4000], 44_100);
+        let missing_file = dir.path().join("gone.wav");
+
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        {
+            let mut paths = repo.paths.lock().unwrap();
+            paths.insert("loud".into(), loud.to_string_lossy().into_owned());
+            paths.insert("quiet".into(), quiet.to_string_lossy().into_owned());
+            paths.insert("skip".into(), missing_file.to_string_lossy().into_owned());
+            paths.insert(
+                "missing_file".into(),
+                missing_file.to_string_lossy().into_owned(),
+            );
+            paths.insert("outside".into(), outside.to_string_lossy().into_owned());
+        }
+        repo.waveforms
+            .lock()
+            .unwrap()
+            .insert("skip".into(), vec![7, 7, 7]);
+        let (service, repo) = service(repo);
+        let permits_before = service.slots.available_permits();
+
+        let seen = Mutex::new(Vec::new());
+        let outcome = service
+            .compute_peaks_for_ids(
+                vec![
+                    "loud".into(),
+                    "skip".into(),
+                    "missing_file".into(),
+                    "quiet".into(),
+                ],
+                |track| {
+                    seen.lock()
+                        .unwrap()
+                        .push((track.id.clone(), track.waveform_data.clone()));
+                },
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(outcome.summary.requested, 4);
+        assert_eq!(outcome.summary.computed, 2);
+        assert_eq!(outcome.summary.skipped, 1);
+        assert_eq!(outcome.summary.failed, 1);
+        assert!(outcome.summary.max_ms >= outcome.summary.avg_ms);
+        let ids: Vec<&str> = outcome
+            .computed_tracks
+            .iter()
+            .map(|track| track.id.as_str())
+            .collect();
+        assert_eq!(ids, ["loud", "quiet"]);
+        assert_eq!(
+            outcome.computed_tracks[0].waveform_data.as_deref(),
+            Some(&[255u8; WAVEFORM_BUCKET_COUNT][..])
+        );
+        assert_eq!(
+            outcome.computed_tracks[1].waveform_data.as_deref(),
+            Some(&[0u8; WAVEFORM_BUCKET_COUNT][..])
+        );
+
+        let mut seen = seen.into_inner().unwrap();
+        seen.sort();
+        assert_eq!(
+            seen,
+            vec![
+                ("loud".to_string(), Some(vec![255u8; WAVEFORM_BUCKET_COUNT])),
+                ("quiet".to_string(), Some(vec![0u8; WAVEFORM_BUCKET_COUNT])),
+            ],
+            "only computed tracks are announced through the callback"
+        );
+
+        let mut written: Vec<String> = repo
+            .waveform_updates
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(id, _)| id.clone())
+            .collect();
+        written.sort();
+        assert_eq!(written, ["loud", "quiet"]);
+        // "skip" had a missing file: counting it as skipped proves no decode ran.
+        assert_eq!(
+            repo.waveforms.lock().unwrap().get("skip"),
+            Some(&vec![7, 7, 7])
+        );
+        assert!(!repo.waveforms.lock().unwrap().contains_key("outside"));
+        let mut lookups = repo.lookups.lock().unwrap().clone();
+        lookups.sort();
+        assert_eq!(
+            lookups,
+            ["loud", "missing_file", "quiet", "skip"],
+            "only the requested ids are ever looked up"
+        );
+        assert_eq!(service.slots.available_permits(), permits_before);
+    }
+
+    /// The worker shares the AnalysisService slot pool (including across clones) and
+    /// therefore cannot decode until the shared permits are released.
+    #[tokio::test]
+    async fn peaks_worker_shares_the_analysis_semaphore() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_test_wav_named(dir.path(), "t.wav", &[i16::MAX; 4000], 44_100);
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        for id in ["a", "b", "c"] {
+            repo.paths
+                .lock()
+                .unwrap()
+                .insert(id.into(), path.to_string_lossy().into_owned());
+        }
+        let (service, _) = service(repo);
+        let clone = service.clone();
+        let permits: Vec<_> = (0..analysis_worker_limit())
+            .map(|_| service.slots.clone().try_acquire_owned().unwrap())
+            .collect();
+        assert_eq!(service.slots.available_permits(), 0);
+
+        let mut worker = tokio::spawn(async move {
+            clone
+                .compute_peaks_for_ids(vec!["a".into(), "b".into(), "c".into()], |_| {})
+                .await
+        });
+
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), &mut worker)
+                .await
+                .is_err(),
+            "cloned service worker must wait on the shared semaphore"
+        );
+
+        drop(permits);
+        let outcome = tokio::time::timeout(Duration::from_secs(5), worker)
+            .await
+            .expect("worker finishes once slots are released")
+            .unwrap()
+            .unwrap();
+        assert_eq!(outcome.summary.computed, 3);
+        assert_eq!(outcome.summary.failed, 0);
+        assert_eq!(
+            service.slots.available_permits(),
+            analysis_worker_limit(),
+            "every decode must release its shared slot"
+        );
+    }
+
+    /// Per-track metrics carry the trigger label and measure the semaphore queue wait
+    /// and the `update_waveform` DB write separately from decode.
+    #[tokio::test]
+    async fn waveform_metrics_measure_queue_wait_and_persist_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_test_wav_named(dir.path(), "metric.wav", &[i16::MAX; 4000], 44_100);
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        repo.paths
+            .lock()
+            .unwrap()
+            .insert("timed".into(), path.to_string_lossy().into_owned());
+        repo.persist_delay
+            .lock()
+            .unwrap()
+            .replace(Duration::from_millis(60));
+        let (service, _) = service(repo);
+
+        let permits: Vec<_> = (0..analysis_worker_limit())
+            .map(|_| service.slots.clone().try_acquire_owned().unwrap())
+            .collect();
+        let worker = tokio::spawn({
+            let service = service.clone();
+            async move {
+                service
+                    .compute_track_waveform("timed", WaveformTrigger::Import)
+                    .await
+            }
+        });
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        drop(permits);
+
+        let outcome = tokio::time::timeout(Duration::from_secs(5), worker)
+            .await
+            .expect("worker finishes once slots are released")
+            .unwrap();
+        let metrics = outcome.metrics;
+        assert_eq!(metrics.status, WaveformStatus::Computed);
+        assert_eq!(metrics.trigger, WaveformTrigger::Import);
+        assert!(
+            metrics.queue >= Duration::from_millis(20),
+            "queue wait must be measured: {:?}",
+            metrics.queue
+        );
+        assert!(
+            metrics.persist >= Duration::from_millis(20),
+            "DB write time must be measured: {:?}",
+            metrics.persist
+        );
+        let line = metrics.line();
+        assert!(line.starts_with("waveform profile: track=timed trigger=import status=computed"));
+        assert!(line.contains(&format!("queue_ms={}", metrics.queue.as_millis())));
+        assert!(line.contains(&format!("persist_ms={}", metrics.persist.as_millis())));
+        assert!(line.contains("decode_ms="));
+        assert!(line.contains("duration_ms="));
+    }
+
+    /// The ids-driven worker reports computed-track avg/max timings in its summary
+    /// for the batch worker log line.
+    #[tokio::test]
+    async fn peaks_worker_summary_carries_trigger_and_computed_timings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_test_wav_named(dir.path(), "timed.wav", &[i16::MAX; 4000], 44_100);
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        for id in ["a", "b", "skip"] {
+            repo.paths
+                .lock()
+                .unwrap()
+                .insert(id.into(), path.to_string_lossy().into_owned());
+        }
+        repo.waveforms
+            .lock()
+            .unwrap()
+            .insert("skip".into(), vec![1, 2]);
+        repo.persist_delay
+            .lock()
+            .unwrap()
+            .replace(Duration::from_millis(30));
+        let (service, _) = service(repo);
+
+        let outcome = service
+            .compute_peaks_for_ids_with_trigger(
+                vec!["a".into(), "b".into(), "skip".into()],
+                WaveformTrigger::Scan,
+                |_| {},
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(outcome.summary.requested, 3);
+        assert_eq!(outcome.summary.computed, 2);
+        assert_eq!(outcome.summary.skipped, 1);
+        assert_eq!(outcome.summary.failed, 0);
+        assert!(
+            outcome.summary.max_ms >= outcome.summary.avg_ms,
+            "average must not exceed the maximum"
+        );
+        assert!(
+            outcome.summary.max_ms >= 20,
+            "summary must carry real computed-track timings: {:?}",
+            outcome.summary
         );
     }
 }

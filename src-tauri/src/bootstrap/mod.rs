@@ -7,6 +7,7 @@ use harmony_ports::{
     AnalysisRepository, AudioOutputPort, BackupRepository, CollectionRepository, CueRepository,
     DiscoveryRepository, ExportRepository, FollowRepository, HttpClient, PlaylistRepository,
     SettingsRepository, SyncRepository, TagRepository, TraktorImportRepository,
+    WaveformQueueRepository,
 };
 use tauri::Manager;
 
@@ -26,10 +27,11 @@ use crate::services::export::ExportPorts;
 use crate::services::follow::FollowPorts;
 use crate::services::library::IntoLibraryPorts;
 use crate::services::{
-    discovery::n_transform::NsigSolverState, export::CheckpointService, AnalysisService,
-    AudioService, BackupService, CueService, DeviceService, DiagnosticsService, DiscoveryService,
-    ExportService, FileTagsService, FollowService, LibraryService, PlaylistService,
-    SettingsService, SyncService, TagService, TaggerService,
+    discovery::n_transform::NsigSolverState, export::CheckpointService,
+    waveform_worker::PeaksWorkerGate, AnalysisService, AudioService, BackupService, CueService,
+    DeviceService, DiagnosticsService, DiscoveryService, ExportService, FileTagsService,
+    FollowService, LibraryService, PlaylistService, SettingsService, SyncService, TagService,
+    TaggerService,
 };
 // Media session (Now Playing / hardware media keys) via souvlaki.
 use crate::services::MediaControlsService;
@@ -152,12 +154,12 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     // Composition root for analysis: one SQLite repository; the connection is kept only
     // as the bridge for legacy callers.
-    let analysis_repository: Arc<dyn AnalysisRepository> = Arc::new(
-        db::analysis_repo::SqliteAnalysisRepository::new(conn.clone()),
-    );
+    let analysis_repository = Arc::new(db::analysis_repo::SqliteAnalysisRepository::new(
+        conn.clone(),
+    ));
     let analysis_service = AnalysisService::new(
         AnalysisPorts {
-            repo: analysis_repository,
+            repo: analysis_repository.clone() as Arc<dyn AnalysisRepository>,
             legacy: Some(conn.clone()),
         },
         file_tags_service,
@@ -259,6 +261,8 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(device_service);
     app.manage(diagnostics_service);
     app.manage(analysis_service);
+    // Session-wide single-flight gate shared by import, scan and startup peaks workers.
+    app.manage(PeaksWorkerGate::new());
     app.manage(discovery_service);
     app.manage(follow_service);
     app.manage(tagger_service);
@@ -289,6 +293,22 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(ScanEnrichmentCache::new());
     app.manage(EnrichmentSkipIds::new());
     app.manage(AvatarCache::new());
+
+    // S7: resume unfinished peaks and artwork from the database in the background.
+    // Shares the session-wide gate with import/scan workers so it waits for and never
+    // duplicates an in-flight pass, and never delays the rest of bootstrap.
+    {
+        let gate = app.state::<PeaksWorkerGate>().inner().clone();
+        let analysis = app.state::<AnalysisService>().inner().clone();
+        let library = app.state::<LibraryService>().inner().clone();
+        crate::commands::library::spawn_startup_resume(
+            gate,
+            analysis_repository.clone() as Arc<dyn WaveformQueueRepository>,
+            analysis,
+            library,
+            app.handle().clone(),
+        );
+    }
 
     // Start device monitoring (USB device attach/detach)
     {

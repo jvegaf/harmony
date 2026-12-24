@@ -1,5 +1,37 @@
+import { writable } from 'svelte/store'
 import { computeTrackWaveforms } from '../api/analysis'
 import type { Track } from '../types'
+
+/**
+ * Track ids with a background peaks pass started and not yet ready.
+ * Consumed by pending-analysis indicators; cleared per track on ready and on batch finish.
+ */
+export const pendingWaveformIds = writable<Set<string>>(new Set())
+
+/** Register the ids of a started peaks pass (deduplicated, immutable Set update). */
+export function addPendingWaveformIds(ids: string[]): void {
+	if (ids.length === 0) return
+	pendingWaveformIds.update((current) => {
+		const next = new Set(current)
+		for (const id of ids) next.add(id)
+		return next
+	})
+}
+
+/** Clear one track's pending state when its peaks are ready. */
+export function removePendingWaveformId(trackId: string): void {
+	pendingWaveformIds.update((current) => {
+		if (!current.has(trackId)) return current
+		const next = new Set(current)
+		next.delete(trackId)
+		return next
+	})
+}
+
+/** Clear all remaining pending ids when a peaks pass finishes (skipped/failed tracks included). */
+export function clearPendingWaveformIds(): void {
+	pendingWaveformIds.set(new Set())
+}
 
 /** Calls the backend extraction command for a batch of track ids. */
 export type WaveformCompute = (trackIds: string[]) => Promise<Track[]>

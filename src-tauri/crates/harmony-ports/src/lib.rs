@@ -25,7 +25,7 @@ mod sync;
 mod tag;
 mod traktor_import;
 
-pub use analysis::AnalysisRepository;
+pub use analysis::{AnalysisRepository, WaveformQueueRepository};
 pub use artwork::ArtworkFilePort;
 pub use audio::{
     AudioCommand, AudioOutputPort, AudioResponse, DeviceEvent, DeviceLostInfo, PlaybackState,

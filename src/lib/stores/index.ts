@@ -7,6 +7,10 @@ export {
 	stopListening as stopArtworkProgressListening,
 } from './artworkProgress'
 export {
+	startListening as startWaveformProgressListening,
+	stopListening as stopWaveformProgressListening,
+} from './waveformProgress'
+export {
 	scanProgress,
 	startListening as startScanProgressListening,
 	stopListening as stopScanProgressListening,

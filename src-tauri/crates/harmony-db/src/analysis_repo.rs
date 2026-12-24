@@ -6,7 +6,7 @@
 use std::sync::{Arc, Mutex};
 
 use harmony_domain::{Tag, Track};
-use harmony_ports::{AnalysisRepository, PortError, Result};
+use harmony_ports::{AnalysisRepository, PortError, Result, WaveformQueueRepository};
 use rusqlite::{params, Connection};
 
 /// Adapts the app's shared SQLite connection to the analysis port.
@@ -229,6 +229,23 @@ impl AnalysisRepository for SqliteAnalysisRepository {
     }
 }
 
+impl WaveformQueueRepository for SqliteAnalysisRepository {
+    fn missing_waveform_ids(&self) -> Result<Vec<String>> {
+        let conn = self.lock()?;
+        // Same NULL/empty guard as `update_waveform`; the stable order makes repeated
+        // startup passes deterministic without loading any peak blobs.
+        let mut stmt = db(conn.prepare(
+            "SELECT id FROM tracks \
+             WHERE waveform_data IS NULL OR length(waveform_data) = 0 \
+             ORDER BY date_added, id",
+        ))?;
+        let ids = db(stmt.query_map([], |row| row.get::<_, String>(0)))?
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(dbe);
+        ids
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -243,12 +260,55 @@ mod tests {
     }
 
     fn insert_track(conn: &Connection, id: &str, waveform: Option<&[u8]>) {
+        insert_track_with_date(conn, id, waveform, "now");
+    }
+
+    fn insert_track_with_date(
+        conn: &Connection,
+        id: &str,
+        waveform: Option<&[u8]>,
+        date_added: &str,
+    ) {
         conn.execute(
             "INSERT INTO tracks (id, file_path, duration_ms, format, date_added, date_modified, bpm, key, waveform_data) \
-             VALUES (?1, ?2, 1000, 'mp3', 'now', 'now', 120.0, 'Am', ?3)",
-            params![id, format!("/music/{id}.mp3"), waveform],
+             VALUES (?1, ?2, 1000, 'mp3', ?3, ?3, 120.0, 'Am', ?4)",
+            params![id, format!("/music/{id}.mp3"), date_added, waveform],
         )
         .unwrap();
+    }
+
+    #[test]
+    fn missing_waveform_ids_returns_only_null_or_empty_rows_in_stable_order() {
+        let conn = Arc::new(Mutex::new(migrated_conn()));
+        let repo = SqliteAnalysisRepository::new(conn.clone());
+        assert!(repo.missing_waveform_ids().unwrap().is_empty());
+
+        {
+            let conn = conn.lock().unwrap();
+            insert_track_with_date(&conn, "t_null_late", None, "2024-02-01T00:00:00Z");
+            insert_track_with_date(&conn, "t_done", Some(&[1, 2, 3]), "2024-01-01T00:00:00Z");
+            insert_track_with_date(&conn, "t_empty", Some(&[]), "2024-01-02T00:00:00Z");
+            insert_track_with_date(&conn, "t_null_a", None, "2024-01-03T00:00:00Z");
+            insert_track_with_date(&conn, "t_null_b", None, "2024-01-03T00:00:00Z");
+        }
+
+        assert_eq!(
+            repo.missing_waveform_ids().unwrap(),
+            vec!["t_empty", "t_null_a", "t_null_b", "t_null_late"]
+        );
+
+        // A skipped row becomes eligible on the next startup once its peaks are cleared.
+        conn.lock()
+            .unwrap()
+            .execute(
+                "UPDATE tracks SET waveform_data = NULL WHERE id = 't_done'",
+                [],
+            )
+            .unwrap();
+        assert_eq!(
+            repo.missing_waveform_ids().unwrap(),
+            vec!["t_done", "t_empty", "t_null_a", "t_null_b", "t_null_late"]
+        );
     }
 
     #[test]

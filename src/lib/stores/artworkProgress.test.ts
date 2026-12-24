@@ -60,6 +60,21 @@ beforeEach(async () => {
 })
 
 describe('artworkProgress listening', () => {
+	it('marks started ids pending, clears each on ready and clears leftovers on finish', async () => {
+		const { pendingArtworkIds } = await import('$shared/stores/artwork')
+
+		emit('library-artwork-started', { track_ids: ['t1', 't2', 't1'] })
+		expect([...get(pendingArtworkIds)]).toEqual(['t1', 't2'])
+		expect(toast.info).not.toHaveBeenCalled()
+
+		emit('library-artwork-ready', { track_id: 't1', artwork_path: 'artwork/t1.webp' })
+		expect([...get(pendingArtworkIds)]).toEqual(['t2'])
+		expect(toast.info).not.toHaveBeenCalled()
+
+		emit('library-artwork-finished', { total: 2, extracted: 1, cleared: 0, failed: 1 })
+		expect([...get(pendingArtworkIds)]).toEqual([])
+	})
+
 	it('creates one persistent toast and refreshes it in place with progress', () => {
 		emit('library-artwork-progress', { current: 1, total: 3 })
 
@@ -126,18 +141,24 @@ describe('artworkProgress listening', () => {
 		expect(toast.info).toHaveBeenCalledTimes(2)
 	})
 
-	it('startListening is idempotent and stopListening releases both listeners', async () => {
+	it('startListening is idempotent and stopListening releases all four listeners', async () => {
 		const { listen } = await import('@tauri-apps/api/event')
-		expect(listen).toHaveBeenCalledTimes(2)
-
-		await artwork.startListening()
-		expect(listen).toHaveBeenCalledTimes(2)
-
-		artwork.stopListening()
-		expect(unlisten).toHaveBeenCalledTimes(2)
+		expect(listen).toHaveBeenCalledTimes(4)
+		expect([...listeners.keys()]).toEqual([
+			'library-artwork-started',
+			'library-artwork-ready',
+			'library-artwork-progress',
+			'library-artwork-finished',
+		])
 
 		await artwork.startListening()
 		expect(listen).toHaveBeenCalledTimes(4)
+
+		artwork.stopListening()
+		expect(unlisten).toHaveBeenCalledTimes(4)
+
+		await artwork.startListening()
+		expect(listen).toHaveBeenCalledTimes(8)
 	})
 })
 

@@ -1,5 +1,7 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
+use harmony_ports::WaveformQueueRepository;
 use tauri::{Emitter, State};
 
 use crate::error::{HarmonyError, Result};
@@ -7,17 +9,26 @@ use crate::models::{
     AppSettings, DuplicateResolution, DuplicateScanParams, DuplicateScanResult, FileMatchResult,
     ImportResult, ImportResultWithDuplicates, Track, TrackFilter, TrackMetadataPatch, TrackUpdate,
 };
-use crate::services::library::{process_pending_artwork, LibraryFolderScanResult, RescanResult};
-use crate::services::{LibraryService, SettingsService};
+use crate::services::library::{
+    process_pending_artwork_with_started, LibraryFolderScanResult, RescanResult,
+};
+use crate::services::waveform_worker::{
+    compute_peaks, emit_waveform_event, run_startup_resume, spawn_peaks_then_artwork,
+    spawn_peaks_worker, PeaksTrigger, PeaksWorkerGate,
+};
+use crate::services::{AnalysisService, LibraryService, SettingsService};
 
 #[tauri::command]
 pub async fn import_tracks(
     paths: Vec<String>,
     app: tauri::AppHandle,
     library: State<'_, LibraryService>,
+    analysis: State<'_, AnalysisService>,
+    peaks_gate: State<'_, PeaksWorkerGate>,
 ) -> Result<ImportResult> {
     let pathbufs: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
     let library = library.inner().clone();
+    let peaks_app = app.clone();
 
     // Hashing and SQLCipher writes are blocking: run the batch off the async runtime so
     // each progress event reaches the UI while the import is still running.
@@ -28,6 +39,14 @@ pub async fn import_tracks(
     })
     .await
     .map_err(|e| HarmonyError::InvalidOperation(format!("Import task failed: {e}")))??;
+
+    spawn_peaks_worker(
+        peaks_gate.inner().clone(),
+        analysis.inner().clone(),
+        peaks_app,
+        PeaksTrigger::Import,
+        result.tracks.iter().map(|track| track.id.clone()).collect(),
+    );
 
     Ok(result)
 }
@@ -188,9 +207,12 @@ pub async fn import_tracks_with_duplicates(
     paths: Vec<String>,
     app: tauri::AppHandle,
     library: State<'_, LibraryService>,
+    analysis: State<'_, AnalysisService>,
+    peaks_gate: State<'_, PeaksWorkerGate>,
 ) -> Result<ImportResultWithDuplicates> {
     let pathbufs: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
     let library = library.inner().clone();
+    let peaks_app = app.clone();
 
     let result = tauri::async_runtime::spawn_blocking(move || {
         library.import_tracks_with_duplicate_detection_and_progress(pathbufs, |progress| {
@@ -199,6 +221,14 @@ pub async fn import_tracks_with_duplicates(
     })
     .await
     .map_err(|e| HarmonyError::InvalidOperation(format!("Import task failed: {e}")))??;
+
+    spawn_peaks_worker(
+        peaks_gate.inner().clone(),
+        analysis.inner().clone(),
+        peaks_app,
+        PeaksTrigger::Import,
+        result.tracks.iter().map(|track| track.id.clone()).collect(),
+    );
 
     Ok(result)
 }
@@ -263,6 +293,8 @@ pub async fn set_music_library_folder(
 pub async fn scan_music_library_folder(
     app: tauri::AppHandle,
     library: State<'_, LibraryService>,
+    analysis: State<'_, AnalysisService>,
+    peaks_gate: State<'_, PeaksWorkerGate>,
 ) -> Result<LibraryFolderScanResult> {
     // The scan is fully synchronous (hashing + SQLCipher transactions), so it must run on
     // a blocking thread: running it on a tokio worker would stall the async runtime for
@@ -280,16 +312,25 @@ pub async fn scan_music_library_folder(
     .await
     .map_err(|e| HarmonyError::InvalidOperation(format!("Library scan task failed: {e}")))??;
 
-    // Artwork is deferred by the scan: start the worker without awaiting it so the
-    // command returns the scan result immediately.
-    spawn_artwork_worker(artwork_library, app_handle);
+    // Peaks take priority over artwork on the folder-scan path: queue the peaks pass
+    // first and spawn the deferred artwork worker only after it ends (even if peaks had
+    // no pending ids or errored). Neither worker blocks the command response.
+    spawn_peaks_then_artwork(
+        peaks_gate.inner().clone(),
+        analysis.inner().clone(),
+        app,
+        PeaksTrigger::Scan,
+        result.imported_track_ids.clone(),
+        move || spawn_artwork_worker(artwork_library, app_handle),
+    );
 
     Ok(result)
 }
 
 /// Fire-and-forget background pass that fills in artwork deferred by the folder scan.
 ///
-/// Emits `library-artwork-ready` per track and `library-artwork-progress` per processed
+/// Emits `library-artwork-started` with the pending ids before processing begins,
+/// `library-artwork-ready` per track and `library-artwork-progress` per processed
 /// row with snake_case keys (like `library-scan-progress`), then
 /// `library-artwork-finished` with the pass totals when anything was pending. Never
 /// awaited: the scan command already returned.
@@ -297,8 +338,15 @@ fn spawn_artwork_worker(library: LibraryService, app: tauri::AppHandle) {
     tauri::async_runtime::spawn_blocking(move || {
         let started = std::time::Instant::now();
         let progress_app = app.clone();
-        let outcome = process_pending_artwork(
+        let started_app = app.clone();
+        let outcome = process_pending_artwork_with_started(
             &library,
+            |track_ids| {
+                let _ = started_app.emit(
+                    "library-artwork-started",
+                    serde_json::json!({ "track_ids": track_ids }),
+                );
+            },
             |track_id, artwork_path| {
                 let _ = app.emit(
                     "library-artwork-ready",
@@ -340,6 +388,56 @@ fn spawn_artwork_worker(library: LibraryService, app: tauri::AppHandle) {
             }
             Err(e) => log::warn!("artwork worker failed: {e}"),
         }
+    });
+}
+
+/// Fire-and-forget startup resume (S7): finish peaks for tracks whose `waveform_data`
+/// is NULL/empty, then run the artwork worker for rows with `artwork_source = 'pending'`.
+///
+/// Runs entirely in the background so bootstrap is never delayed. The single-flight gate
+/// serializes this pass with any import/scan worker in the same session and the one-shot
+/// claim prevents duplicate startup workers. Injected callbacks keep the pipeline
+/// testable without a Tauri runtime.
+pub fn spawn_startup_resume(
+    gate: PeaksWorkerGate,
+    waveform_repo: Arc<dyn WaveformQueueRepository>,
+    analysis: AnalysisService,
+    library: LibraryService,
+    app: tauri::AppHandle,
+) {
+    if !gate.claim_startup_resume() {
+        return;
+    }
+    let artwork_library = library.clone();
+    let artwork_app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        run_startup_resume(
+            &gate,
+            move || {
+                let repo = waveform_repo.clone();
+                async move {
+                    tauri::async_runtime::spawn_blocking(move || repo.missing_waveform_ids())
+                        .await
+                        .map_err(|e| HarmonyError::InvalidOperation(e.to_string()))?
+                        .map_err(|e| HarmonyError::InvalidOperation(e.to_string()))
+                }
+            },
+            move || {
+                let library = library.clone();
+                async move {
+                    tauri::async_runtime::spawn_blocking(move || library.has_pending_artwork())
+                        .await
+                        .map_err(|e| HarmonyError::InvalidOperation(e.to_string()))?
+                        .map_err(|e| HarmonyError::InvalidOperation(e.to_string()))
+                }
+            },
+            move |ids, on_ready| {
+                compute_peaks(analysis.clone(), PeaksTrigger::Startup, ids, on_ready)
+            },
+            move |event| emit_waveform_event(&app, event),
+            move || spawn_artwork_worker(artwork_library, artwork_app),
+        )
+        .await;
     });
 }
 

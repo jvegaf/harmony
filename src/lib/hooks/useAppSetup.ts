@@ -22,6 +22,8 @@ import {
 	startScanProgressListening,
 	startArtworkProgressListening,
 	stopArtworkProgressListening,
+	startWaveformProgressListening,
+	stopWaveformProgressListening,
 } from '$lib/stores'
 import * as playbackQueue from '$shared/stores/playbackQueue'
 import { tagFilterMode } from '$shared/stores/ui'
@@ -289,6 +291,7 @@ export function createAppSetup(config: AppSetupConfig): AppSetupResult {
 
 		await exportStore.startListening()
 		await startScanProgressListening()
+		await startWaveformProgressListening()
 		await startArtworkProgressListening()
 
 		const cleanupApp = await useAppInitialization({
@@ -485,6 +488,7 @@ export function createAppSetup(config: AppSetupConfig): AppSetupResult {
 			playbackQueue.setLibraryPlayableFilter(null)
 			exportStore.stopListening()
 			stopArtworkProgressListening()
+			stopWaveformProgressListening()
 		}
 	}
 

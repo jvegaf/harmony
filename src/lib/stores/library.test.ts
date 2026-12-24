@@ -92,6 +92,44 @@ describe('libraryStore.updateTrackArtwork', () => {
 	})
 })
 
+describe('libraryStore.updateTrackWaveform', () => {
+	function waveTrack(id: string, waveformData: number[] | null = null): Track {
+		return { id, waveform_data: waveformData } as unknown as Track
+	}
+
+	beforeEach(() => {
+		libraryStore.reset()
+	})
+
+	it('patches one track waveform_data by id in tracks and playlistTracks', async () => {
+		libraryStore.addTracksToState([waveTrack('t1'), waveTrack('t2', [1, 2])])
+		playlistTracks.current = [waveTrack('t1'), waveTrack('t2', [1, 2])]
+		await libraryStore.loadPlaylistTracks('playlist-1')
+
+		libraryStore.updateTrackWaveform('t1', [10, 20, 30])
+
+		const state = get(libraryStore)
+		expect(state.tracks.map((t) => [t.id, t.waveform_data])).toEqual([
+			['t1', [10, 20, 30]],
+			['t2', [1, 2]],
+		])
+		expect(state.playlistTracks.map((t) => [t.id, t.waveform_data])).toEqual([
+			['t1', [10, 20, 30]],
+			['t2', [1, 2]],
+		])
+	})
+
+	it('leaves state unchanged for an unknown track id', () => {
+		libraryStore.addTracksToState([waveTrack('t1')])
+
+		libraryStore.updateTrackWaveform('missing', [10, 20])
+
+		const state = get(libraryStore)
+		expect(state.tracks.map((t) => [t.id, t.waveform_data])).toEqual([['t1', null]])
+		expect(state.playlistTracks).toEqual([])
+	})
+})
+
 describe('libraryStore.deleteTracks', () => {
 	beforeEach(() => {
 		libraryStore.reset()

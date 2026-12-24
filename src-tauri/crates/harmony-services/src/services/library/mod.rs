@@ -36,7 +36,7 @@ use crate::models::{
 };
 use crate::services::file_tags::FileTagsService;
 
-pub use artwork_worker::process_pending_artwork;
+pub use artwork_worker::{process_pending_artwork, process_pending_artwork_with_started};
 
 /// Single source of truth for the audio file extensions the backend accepts when
 /// importing or validating a track. The extension is always lowercased before it is
