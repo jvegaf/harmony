@@ -21,7 +21,7 @@ pub mod traktor_import;
 pub mod ui_zoom;
 pub mod watch_gate;
 
-pub use analysis::AnalysisService;
+pub use analysis::{AnalysisService, PeaksWorkerOutcome, PeaksWorkerSummary};
 pub use artwork::ArtworkService;
 pub use cue::CueService;
 pub use export::ExportService;

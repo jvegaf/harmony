@@ -569,6 +569,23 @@ impl WaveformBatchSummary {
     }
 }
 
+/// Counts for one ids-driven peaks worker pass.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct PeaksWorkerSummary {
+    pub requested: usize,
+    pub computed: usize,
+    pub skipped: usize,
+    pub failed: usize,
+}
+
+/// Outcome of one ids-driven peaks worker pass: batch counts plus the tracks whose
+/// peaks were computed, in requested order.
+#[derive(Debug, Default)]
+pub struct PeaksWorkerOutcome {
+    pub summary: PeaksWorkerSummary,
+    pub computed_tracks: Vec<Track>,
+}
+
 /// One track's batch contribution: the track to return (if any) and its metrics.
 struct WaveformTrackOutcome {
     track: Option<Track>,
@@ -1339,15 +1356,20 @@ impl AnalysisService {
         self.get_track(track_id)
     }
 
-    /// Compute shallow waveform peaks for the requested tracks concurrently.
+    /// Shared ids-driven extraction loop for the on-demand and worker entry points.
     ///
-    /// Every decode still takes a shared worker slot, so parallelism is bounded by the
-    /// same semaphore as BPM/key analysis. Results keep the requested order: tracks that
-    /// already carry waveform data are returned untouched (never recomputed), missing or
-    /// undecodable tracks are logged and omitted, and every other track is decoded
-    /// without BPM/key DSP and its peaks persisted. A summary line records the batch
-    /// counts and timings.
-    pub async fn compute_track_waveforms(&self, track_ids: Vec<String>) -> Result<Vec<Track>> {
+    /// Only the given ids are looked up; the JoinSet window and the shared analysis
+    /// semaphore bound concurrency. `on_computed` runs in the parent task as each
+    /// computed track finishes (completion order), before the batch is complete, so
+    /// callers can announce results incrementally without depending on Tauri.
+    async fn compute_waveforms_with<F>(
+        &self,
+        track_ids: Vec<String>,
+        on_computed: F,
+    ) -> Result<(WaveformBatchSummary, Vec<Option<WaveformTrackOutcome>>)>
+    where
+        F: Fn(&Track) + Send,
+    {
         let started = Instant::now();
         let requested = track_ids.len();
         let concurrency = analysis_worker_limit().min(requested);
@@ -1376,6 +1398,11 @@ impl AnalysisService {
             match joined {
                 Ok((index, outcome)) => {
                     log::info!("{}", outcome.metrics.line());
+                    if outcome.metrics.status == WaveformStatus::Computed {
+                        if let Some(track) = outcome.track.as_ref() {
+                            on_computed(track);
+                        }
+                    }
                     summary.record(&outcome.metrics);
                     outcomes[index] = Some(outcome);
                 }
@@ -1396,11 +1423,59 @@ impl AnalysisService {
         summary.total = started.elapsed();
         log::info!("{}", summary.line());
 
+        Ok((summary, outcomes))
+    }
+
+    /// Compute shallow waveform peaks for the requested tracks concurrently.
+    ///
+    /// Every decode still takes a shared worker slot, so parallelism is bounded by the
+    /// same semaphore as BPM/key analysis. Results keep the requested order: tracks that
+    /// already carry waveform data are returned untouched (never recomputed), missing or
+    /// undecodable tracks are logged and omitted, and every other track is decoded
+    /// without BPM/key DSP and its peaks persisted. A summary line records the batch
+    /// counts and timings.
+    pub async fn compute_track_waveforms(&self, track_ids: Vec<String>) -> Result<Vec<Track>> {
+        let (_, outcomes) = self.compute_waveforms_with(track_ids, |_| {}).await?;
         Ok(outcomes
             .into_iter()
             .flatten()
             .filter_map(|outcome| outcome.track)
             .collect())
+    }
+
+    /// Ids-driven background peaks worker: extract shallow peaks for the given track
+    /// ids that still lack non-empty `waveform_data`, without scanning the library.
+    ///
+    /// Reuses the exact shallow extraction, skip guard, streaming accumulator and shared
+    /// `analysis_worker_limit()` semaphore used by [`Self::compute_track_waveforms`];
+    /// cloning this service shares the same slot pool. Tracks that already carry peaks
+    /// are counted as skipped without decoding, per-track failures are counted without
+    /// aborting the batch, and `on_ready` is called with each computed track as it
+    /// finishes so the caller can emit UI events incrementally (no Tauri dependency).
+    pub async fn compute_peaks_for_ids<F>(
+        &self,
+        track_ids: Vec<String>,
+        on_ready: F,
+    ) -> Result<PeaksWorkerOutcome>
+    where
+        F: Fn(&Track) + Send,
+    {
+        let (summary, outcomes) = self.compute_waveforms_with(track_ids, on_ready).await?;
+        let computed_tracks = outcomes
+            .into_iter()
+            .flatten()
+            .filter(|outcome| outcome.metrics.status == WaveformStatus::Computed)
+            .filter_map(|outcome| outcome.track)
+            .collect();
+        Ok(PeaksWorkerOutcome {
+            summary: PeaksWorkerSummary {
+                requested: summary.requested,
+                computed: summary.computed,
+                skipped: summary.skipped,
+                failed: summary.failed,
+            },
+            computed_tracks,
+        })
     }
 
     /// One track's waveform extraction: bounded by the shared worker semaphore, decoded
@@ -2270,6 +2345,7 @@ mod fake_tests {
         analysis: Mutex<HashMap<String, (f64, String)>>,
         tags: Mutex<Vec<(String, Tag)>>,
         updates: Mutex<Vec<AnalysisUpdate>>,
+        lookups: Mutex<Vec<String>>,
         keys: Mutex<Vec<(String, String)>>,
         updated_keys: Mutex<Vec<(String, String)>>,
         waveforms: Mutex<HashMap<String, Vec<u8>>>,
@@ -2287,6 +2363,7 @@ mod fake_tests {
         }
 
         fn track(&self, id: &str) -> harmony_ports::Result<Track> {
+            self.lookups.lock().unwrap().push(id.to_string());
             if self.missing_ids.lock().unwrap().contains(id) {
                 return Err(harmony_ports::PortError::TrackNotFound(id.to_string()));
             }
@@ -2643,6 +2720,163 @@ mod fake_tests {
             service.slots.available_permits(),
             permits_before,
             "every decode must release its slot"
+        );
+    }
+
+    /// The ids-driven worker only touches the requested tracks: missing peaks are
+    /// decoded and persisted, already-populated ids are skipped without decoding,
+    /// failures are counted without aborting the batch, and each computed track is
+    /// announced through the callback as it completes.
+    #[tokio::test]
+    async fn peaks_worker_extracts_only_requested_missing_ids_and_reports_counts() {
+        let dir = tempfile::tempdir().unwrap();
+        let loud = write_test_wav_named(dir.path(), "loud.wav", &[i16::MAX; 4000], 44_100);
+        let quiet = write_test_wav_named(dir.path(), "quiet.wav", &[0i16; 4000], 44_100);
+        let outside = write_test_wav_named(dir.path(), "outside.wav", &[i16::MAX; 4000], 44_100);
+        let missing_file = dir.path().join("gone.wav");
+
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        {
+            let mut paths = repo.paths.lock().unwrap();
+            paths.insert("loud".into(), loud.to_string_lossy().into_owned());
+            paths.insert("quiet".into(), quiet.to_string_lossy().into_owned());
+            paths.insert("skip".into(), missing_file.to_string_lossy().into_owned());
+            paths.insert(
+                "missing_file".into(),
+                missing_file.to_string_lossy().into_owned(),
+            );
+            paths.insert("outside".into(), outside.to_string_lossy().into_owned());
+        }
+        repo.waveforms
+            .lock()
+            .unwrap()
+            .insert("skip".into(), vec![7, 7, 7]);
+        let (service, repo) = service(repo);
+        let permits_before = service.slots.available_permits();
+
+        let seen = Mutex::new(Vec::new());
+        let outcome = service
+            .compute_peaks_for_ids(
+                vec![
+                    "loud".into(),
+                    "skip".into(),
+                    "missing_file".into(),
+                    "quiet".into(),
+                ],
+                |track| {
+                    seen.lock()
+                        .unwrap()
+                        .push((track.id.clone(), track.waveform_data.clone()));
+                },
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(
+            outcome.summary,
+            PeaksWorkerSummary {
+                requested: 4,
+                computed: 2,
+                skipped: 1,
+                failed: 1,
+            }
+        );
+        let ids: Vec<&str> = outcome
+            .computed_tracks
+            .iter()
+            .map(|track| track.id.as_str())
+            .collect();
+        assert_eq!(ids, ["loud", "quiet"]);
+        assert_eq!(
+            outcome.computed_tracks[0].waveform_data.as_deref(),
+            Some(&[255u8; WAVEFORM_BUCKET_COUNT][..])
+        );
+        assert_eq!(
+            outcome.computed_tracks[1].waveform_data.as_deref(),
+            Some(&[0u8; WAVEFORM_BUCKET_COUNT][..])
+        );
+
+        let mut seen = seen.into_inner().unwrap();
+        seen.sort();
+        assert_eq!(
+            seen,
+            vec![
+                ("loud".to_string(), Some(vec![255u8; WAVEFORM_BUCKET_COUNT])),
+                ("quiet".to_string(), Some(vec![0u8; WAVEFORM_BUCKET_COUNT])),
+            ],
+            "only computed tracks are announced through the callback"
+        );
+
+        let mut written: Vec<String> = repo
+            .waveform_updates
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(id, _)| id.clone())
+            .collect();
+        written.sort();
+        assert_eq!(written, ["loud", "quiet"]);
+        // "skip" had a missing file: counting it as skipped proves no decode ran.
+        assert_eq!(
+            repo.waveforms.lock().unwrap().get("skip"),
+            Some(&vec![7, 7, 7])
+        );
+        assert!(!repo.waveforms.lock().unwrap().contains_key("outside"));
+        let mut lookups = repo.lookups.lock().unwrap().clone();
+        lookups.sort();
+        assert_eq!(
+            lookups,
+            ["loud", "missing_file", "quiet", "skip"],
+            "only the requested ids are ever looked up"
+        );
+        assert_eq!(service.slots.available_permits(), permits_before);
+    }
+
+    /// The worker shares the AnalysisService slot pool (including across clones) and
+    /// therefore cannot decode until the shared permits are released.
+    #[tokio::test]
+    async fn peaks_worker_shares_the_analysis_semaphore() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_test_wav_named(dir.path(), "t.wav", &[i16::MAX; 4000], 44_100);
+        let repo = Arc::new(FakeAnalysisRepo::default());
+        for id in ["a", "b", "c"] {
+            repo.paths
+                .lock()
+                .unwrap()
+                .insert(id.into(), path.to_string_lossy().into_owned());
+        }
+        let (service, _) = service(repo);
+        let clone = service.clone();
+        let permits: Vec<_> = (0..analysis_worker_limit())
+            .map(|_| service.slots.clone().try_acquire_owned().unwrap())
+            .collect();
+        assert_eq!(service.slots.available_permits(), 0);
+
+        let mut worker = tokio::spawn(async move {
+            clone
+                .compute_peaks_for_ids(vec!["a".into(), "b".into(), "c".into()], |_| {})
+                .await
+        });
+
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), &mut worker)
+                .await
+                .is_err(),
+            "cloned service worker must wait on the shared semaphore"
+        );
+
+        drop(permits);
+        let outcome = tokio::time::timeout(Duration::from_secs(5), worker)
+            .await
+            .expect("worker finishes once slots are released")
+            .unwrap()
+            .unwrap();
+        assert_eq!(outcome.summary.computed, 3);
+        assert_eq!(outcome.summary.failed, 0);
+        assert_eq!(
+            service.slots.available_permits(),
+            analysis_worker_limit(),
+            "every decode must release its shared slot"
         );
     }
 }
