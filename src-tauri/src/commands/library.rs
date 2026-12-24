@@ -8,16 +8,22 @@ use crate::models::{
     ImportResult, ImportResultWithDuplicates, Track, TrackFilter, TrackMetadataPatch, TrackUpdate,
 };
 use crate::services::library::{process_pending_artwork, LibraryFolderScanResult, RescanResult};
-use crate::services::{LibraryService, SettingsService};
+use crate::services::waveform_worker::{
+    spawn_peaks_then_artwork, spawn_peaks_worker, PeaksTrigger, PeaksWorkerGate,
+};
+use crate::services::{AnalysisService, LibraryService, SettingsService};
 
 #[tauri::command]
 pub async fn import_tracks(
     paths: Vec<String>,
     app: tauri::AppHandle,
     library: State<'_, LibraryService>,
+    analysis: State<'_, AnalysisService>,
+    peaks_gate: State<'_, PeaksWorkerGate>,
 ) -> Result<ImportResult> {
     let pathbufs: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
     let library = library.inner().clone();
+    let peaks_app = app.clone();
 
     // Hashing and SQLCipher writes are blocking: run the batch off the async runtime so
     // each progress event reaches the UI while the import is still running.
@@ -28,6 +34,14 @@ pub async fn import_tracks(
     })
     .await
     .map_err(|e| HarmonyError::InvalidOperation(format!("Import task failed: {e}")))??;
+
+    spawn_peaks_worker(
+        peaks_gate.inner().clone(),
+        analysis.inner().clone(),
+        peaks_app,
+        PeaksTrigger::Import,
+        result.tracks.iter().map(|track| track.id.clone()).collect(),
+    );
 
     Ok(result)
 }
@@ -188,9 +202,12 @@ pub async fn import_tracks_with_duplicates(
     paths: Vec<String>,
     app: tauri::AppHandle,
     library: State<'_, LibraryService>,
+    analysis: State<'_, AnalysisService>,
+    peaks_gate: State<'_, PeaksWorkerGate>,
 ) -> Result<ImportResultWithDuplicates> {
     let pathbufs: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
     let library = library.inner().clone();
+    let peaks_app = app.clone();
 
     let result = tauri::async_runtime::spawn_blocking(move || {
         library.import_tracks_with_duplicate_detection_and_progress(pathbufs, |progress| {
@@ -199,6 +216,14 @@ pub async fn import_tracks_with_duplicates(
     })
     .await
     .map_err(|e| HarmonyError::InvalidOperation(format!("Import task failed: {e}")))??;
+
+    spawn_peaks_worker(
+        peaks_gate.inner().clone(),
+        analysis.inner().clone(),
+        peaks_app,
+        PeaksTrigger::Import,
+        result.tracks.iter().map(|track| track.id.clone()).collect(),
+    );
 
     Ok(result)
 }
@@ -263,6 +288,8 @@ pub async fn set_music_library_folder(
 pub async fn scan_music_library_folder(
     app: tauri::AppHandle,
     library: State<'_, LibraryService>,
+    analysis: State<'_, AnalysisService>,
+    peaks_gate: State<'_, PeaksWorkerGate>,
 ) -> Result<LibraryFolderScanResult> {
     // The scan is fully synchronous (hashing + SQLCipher transactions), so it must run on
     // a blocking thread: running it on a tokio worker would stall the async runtime for
@@ -280,9 +307,17 @@ pub async fn scan_music_library_folder(
     .await
     .map_err(|e| HarmonyError::InvalidOperation(format!("Library scan task failed: {e}")))??;
 
-    // Artwork is deferred by the scan: start the worker without awaiting it so the
-    // command returns the scan result immediately.
-    spawn_artwork_worker(artwork_library, app_handle);
+    // Peaks take priority over artwork on the folder-scan path: queue the peaks pass
+    // first and spawn the deferred artwork worker only after it ends (even if peaks had
+    // no pending ids or errored). Neither worker blocks the command response.
+    spawn_peaks_then_artwork(
+        peaks_gate.inner().clone(),
+        analysis.inner().clone(),
+        app,
+        PeaksTrigger::Scan,
+        result.imported_track_ids.clone(),
+        move || spawn_artwork_worker(artwork_library, app_handle),
+    );
 
     Ok(result)
 }

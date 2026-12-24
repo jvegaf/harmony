@@ -22,6 +22,8 @@ pub use harmony_services::services::traktor;
 pub use harmony_services::services::traktor_import;
 pub use harmony_services::services::ui_zoom;
 
+pub mod waveform_worker;
+
 pub use analysis::AnalysisService;
 pub use audio::AudioService;
 pub use backup::BackupService;

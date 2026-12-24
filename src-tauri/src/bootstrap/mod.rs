@@ -26,10 +26,11 @@ use crate::services::export::ExportPorts;
 use crate::services::follow::FollowPorts;
 use crate::services::library::IntoLibraryPorts;
 use crate::services::{
-    discovery::n_transform::NsigSolverState, export::CheckpointService, AnalysisService,
-    AudioService, BackupService, CueService, DeviceService, DiagnosticsService, DiscoveryService,
-    ExportService, FileTagsService, FollowService, LibraryService, PlaylistService,
-    SettingsService, SyncService, TagService, TaggerService,
+    discovery::n_transform::NsigSolverState, export::CheckpointService,
+    waveform_worker::PeaksWorkerGate, AnalysisService, AudioService, BackupService, CueService,
+    DeviceService, DiagnosticsService, DiscoveryService, ExportService, FileTagsService,
+    FollowService, LibraryService, PlaylistService, SettingsService, SyncService, TagService,
+    TaggerService,
 };
 // Media session (Now Playing / hardware media keys) via souvlaki.
 use crate::services::MediaControlsService;
@@ -259,6 +260,8 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(device_service);
     app.manage(diagnostics_service);
     app.manage(analysis_service);
+    // Session-wide single-flight gate shared by import, scan and startup peaks workers.
+    app.manage(PeaksWorkerGate::new());
     app.manage(discovery_service);
     app.manage(follow_service);
     app.manage(tagger_service);
