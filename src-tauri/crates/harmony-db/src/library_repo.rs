@@ -334,9 +334,9 @@ impl TrackQueryRepository for SqliteLibraryRepository {
 
     fn distinct_genres(&self) -> Result<Vec<String>> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
-        let mut stmt = db(conn.prepare(
-            "SELECT genre FROM tracks WHERE genre IS NOT NULL AND TRIM(genre) <> ''",
-        ))?;
+        let mut stmt = db(
+            conn.prepare("SELECT genre FROM tracks WHERE genre IS NOT NULL AND TRIM(genre) <> ''")
+        )?;
         let rows = db(stmt.query_map([], |row| row.get::<_, String>(0)))?
             .collect::<std::result::Result<Vec<_>, _>>()
             .map_err(dbe)?;
@@ -353,7 +353,11 @@ impl TrackQueryRepository for SqliteLibraryRepository {
 /// Sort case-insensitively and collapse case variants to one stable representative,
 /// breaking ties on the raw string so the chosen casing does not depend on row order.
 fn dedupe_genres(mut genres: Vec<String>) -> Vec<String> {
-    genres.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b)));
+    genres.sort_by(|a, b| {
+        a.to_lowercase()
+            .cmp(&b.to_lowercase())
+            .then_with(|| a.cmp(b))
+    });
     genres.dedup_by(|a, b| a.to_lowercase() == b.to_lowercase());
     genres
 }

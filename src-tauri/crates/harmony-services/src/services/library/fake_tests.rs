@@ -112,7 +112,11 @@ impl TrackQueryRepository for FakeQuery {
             .filter(|genre| !genre.is_empty())
             .map(str::to_string)
             .collect();
-        genres.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b)));
+        genres.sort_by(|a, b| {
+            a.to_lowercase()
+                .cmp(&b.to_lowercase())
+                .then_with(|| a.cmp(b))
+        });
         genres.dedup_by(|a, b| a.to_lowercase() == b.to_lowercase());
         Ok(genres)
     }
