@@ -130,12 +130,7 @@
 		</svg>
 	{:else if isPending}
 		<div data-waveform-spinner aria-busy="true" class="pointer-events-none flex h-5 w-full items-center justify-center">
-			<svg
-				class="h-3 w-3 animate-spin text-text-tertiary"
-				viewBox="0 0 24 24"
-				fill="none"
-				aria-hidden="true"
-			>
+			<svg class="h-3 w-3 animate-spin text-text-tertiary" viewBox="0 0 24 24" fill="none" aria-hidden="true">
 				<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="3" />
 				<path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
 			</svg>

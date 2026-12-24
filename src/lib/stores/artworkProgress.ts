@@ -2,11 +2,7 @@ import { writable, get } from 'svelte/store'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { translate } from '$shared/i18n'
 import { toastStore } from '$shared/stores/toast'
-import {
-	addPendingArtworkIds,
-	clearPendingArtworkIds,
-	removePendingArtworkId,
-} from '$shared/stores/artwork'
+import { addPendingArtworkIds, clearPendingArtworkIds, removePendingArtworkId } from '$shared/stores/artwork'
 import type { LibraryArtworkReady, LibraryArtworkStarted } from '$shared/types'
 import { libraryStore } from './library'
 
