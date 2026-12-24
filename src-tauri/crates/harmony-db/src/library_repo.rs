@@ -331,6 +331,31 @@ impl TrackQueryRepository for SqliteLibraryRepository {
         .map_err(dbe);
         rows
     }
+
+    fn distinct_genres(&self) -> Result<Vec<String>> {
+        let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
+        let mut stmt = db(conn.prepare(
+            "SELECT genre FROM tracks WHERE genre IS NOT NULL AND TRIM(genre) <> ''",
+        ))?;
+        let rows = db(stmt.query_map([], |row| row.get::<_, String>(0)))?
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(dbe)?;
+        // SQLite's TRIM removes spaces only; str::trim also drops tabs/newlines.
+        let trimmed: Vec<String> = rows
+            .into_iter()
+            .map(|genre| genre.trim().to_string())
+            .filter(|genre| !genre.is_empty())
+            .collect();
+        Ok(dedupe_genres(trimmed))
+    }
+}
+
+/// Sort case-insensitively and collapse case variants to one stable representative,
+/// breaking ties on the raw string so the chosen casing does not depend on row order.
+fn dedupe_genres(mut genres: Vec<String>) -> Vec<String> {
+    genres.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b)));
+    genres.dedup_by(|a, b| a.to_lowercase() == b.to_lowercase());
+    genres
 }
 
 /// Shared lookup for hash/path reads, including the tag attachment the service used to
@@ -870,5 +895,52 @@ impl RootRepository for SqliteLibraryRepository {
     fn assign(&self, canonical_path: &str) -> Result<(Option<String>, Option<String>)> {
         let conn = self.conn.lock().map_err(|_| PortError::LockPoisoned)?;
         assign_on(&conn, canonical_path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::run_migrations;
+
+    fn repo_with_genres(genres: &[Option<&str>]) -> SqliteLibraryRepository {
+        let conn = Connection::open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        for (i, genre) in genres.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO tracks (id, file_path, duration_ms, date_added, date_modified, genre) \
+                 VALUES (?1, ?2, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', ?3)",
+                rusqlite::params![format!("t{i}"), format!("/music/t{i}.mp3"), *genre],
+            )
+            .unwrap();
+        }
+        SqliteLibraryRepository::new(Arc::new(Mutex::new(conn)))
+    }
+
+    #[test]
+    fn distinct_genres_trims_ignores_empty_and_dedupes_case_insensitively_in_order() {
+        let repo = repo_with_genres(&[
+            Some("Techno"),
+            Some("  House  "),
+            None,
+            Some(""),
+            Some("   "),
+            Some("\t\n"),
+            Some(" techno "),
+            Some("house"),
+            Some("Ambient"),
+            Some("  drum & bass  "),
+        ]);
+
+        let genres = repo.distinct_genres().unwrap();
+
+        assert_eq!(genres, ["Ambient", "drum & bass", "House", "Techno"]);
+    }
+
+    #[test]
+    fn distinct_genres_returns_empty_when_no_track_has_a_usable_genre() {
+        let repo = repo_with_genres(&[None, Some(""), Some("   ")]);
+
+        assert!(repo.distinct_genres().unwrap().is_empty());
     }
 }

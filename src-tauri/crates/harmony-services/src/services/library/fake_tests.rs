@@ -101,6 +101,21 @@ impl TrackQueryRepository for FakeQuery {
     fn playlist_memberships(&self, _id: &str) -> Result<Vec<PlaylistMembership>> {
         Ok(Vec::new())
     }
+
+    fn distinct_genres(&self) -> Result<Vec<String>> {
+        let mut genres: Vec<String> = self
+            .tracks
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|track| track.genre.as_deref().map(str::trim))
+            .filter(|genre| !genre.is_empty())
+            .map(str::to_string)
+            .collect();
+        genres.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b)));
+        genres.dedup_by(|a, b| a.to_lowercase() == b.to_lowercase());
+        Ok(genres)
+    }
 }
 
 #[derive(Clone)]

@@ -9,6 +9,11 @@ impl LibraryService {
         Ok(self.tracks.get_track(id)?)
     }
 
+    /// Distinct non-empty genres across the whole library for autocomplete suggestions.
+    pub fn distinct_genres(&self) -> Result<Vec<String>> {
+        Ok(self.tracks.distinct_genres()?)
+    }
+
     /// Find an existing track by its file hash.
     pub fn find_track_by_hash(&self, file_hash: &str) -> Result<Option<Track>> {
         Ok(self.tracks.find_by_hash(file_hash)?)
@@ -64,6 +69,21 @@ mod tests {
             color: Some("#222222".to_string()),
             sort_order: 92,
         }
+    }
+
+    #[test]
+    fn distinct_genres_delegates_to_the_whole_library_query() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = test_utils::make_memory_db();
+        let mut track = test_utils::sentinel_track();
+        track.genre = Some("  Techno ".to_string());
+        test_utils::insert_sentinel_track(&conn, &track);
+        let mut other = test_utils::fixture_track("other-track", "Other", "other-hash");
+        other.genre = Some("techno".to_string());
+        test_utils::insert_sentinel_track(&conn, &other);
+        let library = library(conn, dir.path());
+
+        assert_eq!(library.distinct_genres().unwrap(), ["Techno"]);
     }
 
     #[test]
