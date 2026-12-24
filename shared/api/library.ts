@@ -34,6 +34,11 @@ export async function getTrack(id: string): Promise<Track> {
 	return invoke<Track>('get_track', { id })
 }
 
+/** Distinct non-empty genres from the whole library, sorted alphabetically. */
+export async function getDistinctGenres(): Promise<string[]> {
+	return invoke<string[]>('get_distinct_genres')
+}
+
 /**
  * Update track metadata
  */

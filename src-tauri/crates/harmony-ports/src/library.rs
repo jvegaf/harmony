@@ -99,6 +99,9 @@ pub trait TrackQueryRepository: Send + Sync {
     fn fetch_tags(&self, tracks: Vec<Track>) -> Result<Vec<Track>>;
     fn file_locations(&self, ids: &[String]) -> Result<Vec<FileLocation>>;
     fn playlist_memberships(&self, id: &str) -> Result<Vec<PlaylistMembership>>;
+    /// Distinct non-empty genres across the whole library, trimmed and sorted
+    /// case-insensitively with one stable representative per case-insensitive group.
+    fn distinct_genres(&self) -> Result<Vec<String>>;
 }
 
 /// Write side of the track store. Every method keeps the ordering and error text of the

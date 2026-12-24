@@ -33,6 +33,10 @@ interface LibraryState {
 	selectedPlaylistId: string | null
 	musicLibraryFolder: string | null
 	choosingMusicFolder: boolean
+	/** Cached whole-library distinct genres for autocomplete suggestions (S4). */
+	genres: string[]
+	/** Invalidated whenever the library track list changes; refreshed by ensureGenres(). */
+	genresStale: boolean
 }
 
 const initialState: LibraryState = {
@@ -48,6 +52,8 @@ const initialState: LibraryState = {
 	selectedPlaylistId: null,
 	musicLibraryFolder: null,
 	choosingMusicFolder: false,
+	genres: [],
+	genresStale: true,
 }
 
 export type ImportedTracksCallback = (tracks: Track[]) => void
@@ -69,6 +75,27 @@ function toErrorMessage(error: unknown): string {
 /** Tracks whose genre tag is absent or blank — the ones to offer the tag finder for. */
 export function tracksMissingGenre(tracks: Track[]): Track[] {
 	return tracks.filter((track) => !track.genre || track.genre.trim().length === 0)
+}
+
+/** Mirror the backend's case-insensitive dedupe and deterministic alphabetical order. */
+function normalizeGenres(genres: string[]): string[] {
+	const seen = new Set<string>()
+	return genres
+		.map((genre) => genre.trim())
+		.filter((genre) => genre.length > 0)
+		.sort((a, b) => {
+			const lowerA = a.toLowerCase()
+			const lowerB = b.toLowerCase()
+			if (lowerA < lowerB) return -1
+			if (lowerA > lowerB) return 1
+			return a < b ? -1 : a > b ? 1 : 0
+		})
+		.filter((genre) => {
+			const key = genre.toLowerCase()
+			if (seen.has(key)) return false
+			seen.add(key)
+			return true
+		})
 }
 
 // =============================================================================
@@ -102,6 +129,7 @@ function createLibraryStore() {
 					tracks,
 					loading: false,
 					filter: filter ?? {},
+					genresStale: true,
 				}))
 			} catch (error) {
 				const errorMessage = error instanceof Error ? error.message : 'Failed to load tracks'
@@ -132,9 +160,28 @@ function createLibraryStore() {
 
 			try {
 				const refreshed = await libraryApi.getTracks(filter)
-				update((state) => ({ ...state, tracks: refreshed }))
+				update((state) => ({ ...state, tracks: refreshed, genresStale: true }))
 			} catch (error) {
 				console.error('Failed to refresh library after artwork pass:', error)
+			}
+		},
+
+		/**
+		 * Return cached whole-library distinct genres, refreshing them once after any
+		 * library change. Failures degrade to an empty suggestion list.
+		 */
+		async ensureGenres(): Promise<string[]> {
+			const { genres, genresStale } = get(libraryStore)
+			if (!genresStale) return genres
+
+			try {
+				const normalized = normalizeGenres(await libraryApi.getDistinctGenres())
+				update((state) => ({ ...state, genres: normalized, genresStale: false }))
+				return normalized
+			} catch (error) {
+				console.error('Failed to load distinct genres:', error)
+				update((state) => ({ ...state, genres: [] }))
+				return []
 			}
 		},
 
@@ -153,6 +200,7 @@ function createLibraryStore() {
 					update((state) => ({
 						...state,
 						tracks: [...result.tracks, ...state.tracks],
+						genresStale: true,
 					}))
 
 					// Auto-analyze imported tracks if enabled
@@ -326,6 +374,7 @@ function createLibraryStore() {
 					...state,
 					tracks: state.tracks.filter((t) => !ids.includes(t.id)),
 					playlistTracks: state.playlistTracks.filter((t) => !ids.includes(t.id)),
+					genresStale: true,
 				}))
 				return true
 			} catch (error) {
@@ -494,6 +543,7 @@ function createLibraryStore() {
 			update((state) => ({
 				...state,
 				tracks: [...tracks, ...state.tracks],
+				genresStale: true,
 			}))
 		},
 
@@ -506,6 +556,7 @@ function createLibraryStore() {
 				...state,
 				tracks: state.tracks.map((t) => updateMap.get(t.id) ?? t),
 				playlistTracks: state.playlistTracks.map((t) => updateMap.get(t.id) ?? t),
+				genresStale: true,
 			}))
 		},
 
@@ -542,6 +593,7 @@ function createLibraryStore() {
 				...state,
 				tracks: state.tracks.filter((t) => !idSet.has(t.id)),
 				playlistTracks: state.playlistTracks.filter((t) => !idSet.has(t.id)),
+				genresStale: true,
 			}))
 		},
 

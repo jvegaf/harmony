@@ -10,6 +10,7 @@ const getMusicLibraryFolderApi = vi.hoisted(() => vi.fn())
 const setMusicLibraryFolderApi = vi.hoisted(() => vi.fn())
 const scanMusicLibraryFolderApi = vi.hoisted(() => vi.fn())
 const getTracksApi = vi.hoisted(() => vi.fn(async () => [] as Track[]))
+const getDistinctGenresApi = vi.hoisted(() => vi.fn(async () => [] as string[]))
 const importTracksWithDuplicatesApi = vi.hoisted(() => vi.fn())
 const setSettingApi = vi.hoisted(() => vi.fn(async () => {}))
 const getSettingsApi = vi.hoisted(() => vi.fn())
@@ -40,6 +41,7 @@ vi.mock('$shared/api/library', () => ({
 	setMusicLibraryFolder: setMusicLibraryFolderApi,
 	scanMusicLibraryFolder: scanMusicLibraryFolderApi,
 	getTracks: getTracksApi,
+	getDistinctGenres: getDistinctGenresApi,
 	importTracksWithDuplicates: importTracksWithDuplicatesApi,
 }))
 
@@ -508,6 +510,50 @@ describe('libraryStore onImportedTracks', () => {
 		await libraryStore.chooseMusicLibraryFolder({ onImportedTracks })
 
 		expect(onImportedTracks).toHaveBeenCalledWith([track('t1')])
+	})
+})
+
+describe('libraryStore.ensureGenres', () => {
+	beforeEach(() => {
+		libraryStore.reset()
+		getDistinctGenresApi.mockReset()
+		getDistinctGenresApi.mockResolvedValue([])
+		getTracksApi.mockReset()
+		getTracksApi.mockResolvedValue([])
+	})
+
+	it('normalizes, dedupes case-insensitively, sorts and caches distinct genres', async () => {
+		getDistinctGenresApi.mockResolvedValue([' Techno ', 'house', 'House', '  ', '', 'Ambient'])
+
+		const first = await libraryStore.ensureGenres()
+		const second = await libraryStore.ensureGenres()
+
+		expect(first).toEqual(['Ambient', 'House', 'Techno'])
+		expect(second).toEqual(['Ambient', 'House', 'Techno'])
+		expect(get(libraryStore).genres).toEqual(['Ambient', 'House', 'Techno'])
+		expect(getDistinctGenresApi).toHaveBeenCalledTimes(1)
+	})
+
+	it('refreshes the cached genres after the library track list changes', async () => {
+		getDistinctGenresApi.mockResolvedValueOnce(['Techno']).mockResolvedValueOnce(['Techno', 'Ambient'])
+		getTracksApi.mockResolvedValue([track('t1')])
+
+		expect(await libraryStore.ensureGenres()).toEqual(['Techno'])
+		await libraryStore.loadTracks()
+		expect(await libraryStore.ensureGenres()).toEqual(['Ambient', 'Techno'])
+		expect(getDistinctGenresApi).toHaveBeenCalledTimes(2)
+	})
+
+	it('degrades gracefully to an empty list when the API fails', async () => {
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+		libraryStore.addTracksToState([track('t1')])
+		getDistinctGenresApi.mockRejectedValue(new Error('ipc failed'))
+
+		await expect(libraryStore.ensureGenres()).resolves.toEqual([])
+
+		expect(get(libraryStore).genres).toEqual([])
+		expect(get(libraryStore).tracks.map((t) => t.id)).toEqual(['t1'])
+		errorSpy.mockRestore()
 	})
 })
 

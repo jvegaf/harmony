@@ -261,6 +261,14 @@ fn build_edit_menu(app: &AppHandle<Wry>) -> Result<Submenu<Wry>, tauri::Error> {
         .build()
 }
 
+/// Native accelerator for the Play/Pause menu item.
+/// Intentionally `None`: a native `Space` accelerator is intercepted at the
+/// menu/window level before the webview input on Linux/Windows, swallowing
+/// spaces typed into metadata editor fields. The frontend `useKeyboardShortcuts`
+/// owns the `Space` play/pause binding and guards it with `isInputFocused()`,
+/// so Space always types in editable fields and toggles playback elsewhere.
+const PLAY_PAUSE_ACCELERATOR: Option<&str> = None;
+
 fn build_playback_menu(app: &AppHandle<Wry>) -> Result<Submenu<Wry>, tauri::Error> {
     SubmenuBuilder::with_id(app, ids::PLAYBACK_MENU, "Playback")
         .item(&MenuItem::with_id(
@@ -268,7 +276,7 @@ fn build_playback_menu(app: &AppHandle<Wry>) -> Result<Submenu<Wry>, tauri::Erro
             ids::PLAY_PAUSE,
             "Play/Pause",
             true,
-            Some("Space"),
+            PLAY_PAUSE_ACCELERATOR,
         )?)
         .item(&MenuItem::with_id(
             app,
@@ -940,4 +948,21 @@ fn set_fullscreen_menu_text(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn play_pause_has_no_native_space_accelerator() {
+        assert_eq!(PLAY_PAUSE_ACCELERATOR, None);
+    }
+
+    #[test]
+    fn play_pause_menu_item_stays_wired() {
+        assert_eq!(ids::PLAY_PAUSE, "play_pause");
+        assert!(DIALOG_CONFLICTING_ITEMS.contains(&ids::PLAY_PAUSE));
+        assert!(ONBOARDING_DISABLED_ITEMS.contains(&ids::PLAY_PAUSE));
+    }
 }

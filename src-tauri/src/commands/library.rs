@@ -64,6 +64,12 @@ pub async fn get_track(id: String, library: State<'_, LibraryService>) -> Result
     library.get_track(&id)
 }
 
+/// Distinct non-empty genres from the whole library, for genre suggestions (S4).
+#[tauri::command]
+pub async fn get_distinct_genres(library: State<'_, LibraryService>) -> Result<Vec<String>> {
+    library.distinct_genres()
+}
+
 #[tauri::command]
 pub async fn update_track(
     id: String,

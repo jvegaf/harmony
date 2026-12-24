@@ -94,6 +94,7 @@ pub fn run() {
             commands::library::import_tracks,
             commands::library::get_tracks,
             commands::library::get_track,
+            commands::library::get_distinct_genres,
             commands::library::update_track,
             commands::library::update_track_metadata,
             commands::library::delete_tracks,

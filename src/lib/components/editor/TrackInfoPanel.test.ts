@@ -23,9 +23,26 @@ vi.mock('$shared/stores/player', async () => {
 	return { currentTrack }
 })
 
+const genreState = vi.hoisted(() => ({
+	pool: [] as string[],
+	ensureGenres: vi.fn(async () => [] as string[]),
+	setGenres: (_genres: string[]) => {},
+}))
+
 vi.mock('$lib/stores/library', async () => {
-	const { readable } = await import('svelte/store')
-	return { libraryStore: Object.assign(readable({ tracks: [] }), { updateTracksInState: vi.fn() }) }
+	const { writable, get } = await import('svelte/store')
+	const state = writable<{ tracks: unknown[]; genres: string[] }>({ tracks: [], genres: [] })
+	genreState.setGenres = (genres: string[]) => state.update((current) => ({ ...current, genres }))
+	genreState.ensureGenres.mockImplementation(async () => {
+		genreState.setGenres(genreState.pool)
+		return get(state).genres
+	})
+	return {
+		libraryStore: Object.assign(state, {
+			updateTracksInState: vi.fn(),
+			ensureGenres: () => genreState.ensureGenres(),
+		}),
+	}
 })
 
 vi.mock('$lib/stores/uiLayout', () => ({
@@ -120,6 +137,12 @@ beforeEach(() => {
 		return animation as unknown as Animation
 	})
 	setPlaying(null)
+	genreState.pool = []
+	genreState.setGenres([])
+	genreState.ensureGenres.mockReset().mockImplementation(async () => {
+		genreState.setGenres(genreState.pool)
+		return genreState.pool
+	})
 	mocks.saveTrackMetadata.mockReset().mockResolvedValue({ errors: [] })
 })
 
@@ -469,5 +492,183 @@ describe('TrackInfoPanel', () => {
 		expect(patch).toEqual({ title: 'Edited title' })
 		expect(screen.getByText('modals.trackMetadata.partialSave')).toBeTruthy()
 		expect(screen.getByText('modals.trackMetadata.errors.addTags: denied')).toBeTruthy()
+	})
+})
+
+describe('TrackInfoPanel genre suggestions', () => {
+	const allGenres = [
+		'Acid',
+		'Ambient',
+		'Breaks',
+		'Deep House',
+		'Drum & Bass',
+		'Dub',
+		'Electronic',
+		'House',
+		'Jungle',
+		'Techno',
+		'Trance',
+		'Trip Hop',
+	]
+
+	function genreInput(): HTMLInputElement {
+		return screen.getByRole('combobox') as HTMLInputElement
+	}
+
+	function optionTexts(): string[] {
+		return screen.queryAllByRole('option').map((option) => option.textContent?.trim() ?? '')
+	}
+
+	async function openGenreSuggestions(genres: string[] = allGenres) {
+		genreState.pool = genres
+		genreState.setGenres(genres)
+		setPlaying(trackA)
+		render(TrackInfoPanel, { props: { tagCategories } })
+		await flush()
+		await fireEvent.focus(genreInput())
+		await flush()
+	}
+
+	it('exposes combobox semantics and shows filtered case-insensitive substring suggestions while typing', async () => {
+		await openGenreSuggestions()
+
+		const input = genreInput()
+		expect(input.getAttribute('aria-autocomplete')).toBe('list')
+		expect(input.getAttribute('aria-expanded')).toBe('true')
+		expect(input.getAttribute('aria-controls')).toBe('genre-suggestions')
+		expect(screen.getByRole('listbox').id).toBe('genre-suggestions')
+		await fireEvent.input(input, { target: { value: '' } })
+		await flush()
+		expect(optionTexts().length).toBe(8)
+		expect(optionTexts()[0]).toBe('Acid')
+
+		await fireEvent.input(input, { target: { value: 'hou' } })
+		await flush()
+		expect(optionTexts()).toEqual(['Deep House', 'House'])
+
+		await fireEvent.input(input, { target: { value: 'HOU' } })
+		await flush()
+		expect(optionTexts()).toEqual(['Deep House', 'House'])
+	})
+
+	it('fills the genre and closes on option click', async () => {
+		await openGenreSuggestions()
+		const input = genreInput()
+		await fireEvent.input(input, { target: { value: 'hou' } })
+		await flush()
+
+		await fireEvent.click(screen.getByRole('option', { name: 'Deep House' }))
+		await flush()
+
+		expect(input.value).toBe('Deep House')
+		expect(screen.queryByRole('listbox')).toBeNull()
+		await fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+		await flush()
+		expect(mocks.saveTrackMetadata.mock.calls[0][1]).toEqual({ genre: 'Deep House' })
+	})
+
+	it('navigates with ArrowDown/ArrowUp and selects the highlighted option with Enter without saving', async () => {
+		await openGenreSuggestions()
+		const input = genreInput()
+		await fireEvent.input(input, { target: { value: 'hou' } })
+		await flush()
+
+		await fireEvent.keyDown(input, { key: 'ArrowDown' })
+		await flush()
+		expect(input.getAttribute('aria-activedescendant')).toBe('genre-suggestion-0')
+		expect(screen.getByRole('option', { name: 'Deep House' }).getAttribute('aria-selected')).toBe('true')
+
+		await fireEvent.keyDown(input, { key: 'ArrowUp' })
+		await flush()
+		expect(input.getAttribute('aria-activedescendant')).toBe('genre-suggestion-1')
+
+		await fireEvent.keyDown(input, { key: 'Enter' })
+		await flush()
+		expect(input.value).toBe('House')
+		expect(screen.queryByRole('listbox')).toBeNull()
+		expect(mocks.saveTrackMetadata).not.toHaveBeenCalled()
+	})
+
+	it('closes on Escape without clearing the typed value', async () => {
+		await openGenreSuggestions()
+		const input = genreInput()
+		await fireEvent.input(input, { target: { value: 'hou' } })
+		await flush()
+
+		await fireEvent.keyDown(input, { key: 'Escape' })
+		await flush()
+
+		expect(screen.queryByRole('listbox')).toBeNull()
+		expect(input.getAttribute('aria-expanded')).toBe('false')
+		expect(input.value).toBe('hou')
+	})
+
+	it('closes on Tab, blur and outside pointerdown', async () => {
+		await openGenreSuggestions()
+		const input = genreInput()
+
+		await fireEvent.keyDown(input, { key: 'Tab' })
+		await flush()
+		expect(screen.queryByRole('listbox')).toBeNull()
+
+		await fireEvent.focus(input)
+		await flush()
+		expect(screen.getByRole('listbox')).toBeTruthy()
+		await fireEvent.blur(input)
+		await flush()
+		expect(screen.queryByRole('listbox')).toBeNull()
+
+		await fireEvent.focus(input)
+		await flush()
+		expect(screen.getByRole('listbox')).toBeTruthy()
+		await fireEvent.pointerDown(document.body)
+		await flush()
+		expect(screen.queryByRole('listbox')).toBeNull()
+	})
+
+	it('excludes an exact case-insensitive duplicate of the typed value', async () => {
+		await openGenreSuggestions()
+		const input = genreInput()
+		await fireEvent.input(input, { target: { value: 'HOUSE' } })
+		await flush()
+
+		expect(optionTexts()).toEqual(['Deep House'])
+	})
+
+	it('allows free text not in the list and saves it through the existing flow', async () => {
+		await openGenreSuggestions()
+		const input = genreInput()
+		await fireEvent.input(input, { target: { value: 'Nu Skool Breaks' } })
+		await flush()
+
+		expect(optionTexts()).toEqual([])
+		await fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+		await flush()
+		expect(mocks.saveTrackMetadata).toHaveBeenCalledTimes(1)
+		expect(mocks.saveTrackMetadata.mock.calls[0][1]).toEqual({ genre: 'Nu Skool Breaks' })
+	})
+
+	it('triggers ensureGenres on focus and keeps the input usable when it returns empty or fails', async () => {
+		genreState.pool = []
+		genreState.setGenres([])
+		setPlaying(trackA)
+		render(TrackInfoPanel, { props: { tagCategories } })
+		await flush()
+
+		const input = genreInput()
+		await fireEvent.focus(input)
+		await flush()
+		expect(genreState.ensureGenres).toHaveBeenCalledTimes(1)
+		expect(screen.queryByRole('listbox')).toBeNull()
+
+		genreState.ensureGenres.mockRejectedValue(new Error('ipc failed'))
+		await fireEvent.input(input, { target: { value: 'Custom Genre' } })
+		await flush()
+		expect(input.value).toBe('Custom Genre')
+		expect(screen.queryByRole('listbox')).toBeNull()
+
+		await fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+		await flush()
+		expect(mocks.saveTrackMetadata.mock.calls[0][1]).toEqual({ genre: 'Custom Genre' })
 	})
 })
