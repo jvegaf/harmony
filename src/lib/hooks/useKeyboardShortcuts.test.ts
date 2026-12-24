@@ -90,6 +90,28 @@ function focusPlainElement(): HTMLElement {
 }
 
 describe('useKeyboardShortcuts', () => {
+	it('lets Space type in editable fields while Space outside editable fields still toggles play/pause', () => {
+		const handlers = mount()
+
+		const input = document.createElement('input')
+		document.body.append(input)
+		input.focus()
+		const inputEvent = press({ key: ' ', code: 'Space' })
+		expect(handlers.onPlayPause).not.toHaveBeenCalled()
+		expect(inputEvent.defaultPrevented).toBe(false)
+
+		const editable = focusEditable()
+		expect(document.activeElement).toBe(editable)
+		const editableEvent = press({ key: ' ', code: 'Space' })
+		expect(handlers.onPlayPause).not.toHaveBeenCalled()
+		expect(editableEvent.defaultPrevented).toBe(false)
+
+		focusPlainElement()
+		const plainEvent = press({ key: ' ', code: 'Space' })
+		expect(handlers.onPlayPause).toHaveBeenCalledTimes(1)
+		expect(plainEvent.defaultPrevented).toBe(true)
+	})
+
 	it('does not mute when a contenteditable has focus', () => {
 		const handlers = mount()
 		focusEditable()
