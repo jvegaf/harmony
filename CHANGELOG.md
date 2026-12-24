@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-24
+
+### Added
+
+- Show a summary of changes in the update-available dialog with the new features, improvements and fixes between the installed version and the target version, grouped by release (newest first) and by category with localized headings.
+- Keep the existing generic description as a fallback when release notes cannot be loaded.
+
+### Changed
+
+- Publish release notes from the released version's `CHANGELOG.md` section in the GitHub release and updater manifest instead of a static placeholder.
+
+### Fixed
+
+- Include changes from every intermediate release when updating across multiple versions, excluding unreleased and newer entries.
+- Handle network failures, missing tags and unparseable notes without blocking the update flow, falling back to the release body and then the generic description.
+
 ## [2.1.0] - 2026-12-23
 
 ### Added
@@ -95,7 +111,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade rusqlite to clear the SQLCipher advisory RUSTSEC-2026-0459.
 - Grant runtime asset access only to the configured music library root and revoke every stale grant when the folder changes, so replaced roots no longer stay readable for the session.
 
-[Unreleased]: https://github.com/jvegaf/harmony/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/jvegaf/harmony/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/jvegaf/harmony/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/jvegaf/harmony/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/jvegaf/harmony/compare/v1.10.0...v2.0.0
 [1.10.0]: https://github.com/jvegaf/harmony/compare/v1.9.0...v1.10.0
