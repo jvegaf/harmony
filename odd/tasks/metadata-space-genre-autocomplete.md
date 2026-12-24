@@ -18,12 +18,12 @@ Feature branch: `feat/metadata-space-genre-autocomplete` from `master` (after 2.
 
 ## Tasks
 
-| ID | Specs | Route | Commit |
-| --- | --- | --- | --- |
-| T1 | S1 | writer | eb724d1 |
-| T2 | S4 | writer | 949aadd |
-| T3 | S2 | writer | 8bbf84d |
-| T4 | S3 | writer | cc1be8f |
+| ID  | Specs | Route  | Commit  |
+| --- | ----- | ------ | ------- |
+| T1  | S1    | writer | eb724d1 |
+| T2  | S4    | writer | 949aadd |
+| T3  | S2    | writer | 8bbf84d |
+| T4  | S3    | writer | cc1be8f |
 
 ## Log
 
