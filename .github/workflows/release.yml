@@ -54,8 +54,10 @@ jobs:
         id: release-notes
         shell: bash
         run: |
-          # Notes are read from CHANGELOG.md at the released commit (package.json version).
-          # Write them straight to GITHUB_OUTPUT so the body is never interpolated into shell code.
+          # Notes are read from CHANGELOG.md at the released commit
+          # (package.json version).
+          # Write them straight to GITHUB_OUTPUT so the body is never
+          # interpolated into shell code.
           delimiter="RELEASE_NOTES_$(date +%s)_$$"
           {
             echo "body<<$delimiter"
