@@ -648,7 +648,16 @@
 			"installAndRestart": "Instalar y reiniciar",
 			"later": "Más tarde",
 			"downloading": "Descargando... {progress}%",
-			"installing": "Instalando..."
+			"installing": "Instalando...",
+			"changesSince": "Cambios desde {version}",
+			"categories": {
+				"added": "Añadido",
+				"changed": "Cambiado",
+				"fixed": "Corregido",
+				"removed": "Eliminado",
+				"security": "Seguridad",
+				"deprecated": "Obsoleto"
+			}
 		},
 		"conflict": {
 			"title": "Conflicto de nombre",

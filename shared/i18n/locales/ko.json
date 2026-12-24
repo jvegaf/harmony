@@ -618,7 +618,16 @@
 			"installAndRestart": "설치하고 다시 시작",
 			"later": "나중에",
 			"downloading": "다운로드 중... {progress}%",
-			"installing": "설치 중..."
+			"installing": "설치 중...",
+			"changesSince": "{version} 이후 변경 사항",
+			"categories": {
+				"added": "추가됨",
+				"changed": "변경됨",
+				"fixed": "수정됨",
+				"removed": "제거됨",
+				"security": "보안",
+				"deprecated": "지원 중단"
+			}
 		},
 		"conflict": {
 			"title": "이름 충돌",

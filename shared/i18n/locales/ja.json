@@ -618,7 +618,16 @@
 			"installAndRestart": "インストールして再起動",
 			"later": "後で",
 			"downloading": "ダウンロード中... {progress}%",
-			"installing": "インストール中..."
+			"installing": "インストール中...",
+			"changesSince": "{version} 以降の変更",
+			"categories": {
+				"added": "追加",
+				"changed": "変更",
+				"fixed": "修正",
+				"removed": "削除",
+				"security": "セキュリティ",
+				"deprecated": "非推奨"
+			}
 		},
 		"conflict": {
 			"title": "名前の競合",

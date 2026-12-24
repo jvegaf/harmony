@@ -618,7 +618,16 @@
 			"installAndRestart": "Installera och starta om",
 			"later": "Senare",
 			"downloading": "Hämtar... {progress}%",
-			"installing": "Installerar..."
+			"installing": "Installerar...",
+			"changesSince": "Ändringar sedan {version}",
+			"categories": {
+				"added": "Tillagd",
+				"changed": "Ändrad",
+				"fixed": "Åtgärdad",
+				"removed": "Borttagen",
+				"security": "Säkerhet",
+				"deprecated": "Utfasad"
+			}
 		},
 		"conflict": {
 			"title": "Namnkonflikt",

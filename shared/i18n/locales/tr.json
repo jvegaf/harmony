@@ -618,7 +618,16 @@
 			"installAndRestart": "Yükle ve Yeniden Başlat",
 			"later": "Sonra",
 			"downloading": "İndiriliyor... {progress}%",
-			"installing": "Yükleniyor..."
+			"installing": "Yükleniyor...",
+			"changesSince": "{version} sürümünden beri değişiklikler",
+			"categories": {
+				"added": "Eklendi",
+				"changed": "Değiştirildi",
+				"fixed": "Düzeltildi",
+				"removed": "Kaldırıldı",
+				"security": "Güvenlik",
+				"deprecated": "Kullanım dışı"
+			}
 		},
 		"conflict": {
 			"title": "Ad Çakışması",

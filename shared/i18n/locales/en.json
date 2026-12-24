@@ -728,7 +728,16 @@
 			"installAndRestart": "Install and Restart",
 			"later": "Later",
 			"downloading": "Downloading... {progress}%",
-			"installing": "Installing..."
+			"installing": "Installing...",
+			"changesSince": "Changes since {version}",
+			"categories": {
+				"added": "Added",
+				"changed": "Changed",
+				"fixed": "Fixed",
+				"removed": "Removed",
+				"security": "Security",
+				"deprecated": "Deprecated"
+			}
 		},
 		"conflict": {
 			"title": "Name Conflict",
