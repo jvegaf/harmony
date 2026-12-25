@@ -603,6 +603,8 @@
 			"title": "Recomendaciones de Beatport",
 			"finding": "Buscando pistas similares...",
 			"empty": "No se encontraron recomendaciones",
+			"track": "Pista",
+			"preview": "Vista previa",
 			"genre": "Género",
 			"label": "Sello",
 			"bpm": "BPM",

@@ -507,6 +507,25 @@
 		"ok": "OK"
 	},
 	"modals": {
+		"beatportRecommendations": {
+		"title": "Recomendações do Beatport",
+		"finding": "A procurar faixas semelhantes...",
+		"empty": "Nenhuma recomendação encontrada",
+		"track": "Faixa",
+		"preview": "Pré-visualização",
+		"genre": "Gênero",
+		"label": "Selo",
+		"bpm": "BPM",
+		"releaseDate": "Data de lançamento",
+		"openInBeatport": "Abrir no Beatport",
+		"playAllSamples": "Reproduzir todas as amostras",
+		"pausePlaylist": "Pausar a lista de reprodução",
+		"previousTrack": "Faixa anterior",
+		"nextTrack": "Próxima faixa",
+		"failed": "Falha ao carregar as recomendações do Beatport: {error}",
+		"seekPreview": "Navegar na pré-visualização",
+		"playbackFailed": "Falha ao reproduzir a amostra"
+		},
 		"trackMetadata": {
 			"artwork": "Capa",
 			"artworkHint": "Aplica-se à capa da biblioteca e incorpora a imagem no ficheiro de áudio.",

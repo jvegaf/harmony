@@ -507,6 +507,25 @@
 		"ok": "确定"
 	},
 	"modals": {
+		"beatportRecommendations": {
+			"title": "Beatport 推荐",
+			"finding": "正在寻找相似曲目...",
+			"empty": "未找到推荐",
+			"track": "曲目",
+			"preview": "预览",
+			"genre": "流派",
+			"label": "厂牌",
+			"bpm": "BPM",
+			"releaseDate": "发行日期",
+			"openInBeatport": "在 Beatport 中打开",
+			"playAllSamples": "播放所有样本",
+			"pausePlaylist": "暂停播放列表",
+			"previousTrack": "上一首曲目",
+			"nextTrack": "下一首曲目",
+			"failed": "加载 Beatport 推荐失败：{error}",
+			"seekPreview": "跳转预览",
+			"playbackFailed": "无法播放样本"
+		},
 		"trackMetadata": {
 			"artwork": "封面",
 			"artworkHint": "应用于曲库封面，并将图像嵌入音频文件。",

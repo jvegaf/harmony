@@ -507,6 +507,25 @@
 		"ok": "OK"
 	},
 	"modals": {
+		"beatportRecommendations": {
+		"title": "Recomandări Beatport",
+		"finding": "Se caută melodii similare...",
+		"empty": "Nu au fost găsite recomandări",
+		"track": "Melodie",
+		"preview": "Previzualizare",
+		"genre": "Gen",
+		"label": "Label",
+		"bpm": "BPM",
+		"releaseDate": "Data lansării",
+		"openInBeatport": "Deschide în Beatport",
+		"playAllSamples": "Redă toate mostrele",
+		"pausePlaylist": "Pauzează lista de redare",
+		"previousTrack": "Piesa anterioară",
+		"nextTrack": "Piesa următoare",
+		"failed": "Încărcarea recomandărilor Beatport a eșuat: {error}",
+		"seekPreview": "Caută în previzualizare",
+		"playbackFailed": "Redarea mostrei a eșuat"
+		},
 		"trackMetadata": {
 			"artwork": "Copertă",
 			"artworkHint": "Se aplică imaginii din bibliotecă și încorporează imaginea în fișierul audio.",

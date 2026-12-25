@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "bfw7xaam",
+      "file": "01-dense-bin-list.html",
+      "selector": "body > main > header > div:nth-of-type(1) > button:nth-of-type(2)",
+      "excerpt": "",
+      "comment": "deberia de ser del mismo color que el primary seleccionado por el usuario",
+      "createdAt": "2026-12-25T11:05:47.686Z",
+      "status": "resolved",
+      "sentAt": "2026-12-25T11:05:47.705Z",
+      "resolvedAt": "2026-12-25T11:06:25.350Z",
+      "resolution": "Removed the hardcoded orange accent; the play-all button and every accent element now use --brand-primary from the user's selected accent (default blue, data-accent palette wired from theme.css)."
+    }
+  ]
+}

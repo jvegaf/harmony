@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-font="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beatport Recommendations — Dense bin list</title>
+<style>
+	:root {
+		/* Harmony tokens — shared/styles/theme.css (dark, default accent) */
+		--surface-0: #09090b;
+		--surface-1: #18181b;
+		--surface-2: #27272a;
+		--text-primary: #fafafa;
+		--text-secondary: #a1a1aa;
+		--text-tertiary: #71717a;
+		--stroke: #3f3f46;
+		--stroke-subtle: #27272a;
+		--brand-primary: #3b82f6;
+		--brand-hover: #2563eb;
+		--brand-muted: rgba(59, 130, 246, 0.2);
+		--brand-fill: color-mix(in srgb, var(--brand-primary) 12%, transparent);
+		--font-family: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+	}
+	/* User-selectable accent (data-accent on <html>), same palette as theme.css */
+	[data-accent='blue'] { --brand-primary: #3b82f6; --brand-hover: #2563eb; --brand-muted: rgba(59, 130, 246, 0.2); }
+	[data-accent='indigo'] { --brand-primary: #6366f1; --brand-hover: #4f46e5; --brand-muted: rgba(99, 102, 241, 0.2); }
+	[data-accent='violet'] { --brand-primary: #8b5cf6; --brand-hover: #7c3aed; --brand-muted: rgba(139, 92, 246, 0.2); }
+	[data-accent='purple'] { --brand-primary: #a855f7; --brand-hover: #9333ea; --brand-muted: rgba(168, 85, 247, 0.2); }
+	[data-accent='pink'] { --brand-primary: #ec4899; --brand-hover: #db2777; --brand-muted: rgba(236, 72, 153, 0.2); }
+	[data-accent='rose'] { --brand-primary: #f43f5e; --brand-hover: #e11d48; --brand-muted: rgba(244, 63, 94, 0.2); }
+	[data-accent='orange'] { --brand-primary: #f97316; --brand-hover: #ea580c; --brand-muted: rgba(249, 115, 22, 0.2); }
+	[data-accent='amber'] { --brand-primary: #f59e0b; --brand-hover: #d97706; --brand-muted: rgba(245, 158, 11, 0.2); }
+	[data-accent='emerald'] { --brand-primary: #10b981; --brand-hover: #059669; --brand-muted: rgba(16, 185, 129, 0.2); }
+	[data-accent='teal'] { --brand-primary: #14b8a6; --brand-hover: #0d9488; --brand-muted: rgba(20, 184, 166, 0.2); }
+	* { box-sizing: border-box; }
+	html, body { margin: 0; height: 100%; }
+	body {
+		display: flex;
+		justify-content: center;
+		width: 1440px;
+		height: 900px;
+		overflow: hidden;
+		background: var(--surface-0);
+		color: var(--text-primary);
+		font-family: var(--font-family);
+		font-size: 14px;
+		line-height: 1.45;
+	}
+	.sr-only {
+		position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+		overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+	}
+	:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+	button { font: inherit; color: inherit; }
+	svg { display: block; }
+
+	/* Panel — Modal 2xl shape from Modal.svelte */
+	.panel {
+		display: flex;
+		flex-direction: column;
+		width: 1280px;
+		height: 100%;
+		background: var(--surface-1);
+	}
+
+	/* Header — title / transport / close */
+	.panel > header {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		flex-shrink: 0;
+		padding: 12px 20px;
+		border-bottom: 1px solid var(--stroke-subtle);
+	}
+	.title {
+		margin: 0;
+		flex: 1 1 0;
+		min-width: 0;
+		font-size: 18px;
+		font-weight: 600;
+		letter-spacing: -0.01em;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.transport { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+	.icon-btn {
+		display: inline-grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--text-secondary);
+		cursor: pointer;
+		transition: background-color 150ms, color 150ms;
+	}
+	.icon-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text-primary); }
+	.icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+	.play-all {
+		display: inline-grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		padding: 0;
+		border: 0;
+		border-radius: 9999px;
+		background: var(--brand-primary);
+		color: #fff;
+		cursor: pointer;
+		transition: background-color 150ms;
+	}
+	.play-all:hover { background: var(--brand-hover); }
+	.header-end { display: flex; justify-content: flex-end; flex: 1 1 0; }
+
+	/* Result set */
+	.results { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+	.results::-webkit-scrollbar { width: 8px; }
+	.results::-webkit-scrollbar-track { background: transparent; }
+	.results::-webkit-scrollbar-thumb { background: var(--stroke); border-radius: 4px; }
+
+	table {
+		width: 100%;
+		border-collapse: separate;
+		border-spacing: 0;
+		table-layout: fixed;
+	}
+	col.c-track { width: auto; }
+	col.c-preview { width: 286px; }
+	col.c-genre { width: 128px; }
+	col.c-label { width: 186px; }
+	col.c-bpm { width: 68px; }
+	col.c-date { width: 118px; }
+	col.c-action { width: 164px; }
+
+	thead th {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		background: var(--surface-1);
+		border-bottom: 1px solid var(--stroke-subtle);
+		padding: 10px 12px;
+		font-size: 11px;
+		font-weight: 500;
+		letter-spacing: 0.075em;
+		text-transform: uppercase;
+		color: var(--text-secondary);
+		text-align: left;
+		white-space: nowrap;
+	}
+	thead th:first-child { padding-left: 20px; }
+	thead th:last-child { padding-right: 20px; }
+
+	tbody tr { transition: background-color 150ms; }
+	tbody tr:hover { background: var(--surface-2); }
+	tbody tr.is-playing { background: var(--brand-fill); }
+	tbody tr.is-playing:hover { background: color-mix(in srgb, var(--brand-primary) 18%, transparent); }
+	tbody td {
+		padding: 8px 12px;
+		border-bottom: 1px solid var(--stroke-subtle);
+		vertical-align: middle;
+	}
+	tbody td:first-child { padding-left: 20px; }
+	tbody td:last-child { padding-right: 20px; }
+	tbody tr.is-playing td:first-child { box-shadow: inset 2px 0 0 var(--brand-primary); }
+
+	/* Track cell: artwork + title/mix + artists */
+	.track-cell { display: flex; align-items: center; gap: 12px; min-width: 0; }
+	.cover {
+		flex-shrink: 0;
+		width: 40px;
+		height: 40px;
+		border-radius: 4px;
+		border: 1px solid var(--stroke-subtle);
+		display: grid;
+		place-items: center;
+		color: rgba(250, 250, 250, 0.55);
+	}
+	.track-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+	.track-title {
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--text-primary);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.track-title .mix { font-weight: 400; color: var(--text-secondary); }
+	.track-artists {
+		font-size: 12px;
+		color: var(--text-secondary);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* Preview cell: play/pause + seek + time */
+	.preview { display: flex; align-items: center; gap: 10px; min-width: 0; }
+	.play-row {
+		flex-shrink: 0;
+		display: inline-grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		border: 0;
+		border-radius: 9999px;
+		background: transparent;
+		color: var(--text-secondary);
+		cursor: pointer;
+		transition: background-color 150ms, color 150ms;
+	}
+	.play-row:hover { background: var(--surface-1); color: var(--text-primary); }
+	.is-playing .play-row { background: var(--brand-primary); color: #fff; }
+	.is-playing .play-row:hover { background: var(--brand-hover); color: #fff; }
+	.seek {
+		position: relative;
+		flex: 1 1 auto;
+		min-width: 0;
+		height: 16px;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		cursor: default;
+	}
+	.seek::before {
+		content: '';
+		position: absolute;
+		left: 0; right: 0; top: 5px;
+		height: 6px;
+		border-radius: 9999px;
+		background: var(--surface-0);
+		border: 1px solid var(--stroke);
+	}
+	.seek > span {
+		position: absolute;
+		left: 1px; top: 6px;
+		height: 6px;
+		border-radius: 9999px;
+		background: var(--brand-primary);
+	}
+	.is-playing .seek { cursor: pointer; }
+	.preview-time {
+		flex-shrink: 0;
+		width: 78px;
+		text-align: right;
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+		color: var(--text-secondary);
+		white-space: nowrap;
+	}
+	.is-playing .preview-time { color: var(--text-primary); }
+
+	/* Data columns */
+	.cell { font-size: 14px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.cell-label { color: var(--text-secondary); }
+	.cell-num { font-variant-numeric: tabular-nums; }
+	.is-playing .cell-label, .is-playing .preview-time { color: var(--text-primary); }
+
+	/* Action */
+	.open-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 10px;
+		border: 1px solid var(--stroke);
+		border-radius: 6px;
+		background: var(--surface-2);
+		color: var(--text-primary);
+		font-size: 12px;
+		font-weight: 500;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 150ms, border-color 150ms;
+	}
+	td:last-child { text-align: right; }
+	.open-btn:hover { border-color: var(--brand-primary); color: var(--text-primary); }
+
+	@media (prefers-reduced-motion: reduce) {
+		* { transition-duration: 1ms !important; }
+	}
+</style>
+</head>
+<body>
+	<main class="panel" role="dialog" aria-modal="true" aria-labelledby="bp-title">
+		<header>
+			<h1 class="title" id="bp-title">Beatport Recommendations</h1>
+			<div class="transport" role="group" aria-label="Sample playlist">
+				<button class="icon-btn" type="button" title="Previous track" aria-label="Previous track">
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14l-9-7z"/></svg>
+				</button>
+				<button class="play-all" type="button" title="Pause playlist" aria-label="Pause playlist">
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+				</button>
+				<button class="icon-btn" type="button" title="Next track" aria-label="Next track">
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l9-7z"/></svg>
+				</button>
+			</div>
+			<div class="header-end">
+				<button class="icon-btn" type="button" title="Close" aria-label="Close">
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+				</button>
+			</div>
+		</header>
+
+		<div class="results" tabindex="0" aria-label="Recommended tracks">
+			<table>
+				<caption class="sr-only">Similar tracks from Beatport with preview playback and release metadata</caption>
+				<colgroup>
+					<col class="c-track">
+					<col class="c-preview">
+					<col class="c-genre">
+					<col class="c-label">
+					<col class="c-bpm">
+					<col class="c-date">
+					<col class="c-action">
+				</colgroup>
+				<thead>
+					<tr>
+						<th scope="col">Track</th>
+						<th scope="col">Preview</th>
+						<th scope="col">Genre</th>
+						<th scope="col">Label</th>
+						<th scope="col">BPM</th>
+						<th scope="col">Release date</th>
+						<th scope="col"><span class="sr-only">Actions</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#6d28d9,#1e1b4b)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Lost In Music</span>
+									<span class="track-artists">Joshua</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Lost In Music">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Lost In Music" disabled><span style="width:0"></span></button>
+								<span class="preview-time">5:47</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">Hot Creations</div></td>
+						<td><div class="cell cell-num">130</div></td>
+						<td><div class="cell cell-label cell-num">25/07/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr class="is-playing">
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#475569,#0f172a)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Fotonovela</span>
+									<span class="track-artists">Piem, KIRIK</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Pause sample" aria-label="Pause preview of Fotonovela">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Fotonovela" aria-valuemin="0" aria-valuemax="120" aria-valuenow="40" role="slider"><span style="width:33%"></span></button>
+								<span class="preview-time">0:40 / 2:00</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">elrow Music</div></td>
+						<td><div class="cell cell-num">125</div></td>
+						<td><div class="cell cell-label cell-num">05/09/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#f59e0b,#78350f)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Bombero Calling</span>
+									<span class="track-artists">Chinonegro</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Bombero Calling">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Bombero Calling" disabled><span style="width:0"></span></button>
+								<span class="preview-time">3:24</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">8Bit</div></td>
+						<td><div class="cell cell-num">129</div></td>
+						<td><div class="cell cell-label cell-num">24/10/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#b45309,#18181b)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">I'm Watching You (So Many Times) <span class="mix">(Extended Mix)</span></span>
+									<span class="track-artists">Gadjo, Franky Wah</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of I'm Watching You (So Many Times)">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of I'm Watching You (So Many Times)" disabled><span style="width:0"></span></button>
+								<span class="preview-time">5:12</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">Armada Music</div></td>
+						<td><div class="cell cell-num">125</div></td>
+						<td><div class="cell cell-label cell-num">03/10/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#65a30d,#14532d)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Casablanca (PRX003)</span>
+									<span class="track-artists">Crussy, Dombresky</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Casablanca">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Casablanca" disabled><span style="width:0"></span></button>
+								<span class="preview-time">4:41</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">Process Records</div></td>
+						<td><div class="cell cell-num">126</div></td>
+						<td><div class="cell cell-label cell-num">25/04/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#0f766e,#082f49)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Shake Shack</span>
+									<span class="track-artists">Caleb Jackson</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Shake Shack">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Shake Shack" disabled><span style="width:0"></span></button>
+								<span class="preview-time">5:04</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">Andhera Records</div></td>
+						<td><div class="cell cell-num">130</div></td>
+						<td><div class="cell cell-label cell-num">12/09/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#0284c7,#0c4a6e)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Rolling Thunder <span class="mix">(Franky Rizardo 'Day' Remix)</span></span>
+									<span class="track-artists">Jamie Jones, Franky Rizardo, Baby Rose</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Rolling Thunder">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Rolling Thunder" disabled><span style="width:0"></span></button>
+								<span class="preview-time">4:18</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">Helix Records</div></td>
+						<td><div class="cell cell-num">128</div></td>
+						<td><div class="cell cell-label cell-num">08/08/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#e11d48,#4c0519)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Funky Beat</span>
+									<span class="track-artists">Chinonegro</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Funky Beat">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Funky Beat" disabled><span style="width:0"></span></button>
+								<span class="preview-time">5:26</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">8Bit</div></td>
+						<td><div class="cell cell-num">129</div></td>
+						<td><div class="cell cell-label cell-num">23/05/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#111827,#b91c1c)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Work Dat <span class="mix">(Extended Mix)</span></span>
+									<span class="track-artists">Paisley Jensen</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Work Dat">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Work Dat" disabled><span style="width:0"></span></button>
+								<span class="preview-time">5:53</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">DFTD</div></td>
+						<td><div class="cell cell-num">127</div></td>
+						<td><div class="cell cell-label cell-num">13/06/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#7e22ce,#1e1b4b)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Tell Me <span class="mix">(Prunk Extended Remix)</span></span>
+									<span class="track-artists">Sonny Fodera, Prunk, Clementine Douglas</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Tell Me">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Tell Me" disabled><span style="width:0"></span></button>
+								<span class="preview-time">6:12</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">SOLOTOKO</div></td>
+						<td><div class="cell cell-num">128</div></td>
+						<td><div class="cell cell-label cell-num">06/06/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#ea580c,#431407)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">That Feeling <span class="mix">(Cassimm Extended Remix)</span></span>
+									<span class="track-artists">DJ Chus, CASSIMM</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of That Feeling">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of That Feeling" disabled><span style="width:0"></span></button>
+								<span class="preview-time">4:55</span>
+							</div>
+						</td>
+						<td><div class="cell">Tech House</div></td>
+						<td><div class="cell cell-label">Stereo Productions</div></td>
+						<td><div class="cell cell-num">128</div></td>
+						<td><div class="cell cell-label cell-num">12/12/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#0d9488,#134e4a)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Feel so Good <span class="mix">(Hotswing Extended Remix)</span></span>
+									<span class="track-artists">CASSIMM, Hotswing</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Feel so Good">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Feel so Good" disabled><span style="width:0"></span></button>
+								<span class="preview-time">5:31</span>
+							</div>
+						</td>
+						<td><div class="cell">Tech House</div></td>
+						<td><div class="cell cell-label">There Was Jack</div></td>
+						<td><div class="cell cell-num">129</div></td>
+						<td><div class="cell cell-label cell-num">07/11/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#4d7c0f,#14532d)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Pinta La Cara <span class="mix">(Extended Mix)</span></span>
+									<span class="track-artists">James Hurr, Jay Rah</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Pinta La Cara">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Pinta La Cara" disabled><span style="width:0"></span></button>
+								<span class="preview-time">5:48</span>
+							</div>
+						</td>
+						<td><div class="cell">Tech House</div></td>
+						<td><div class="cell cell-label">Toolroom Trax</div></td>
+						<td><div class="cell cell-num">126</div></td>
+						<td><div class="cell cell-label cell-num">09/01/2026</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#334155,#0f172a)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Hold On Honey <span class="mix">(Extended Mix)</span></span>
+									<span class="track-artists">Adeva, Groove P</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Hold On Honey">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Hold On Honey" disabled><span style="width:0"></span></button>
+								<span class="preview-time">6:02</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">Pleased As Punch</div></td>
+						<td><div class="cell cell-num">124</div></td>
+						<td><div class="cell cell-label cell-num">27/06/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#2563eb,#172554)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Get Lit</span>
+									<span class="track-artists">Alex Atenciano, Mellizos</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Get Lit">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Get Lit" disabled><span style="width:0"></span></button>
+								<span class="preview-time">5:12</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">Hottrax</div></td>
+						<td><div class="cell cell-num">130</div></td>
+						<td><div class="cell cell-label cell-num">21/11/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#a16207,#422006)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Cake</span>
+									<span class="track-artists">Toomy Disco</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Cake">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Cake" disabled><span style="width:0"></span></button>
+								<span class="preview-time">4:37</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">Mr. Nice Guy</div></td>
+						<td><div class="cell cell-num">130</div></td>
+						<td><div class="cell cell-label cell-num">30/05/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#64748b,#1e293b)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Reachin'</span>
+									<span class="track-artists">George Smeddles</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Reachin'">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Reachin'" disabled><span style="width:0"></span></button>
+								<span class="preview-time">6:21</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">South</div></td>
+						<td><div class="cell cell-num">128</div></td>
+						<td><div class="cell cell-label cell-num">13/06/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#1f2937,#030712)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Kick It Back</span>
+									<span class="track-artists">FIRZA</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Kick It Back">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Kick It Back" disabled><span style="width:0"></span></button>
+								<span class="preview-time">5:08</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">LTF Records</div></td>
+						<td><div class="cell cell-num">130</div></td>
+						<td><div class="cell cell-label cell-num">29/08/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#0e7490,#083344)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Together</span>
+									<span class="track-artists">Qubiko</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Together">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Together" disabled><span style="width:0"></span></button>
+								<span class="preview-time">5:19</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">8Bit</div></td>
+						<td><div class="cell cell-num">129</div></td>
+						<td><div class="cell cell-label cell-num">13/06/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td>
+							<div class="track-cell">
+								<div class="cover" style="background:linear-gradient(135deg,#fbbf24,#78350f)" aria-hidden="true">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg>
+								</div>
+								<div class="track-text">
+									<span class="track-title">Postman</span>
+									<span class="track-artists">Stefano Tirelli, Oldeux</span>
+								</div>
+							</div>
+						</td>
+						<td>
+							<div class="preview">
+								<button class="play-row" type="button" title="Play sample" aria-label="Play preview of Postman">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								</button>
+								<button class="seek" type="button" aria-label="Seek preview of Postman" disabled><span style="width:0"></span></button>
+								<span class="preview-time">4:49</span>
+							</div>
+						</td>
+						<td><div class="cell">House</div></td>
+						<td><div class="cell cell-label">Kokolores Records</div></td>
+						<td><div class="cell cell-num">127</div></td>
+						<td><div class="cell cell-label cell-num">06/06/2025</div></td>
+						<td>
+							<button class="open-btn" type="button">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+								Open in Beatport
+							</button>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+	</main>
+</body>
+</html>

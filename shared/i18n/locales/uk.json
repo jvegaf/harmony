@@ -507,6 +507,25 @@
 		"ok": "OK"
 	},
 	"modals": {
+		"beatportRecommendations": {
+			"title": "Рекомендації Beatport",
+			"finding": "Пошук схожих треків...",
+			"empty": "Рекомендацій не знайдено",
+			"track": "Трек",
+			"preview": "Попередній перегляд",
+			"genre": "Жанр",
+			"label": "Лейбл",
+			"bpm": "BPM",
+			"releaseDate": "Дата випуску",
+			"openInBeatport": "Відкрити в Beatport",
+			"playAllSamples": "Відтворити всі семпли",
+			"pausePlaylist": "Призупинити плейлист",
+			"previousTrack": "Попередній трек",
+			"nextTrack": "Наступний трек",
+			"failed": "Не вдалося завантажити рекомендації Beatport: {error}",
+			"seekPreview": "Перемотати попередній перегляд",
+			"playbackFailed": "Не вдалося відтворити семпл"
+		},
 		"trackMetadata": {
 			"artwork": "Обкладинка",
 			"artworkHint": "Застосовується до обкладинки в бібліотеці та вбудовує зображення в аудіофайл.",

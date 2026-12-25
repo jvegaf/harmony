@@ -507,6 +507,25 @@
 		"ok": "OK"
 	},
 	"modals": {
+		"beatportRecommendations": {
+		"title": "Beatport-rekommendationer",
+		"finding": "Söker efter liknande spår...",
+		"empty": "Inga rekommendationer hittades",
+		"track": "Spår",
+		"preview": "Förhandsvisning",
+		"genre": "Genre",
+		"label": "Skivbolag",
+		"bpm": "BPM",
+		"releaseDate": "Utgivningsdatum",
+		"openInBeatport": "Öppna i Beatport",
+		"playAllSamples": "Spela alla smakprov",
+		"pausePlaylist": "Pausa spellistan",
+		"previousTrack": "Föregående spår",
+		"nextTrack": "Nästa spår",
+		"failed": "Kunde inte ladda Beatport-rekommendationer: {error}",
+		"seekPreview": "Sök i förhandsvisningen",
+		"playbackFailed": "Kunde inte spela smakprovet"
+		},
 		"trackMetadata": {
 			"artwork": "Omslag",
 			"artworkHint": "Används för bibliotekets omslagsbild och bäddar in bilden i ljudfilen.",
