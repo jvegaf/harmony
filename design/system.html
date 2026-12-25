@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="blue" data-font="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harmony design system</title>
+<style>
+	:root {
+		--surface-0: #09090b;
+		--surface-1: #18181b;
+		--surface-2: #27272a;
+		--text-primary: #fafafa;
+		--text-secondary: #a1a1aa;
+		--text-tertiary: #71717a;
+		--stroke: #3f3f46;
+		--stroke-subtle: #27272a;
+		--brand-primary: #3b82f6;
+		--brand-hover: #2563eb;
+		--brand-muted: rgba(59, 130, 246, 0.2);
+		--danger: #ef4444;
+		--warning: #f59e0b;
+		--success: #22c55e;
+		--info: #3b82f6;
+		--font-family: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+	}
+	* { box-sizing: border-box; }
+	html, body { margin: 0; }
+	body {
+		width: 1440px;
+		background: var(--surface-0);
+		color: var(--text-primary);
+		font-family: var(--font-family);
+		font-size: 14px;
+		line-height: 1.45;
+		padding: 32px;
+	}
+	:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+	h1, h2, h3, p { margin: 0; }
+	.page-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; }
+	.page-head h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+	.page-head p { color: var(--text-secondary); font-size: 13px; }
+	section { margin-bottom: 32px; }
+	section > h2 {
+		font-size: 11px;
+		font-weight: 500;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--text-tertiary);
+		margin-bottom: 12px;
+	}
+	.grid { display: grid; gap: 16px; }
+	.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+	.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+	.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	.swatch { border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
+	.swatch .chip { height: 56px; border-bottom: 1px solid var(--stroke-subtle); }
+	.swatch .meta { padding: 8px 10px; font-size: 11px; }
+	.swatch code { display: block; color: var(--text-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+	.swatch span { color: var(--text-tertiary); }
+	.panel { background: var(--surface-1); border: 1px solid var(--stroke); border-radius: 8px; padding: 16px; }
+	.stack { display: flex; flex-direction: column; gap: 10px; }
+	.row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+	.label { font-size: 11px; color: var(--text-tertiary); min-width: 110px; }
+	/* Buttons */
+	.btn {
+		display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+		font: inherit; font-weight: 500; border-radius: 6px; border: 1px solid transparent; cursor: pointer;
+		transition: background-color 150ms, color 150ms, filter 150ms, opacity 150ms;
+	}
+	.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+	.btn-primary { background: var(--brand-primary); color: #fff; }
+	.btn-primary:hover { background: var(--brand-hover); }
+	.btn-secondary { background: var(--surface-2); color: var(--text-primary); }
+	.btn-secondary:hover { filter: brightness(0.95); }
+	.btn-ghost { background: transparent; color: var(--text-secondary); }
+	.btn-ghost:hover { background: var(--surface-2); color: var(--text-primary); }
+	.btn-danger { background: var(--danger); color: #fff; }
+	.btn-ghost-danger { background: transparent; color: #ef4444; }
+	.btn-outline { background: var(--surface-2); border-color: var(--stroke); color: var(--text-primary); }
+	.btn-sm { padding: 6px 10px; font-size: 12px; }
+	.btn-md { padding: 8px 12px; font-size: 14px; }
+	.btn-lg { padding: 8px 16px; font-size: 16px; }
+	/* Row surface used by lists */
+	.rec-row {
+		display: flex; align-items: center; gap: 16px; padding: 12px;
+		border: 1px solid var(--stroke); border-radius: 8px; background: var(--surface-2);
+	}
+	.rec-row.playing { background: color-mix(in srgb, var(--brand-primary) 10%, transparent); }
+	/* Typography */
+	.type-row { display: flex; align-items: baseline; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--stroke-subtle); }
+	.type-row:last-child { border-bottom: 0; }
+	.type-row .label { min-width: 130px; }
+	.h1 { font-size: 18px; font-weight: 600; }
+	.h2 { font-size: 14px; font-weight: 600; }
+	.h3 { font-size: 14px; font-weight: 600; letter-spacing: 0.025em; color: var(--text-secondary); text-transform: uppercase; }
+	.h4 { font-size: 12px; font-weight: 500; letter-spacing: 0.025em; color: var(--text-tertiary); text-transform: uppercase; }
+	.body1 { font-size: 14px; }
+	.body2 { font-size: 14px; font-weight: 500; }
+	.caption { font-size: 12px; color: var(--text-tertiary); }
+	.code { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+	/* Spacing / radius / shadows / motion */
+	.sp-bar { height: 8px; background: var(--brand-primary); border-radius: 2px; }
+	.radius-box { height: 48px; background: var(--surface-2); border: 1px solid var(--stroke); display: grid; place-items: center; font-size: 11px; color: var(--text-secondary); }
+	.shadow-box { height: 72px; background: var(--surface-1); border: 1px solid var(--stroke); border-radius: 8px; display: grid; place-items: center; font-size: 11px; color: var(--text-secondary); }
+	.shadow-lg { box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1); }
+	.shadow-xl { box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1); }
+	.track { height: 6px; border-radius: 9999px; background: var(--surface-0); overflow: hidden; width: 160px; }
+	.track > span { display: block; height: 100%; border-radius: 9999px; background: var(--brand-primary); animation: fill 1200ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+	@keyframes fill { from { width: 10%; } to { width: 62%; } }
+	.modal-demo { max-width: 420px; border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
+	.modal-demo header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--stroke-subtle); }
+	.modal-demo .body { padding: 16px; color: var(--text-secondary); }
+	.modal-demo footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--stroke-subtle); }
+	.icon-btn {
+		width: 32px; height: 32px; border-radius: 6px; border: 0; background: transparent;
+		color: var(--text-secondary); display: inline-grid; place-items: center; cursor: pointer;
+		transition: background-color 150ms, color 150ms;
+	}
+	.icon-btn:hover { background: var(--surface-2); color: var(--text-primary); }
+	.icon-btn.active { background: var(--brand-muted); color: var(--brand-primary); }
+	.tooltip { display: inline-block; border: 1px solid var(--stroke); border-radius: 4px; background: var(--surface-1); color: var(--text-primary); padding: 4px 8px; font-size: 12px; font-weight: 500; box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1); }
+	.note { color: var(--text-tertiary); font-size: 12px; }
+	@media (prefers-reduced-motion: reduce) {
+		* { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+	}
+</style>
+</head>
+<body>
+	<div class="page-head">
+		<h1>Harmony design system</h1>
+		<p>Synced from <code>shared/styles/theme.css</code> · <code>src/style.css</code> · <code>src/lib/components/common/</code></p>
+	</div>
+
+	<section>
+		<h2>Surfaces, text and strokes — dark (default)</h2>
+		<div class="grid cols-6">
+			<div class="swatch"><div class="chip" style="background:#09090b"></div><div class="meta"><code>--surface-0</code><span>#09090b</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#18181b"></div><div class="meta"><code>--surface-1</code><span>#18181b</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#27272a"></div><div class="meta"><code>--surface-2</code><span>#27272a</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#fafafa"></div><div class="meta"><code>--text-primary</code><span>#fafafa</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#a1a1aa"></div><div class="meta"><code>--text-secondary</code><span>#a1a1aa</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#71717a"></div><div class="meta"><code>--text-tertiary</code><span>#71717a</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#3f3f46"></div><div class="meta"><code>--stroke</code><span>#3f3f46</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#27272a"></div><div class="meta"><code>--stroke-subtle</code><span>#27272a</span></div></div>
+		</div>
+	</section>
+
+	<section>
+		<h2>Surfaces, text and strokes — light</h2>
+		<div class="grid cols-6">
+			<div class="swatch"><div class="chip" style="background:#ffffff"></div><div class="meta"><code>--surface-0</code><span>#ffffff</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#fafafa"></div><div class="meta"><code>--surface-1</code><span>#fafafa</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#f4f4f5"></div><div class="meta"><code>--surface-2</code><span>#f4f4f5</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#18181b"></div><div class="meta"><code>--text-primary</code><span>#18181b</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#52525b"></div><div class="meta"><code>--text-secondary</code><span>#52525b</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#71717a"></div><div class="meta"><code>--text-tertiary</code><span>#71717a</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#d4d4d8"></div><div class="meta"><code>--stroke</code><span>#d4d4d8</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#e4e4e7"></div><div class="meta"><code>--stroke-subtle</code><span>#e4e4e7</span></div></div>
+		</div>
+	</section>
+
+	<section>
+		<h2>Accent palette (data-accent) and status</h2>
+		<div class="grid cols-5">
+			<div class="swatch"><div class="chip" style="background:#3b82f6"></div><div class="meta"><code>blue / default</code><span>#3b82f6</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#6366f1"></div><div class="meta"><code>indigo</code><span>#6366f1</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#8b5cf6"></div><div class="meta"><code>violet</code><span>#8b5cf6</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#a855f7"></div><div class="meta"><code>purple</code><span>#a855f7</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#ec4899"></div><div class="meta"><code>pink</code><span>#ec4899</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#f43f5e"></div><div class="meta"><code>rose</code><span>#f43f5e</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#f97316"></div><div class="meta"><code>orange</code><span>#f97316</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#f59e0b"></div><div class="meta"><code>amber</code><span>#f59e0b</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#10b981"></div><div class="meta"><code>emerald</code><span>#10b981</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#14b8a6"></div><div class="meta"><code>teal</code><span>#14b8a6</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#ef4444"></div><div class="meta"><code>--color-danger</code><span>#ef4444</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#f59e0b"></div><div class="meta"><code>--color-warning</code><span>#f59e0b</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#22c55e"></div><div class="meta"><code>--color-success</code><span>#22c55e</span></div></div>
+			<div class="swatch"><div class="chip" style="background:#3b82f6"></div><div class="meta"><code>--color-info</code><span>#3b82f6</span></div></div>
+		</div>
+	</section>
+
+	<section>
+		<h2>Typography</h2>
+		<div class="grid cols-2" style="grid-template-columns: 1fr 1fr; gap: 24px">
+			<div class="panel stack">
+				<div class="type-row"><span class="label">header-1 · 18/600</span><span class="h1">Beatport Recommendations</span></div>
+				<div class="type-row"><span class="label">header-2 · 14/600</span><span class="h2">Release details</span></div>
+				<div class="type-row"><span class="label">header-3 · 14/600 caps</span><span class="h3">Preview queue</span></div>
+				<div class="type-row"><span class="label">header-4 · 12/500 caps</span><span class="h4">Release date</span></div>
+				<div class="type-row"><span class="label">body-1 · 14/400</span><span class="body1">Finding similar tracks...</span></div>
+				<div class="type-row"><span class="label">body-2 · 14/500</span><span class="body2">Lost In Music</span></div>
+				<div class="type-row"><span class="label">caption · 12/400</span><span class="caption">Joshua</span></div>
+				<div class="type-row"><span class="label">code · 12 mono</span><span class="code">BT2025101900</span></div>
+			</div>
+			<div class="panel stack">
+				<div><span class="h4">Selected font family</span><p class="note" style="margin-top:6px">Default: 'Open Sans', sans-serif · data-font system, inter, nunito, fira-code, ibm-plex-mono, source-code-pro</p></div>
+				<div class="row" style="gap:16px">
+					<div><div style="font-weight:400">Normal 400</div></div>
+					<div><div style="font-weight:500">Medium 500</div></div>
+					<div><div style="font-weight:600">Semibold 600</div></div>
+					<div><div style="font-weight:700">Bold 700</div></div>
+				</div>
+				<div><span class="h4">Key field</span><p class="code" style="margin-top:6px;color:var(--text-primary)">Numbers align with tabular-nums (130 BPM · 25/07/2025)</p></div>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>Spacing, radius, shadows and motion</h2>
+		<div class="grid cols-4">
+			<div class="panel stack">
+				<span class="h4">Spacing · Tailwind steps</span>
+				<div class="row"><span class="label">2px · gap-0.5</span><div class="sp-bar" style="width:2px"></div></div>
+				<div class="row"><span class="label">4px · gap-1</span><div class="sp-bar" style="width:4px"></div></div>
+				<div class="row"><span class="label">8px · gap-2 / p-2</span><div class="sp-bar" style="width:8px"></div></div>
+				<div class="row"><span class="label">12px · p-3</span><div class="sp-bar" style="width:12px"></div></div>
+				<div class="row"><span class="label">16px · px-4</span><div class="sp-bar" style="width:16px"></div></div>
+				<div class="row"><span class="label">24px · gap-6</span><div class="sp-bar" style="width:24px"></div></div>
+			</div>
+			<div class="panel stack">
+				<span class="h4">Radius</span>
+				<div class="grid cols-2">
+					<div class="radius-box" style="border-radius:4px">sm · 4px</div>
+					<div class="radius-box" style="border-radius:6px">md · 6px</div>
+					<div class="radius-box" style="border-radius:8px">lg · 8px</div>
+					<div class="radius-box" style="border-radius:9999px">full</div>
+				</div>
+			</div>
+			<div class="panel stack">
+				<span class="h4">Shadows</span>
+				<div class="shadow-box shadow-lg">shadow-lg · tooltip</div>
+				<div class="shadow-box shadow-xl">shadow-xl · modal panel</div>
+			</div>
+			<div class="panel stack">
+				<span class="h4">Motion</span>
+				<div class="row"><span class="label">150ms · buttons</span><span class="note">background-color, color, filter, opacity</span></div>
+				<div class="row"><span class="label">200ms · modal</span><span class="note">scale from 0.95</span></div>
+				<div class="row"><span class="label">200ms · tooltip</span><span class="note">fade</span></div>
+				<div class="row"><span class="label">ease-fluid</span><span class="note">cubic-bezier(0.32, 0.72, 0, 1)</span></div>
+				<div class="row"><span class="label">seek fill</span><span class="track" aria-hidden="true"><span></span></span></div>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>Components</h2>
+		<div class="grid cols-3">
+			<div class="panel stack">
+				<span class="h4">Button · variants</span>
+				<div class="row">
+					<button class="btn btn-primary btn-md" type="button">Primary</button>
+					<button class="btn btn-secondary btn-md" type="button">Secondary</button>
+					<button class="btn btn-ghost btn-md" type="button">Ghost</button>
+					<button class="btn btn-outline btn-md" type="button">Outline</button>
+					<button class="btn btn-danger btn-md" type="button">Danger</button>
+					<button class="btn btn-ghost-danger btn-md" type="button">Ghost danger</button>
+					<button class="btn btn-secondary btn-md" type="button" disabled>Disabled</button>
+				</div>
+				<span class="h4" style="margin-top:8px">Sizes</span>
+				<div class="row">
+					<button class="btn btn-secondary btn-sm" type="button">sm · 12px</button>
+					<button class="btn btn-secondary btn-md" type="button">md · 14px</button>
+					<button class="btn btn-secondary btn-lg" type="button">lg · 16px</button>
+				</div>
+			</div>
+			<div class="panel stack">
+				<span class="h4">IconButton · sm / md / lg / xl</span>
+				<div class="row">
+					<button class="icon-btn" type="button" aria-label="Previous track" style="width:24px;height:24px">
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14l-9-7z"/></svg>
+					</button>
+					<button class="icon-btn" type="button" aria-label="Next track">
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l9-7z"/></svg>
+					</button>
+					<button class="icon-btn active" type="button" aria-label="Pause">
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+					</button>
+					<button class="icon-btn" type="button" aria-label="Play sample" style="width:64px;height:64px;border-radius:8px">
+						<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+					</button>
+				</div>
+				<div class="row" style="margin-top:8px"><span class="label">Tooltip</span><span class="tooltip" role="tooltip">Play all samples</span></div>
+			</div>
+			<div class="panel stack">
+				<span class="h4">Row surface</span>
+				<div class="rec-row">
+					<div style="width:40px;height:40px;border-radius:4px;background:linear-gradient(135deg,#3f3f46,#18181b)"></div>
+					<div><div style="font-weight:600">Lost In Music</div><div class="caption">Joshua</div></div>
+				</div>
+				<div class="rec-row playing">
+					<div style="width:40px;height:40px;border-radius:4px;background:linear-gradient(135deg,#f97316,#7c2d12)"></div>
+					<div><div style="font-weight:600">Fotonovela</div><div class="caption">Piem, KIRIK</div></div>
+				</div>
+				<span class="note">Default row: surface-2 + stroke · playing: brand-primary 10% fill</span>
+			</div>
+		</div>
+		<div class="grid cols-3" style="margin-top:16px">
+			<div class="modal-demo">
+				<header><span class="h1" style="font-weight:500">Beatport Recommendations</span>
+					<button class="icon-btn" type="button" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+				</header>
+				<div class="body">Modal panel: rounded-lg, border stroke, surface-1, header and footer divided with stroke-subtle, body padded 16px.</div>
+				<footer>
+					<button class="btn btn-ghost btn-md" type="button">Close</button>
+					<button class="btn btn-primary btn-md" type="button">Open in Beatport</button>
+				</footer>
+			</div>
+			<div class="panel stack">
+				<span class="h4">Focus and scrollbar</span>
+				<p class="note">Focus visible: 2px solid var(--brand-primary), offset 2px. Scrollbar 8px, thumb radius 4px.</p>
+				<button class="btn btn-outline btn-md" type="button">Tab to me for focus</button>
+			</div>
+			<div class="panel stack">
+				<span class="h4">Status</span>
+				<div class="row"><span style="color:var(--danger)">● Failed to play sample</span></div>
+				<div class="row"><span style="color:var(--warning)">● Partial metadata</span></div>
+				<div class="row"><span style="color:var(--success)">● Preview ready</span></div>
+				<div class="row"><span style="color:var(--info)">● Finding similar tracks...</span></div>
+			</div>
+		</div>
+	</section>
+</body>
+</html>

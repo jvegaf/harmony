@@ -286,7 +286,7 @@
 	const DASH = '—'
 </script>
 
-<Modal {open} size="3xl" flush {onClose}>
+<Modal {open} size="2xl" flush {onClose}>
 	<div class="flex h-[85vh] flex-col">
 		<!-- Header: title left, transport centered, close right -->
 		<header class="flex shrink-0 items-center gap-4 border-b border-stroke-subtle px-4 py-3">
@@ -330,8 +330,8 @@
 			</div>
 		</header>
 
-		<!-- Body: loading / empty / recommendation rows -->
-		<div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+		<!-- Body: loading / empty / dense recommendation table -->
+		<div class="min-h-0 flex-1 overflow-y-auto">
 			{#if loading}
 				<div class="flex h-full flex-col items-center justify-center gap-3">
 					<Icon name="loader" class="h-8 w-8 animate-spin text-text-tertiary" />
@@ -343,108 +343,168 @@
 					<Text color="tertiary">{$translate('modals.beatportRecommendations.empty')}</Text>
 				</div>
 			{:else}
-				<div class="flex flex-col gap-3">
-					{#each recommendations as rec (rec.track_id)}
-						<article
-							class="flex flex-wrap items-center gap-4 rounded-lg border border-stroke p-3 {rec.track_id ===
-							playingTrackId
-								? 'bg-brand-primary-10'
-								: 'bg-surface-2 hover:brightness-110'}"
-						>
-							<!-- Artwork: 800x800 pre-resolved URL swapped to 80x80 for the 40px thumb -->
-							{#if swapBeatportImageSize(rec.release?.image_url, '80x80')}
-								<img
-									src={swapBeatportImageSize(rec.release?.image_url, '80x80')}
-									alt={rec.release?.name ?? rec.track_name}
-									loading="lazy"
-									class="h-10 w-10 shrink-0 rounded-sm object-cover"
-								/>
-							{:else}
-								<div
-									class="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-surface-1 text-text-tertiary/50"
+				<table class="w-full table-fixed border-separate border-spacing-0">
+					<caption class="sr-only">{$translate('modals.beatportRecommendations.title')}</caption>
+					<colgroup>
+						<col />
+						<col class="w-[286px]" />
+						<col class="w-[128px]" />
+						<col class="w-[186px]" />
+						<col class="w-[68px]" />
+						<col class="w-[118px]" />
+						<col class="w-[164px]" />
+					</colgroup>
+					<thead>
+						<tr>
+							<th
+								scope="col"
+								class="sticky top-0 z-10 border-b border-stroke-subtle bg-surface-1 px-3 py-2.5 pl-5 text-left text-[11px] font-medium tracking-[0.075em] whitespace-nowrap text-text-secondary uppercase"
+							>
+								{$translate('modals.beatportRecommendations.track')}
+							</th>
+							<th
+								scope="col"
+								class="sticky top-0 z-10 border-b border-stroke-subtle bg-surface-1 px-3 py-2.5 text-left text-[11px] font-medium tracking-[0.075em] whitespace-nowrap text-text-secondary uppercase"
+							>
+								{$translate('modals.beatportRecommendations.preview')}
+							</th>
+							<th
+								scope="col"
+								class="sticky top-0 z-10 border-b border-stroke-subtle bg-surface-1 px-3 py-2.5 text-left text-[11px] font-medium tracking-[0.075em] whitespace-nowrap text-text-secondary uppercase"
+							>
+								{$translate('modals.beatportRecommendations.genre')}
+							</th>
+							<th
+								scope="col"
+								class="sticky top-0 z-10 border-b border-stroke-subtle bg-surface-1 px-3 py-2.5 text-left text-[11px] font-medium tracking-[0.075em] whitespace-nowrap text-text-secondary uppercase"
+							>
+								{$translate('modals.beatportRecommendations.label')}
+							</th>
+							<th
+								scope="col"
+								class="sticky top-0 z-10 border-b border-stroke-subtle bg-surface-1 px-3 py-2.5 text-left text-[11px] font-medium tracking-[0.075em] whitespace-nowrap text-text-secondary uppercase"
+							>
+								{$translate('modals.beatportRecommendations.bpm')}
+							</th>
+							<th
+								scope="col"
+								class="sticky top-0 z-10 border-b border-stroke-subtle bg-surface-1 px-3 py-2.5 text-left text-[11px] font-medium tracking-[0.075em] whitespace-nowrap text-text-secondary uppercase"
+							>
+								{$translate('modals.beatportRecommendations.releaseDate')}
+							</th>
+							<th
+								scope="col"
+								class="sticky top-0 z-10 border-b border-stroke-subtle bg-surface-1 px-3 py-2.5 pr-5 text-left text-[11px] font-medium tracking-[0.075em] whitespace-nowrap text-text-secondary uppercase"
+							>
+								<span class="sr-only">Actions</span>
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each recommendations as rec (rec.track_id)}
+							{@const rowPlaying = playingTrackId === rec.track_id}
+							<tr class="transition-colors duration-150 hover:bg-surface-2 {rowPlaying ? 'bg-brand-primary-10' : ''}">
+								<td
+									class="border-b border-stroke-subtle px-3 py-2 pl-5 {rowPlaying
+										? 'shadow-[inset_2px_0_0_var(--brand-primary)]'
+										: ''}"
 								>
-									<Icon name="music-note" class="h-5 w-5" />
-								</div>
-							{/if}
-
-							<!-- Title + mix, artists -->
-							<div class="flex min-w-[200px] grow basis-[350px] flex-col gap-0.5 overflow-hidden">
-								<span class="truncate text-sm font-semibold text-text-primary">
-									{rec.track_name}{#if rec.mix_name && rec.mix_name !== 'Original Mix'}
-										<span class="font-normal text-text-secondary"> ({rec.mix_name})</span>
+									<div class="flex min-w-0 items-center gap-3">
+										<!-- Artwork: 800x800 pre-resolved URL swapped to 80x80 for the 40px thumb -->
+										{#if swapBeatportImageSize(rec.release?.image_url, '80x80')}
+											<img
+												src={swapBeatportImageSize(rec.release?.image_url, '80x80')}
+												alt={rec.release?.name ?? rec.track_name}
+												loading="lazy"
+												class="h-10 w-10 shrink-0 rounded-sm object-cover"
+											/>
+										{:else}
+											<div
+												class="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-surface-1 text-text-tertiary/50"
+											>
+												<Icon name="music-note" class="h-5 w-5" />
+											</div>
+										{/if}
+										<div class="flex min-w-0 flex-col gap-0.5">
+											<span class="truncate text-sm font-semibold text-text-primary">
+												{rec.track_name}{#if rec.mix_name && rec.mix_name !== 'Original Mix'}
+													<span class="font-normal text-text-secondary"> ({rec.mix_name})</span>
+												{/if}
+											</span>
+											<span class="truncate text-xs text-text-secondary">{artistNames(rec)}</span>
+										</div>
+									</div>
+								</td>
+								<td class="border-b border-stroke-subtle px-3 py-2">
+									<!-- Compact sample player: custom controls over the shared detached
+									     Audio (native `<audio controls>` in the DOM stalls ~10–27 s in
+									     WebKitGTK resource selection; see the playback note in the script). -->
+									{#if streamSrcByTrackId.get(rec.track_id) ?? rec.sample_url}
+										<div class="flex min-w-0 items-center gap-2.5">
+											<IconButton
+												icon={rowPlaying && (isPlaying || pendingTrackId === rec.track_id) ? 'pause' : 'play'}
+												fill
+												size="md"
+												class="shrink-0 rounded-full bg-transparent text-text-secondary hover:bg-surface-1! hover:text-text-primary {rowPlaying
+													? 'bg-brand-primary! text-white! hover:bg-brand-hover! hover:text-white!'
+													: ''}"
+												onclick={() => handleRowToggle(rec)}
+											/>
+											<button
+												type="button"
+												class="h-1.5 min-w-0 grow cursor-pointer overflow-hidden rounded-full bg-surface-0 disabled:cursor-default"
+												disabled={!rowPlaying}
+												aria-label={$translate('modals.beatportRecommendations.seekPreview')}
+												onclick={(event) => seekSample(event, rec)}
+											>
+												<span
+													class="block h-full rounded-full bg-brand-primary"
+													style="width: {rowPlaying && durationMs > 0
+														? Math.min(100, (positionMs / durationMs) * 100)
+														: 0}%"
+												></span>
+											</button>
+											<span
+												class="w-[78px] shrink-0 text-right text-xs tabular-nums {rowPlaying
+													? 'text-text-primary'
+													: 'text-text-secondary'}"
+											>
+												{rowPlaying
+													? `${fmtTime(positionMs)} / ${fmtTime(durationMs)}`
+													: fmtTime(rec.track_length_ms ?? 0)}
+											</span>
+										</div>
 									{/if}
-								</span>
-								<span class="truncate text-xs text-text-secondary">{artistNames(rec)}</span>
-							</div>
-
-							<!-- Compact sample player: custom controls over the shared detached
-							     Audio (native `<audio controls>` in the DOM stalls ~10–27 s in
-							     WebKitGTK resource selection; see the playback note in the script). -->
-							{#if streamSrcByTrackId.get(rec.track_id) ?? rec.sample_url}
-								{@const rowPlaying = playingTrackId === rec.track_id}
-								<div class="flex min-w-[300px] grow basis-[320px] items-center gap-3">
-									<IconButton
-										icon={rowPlaying && (isPlaying || pendingTrackId === rec.track_id) ? 'pause' : 'play'}
-										fill
-										size="xl"
-										onclick={() => handleRowToggle(rec)}
-									/>
-									<button
-										type="button"
-										class="h-1.5 min-w-0 grow cursor-pointer overflow-hidden rounded-full bg-surface-1 disabled:cursor-default"
-										disabled={!rowPlaying}
-										aria-label={$translate('modals.beatportRecommendations.seekPreview')}
-										onclick={(event) => seekSample(event, rec)}
-									>
-										<span
-											class="block h-full rounded-full bg-brand-primary"
-											style="width: {rowPlaying && durationMs > 0
-												? Math.min(100, (positionMs / durationMs) * 100)
-												: 0}%"
-										></span>
-									</button>
-									<span class="w-[92px] shrink-0 text-right text-xs text-text-secondary">
-										{rowPlaying ? `${fmtTime(positionMs)} / ${fmtTime(durationMs)}` : fmtTime(rec.track_length_ms ?? 0)}
-									</span>
-								</div>
-							{/if}
-
-							{@render statColumn(
-								$translate('modals.beatportRecommendations.genre'),
-								rec.genre?.name ?? DASH,
-								'w-[120px]'
-							)}
-							{@render statColumn(
-								$translate('modals.beatportRecommendations.label'),
-								rec.label?.name ?? DASH,
-								'w-[180px]'
-							)}
-							{@render statColumn(
-								$translate('modals.beatportRecommendations.bpm'),
-								rec.bpm != null ? String(rec.bpm) : DASH,
-								'w-[120px]'
-							)}
-							{@render statColumn(
-								$translate('modals.beatportRecommendations.releaseDate'),
-								formatReleaseDate(rec.release?.release_date ?? null),
-								'w-[120px]'
-							)}
-
-							<Button variant="ghost" size="sm" onclick={() => openInBeatport(rec)}>
-								<Icon name="external-link" class="h-3.5 w-3.5" />
-								{$translate('modals.beatportRecommendations.openInBeatport')}
-							</Button>
-						</article>
-					{/each}
-				</div>
+								</td>
+								<td class="border-b border-stroke-subtle px-3 py-2">
+									<div class="truncate text-sm text-text-primary">{rec.genre?.name ?? DASH}</div>
+								</td>
+								<td class="border-b border-stroke-subtle px-3 py-2">
+									<div class="truncate text-sm {rowPlaying ? 'text-text-primary' : 'text-text-secondary'}">
+										{rec.label?.name ?? DASH}
+									</div>
+								</td>
+								<td class="border-b border-stroke-subtle px-3 py-2">
+									<div class="truncate text-sm text-text-primary tabular-nums">
+										{rec.bpm != null ? String(rec.bpm) : DASH}
+									</div>
+								</td>
+								<td class="border-b border-stroke-subtle px-3 py-2">
+									<div class="truncate text-sm tabular-nums {rowPlaying ? 'text-text-primary' : 'text-text-secondary'}">
+										{formatReleaseDate(rec.release?.release_date ?? null)}
+									</div>
+								</td>
+								<td class="border-b border-stroke-subtle px-3 py-2 pr-5 text-right">
+									<Button variant="outline" size="sm" onclick={() => openInBeatport(rec)}>
+										<Icon name="external-link" class="h-3.5 w-3.5" />
+										{$translate('modals.beatportRecommendations.openInBeatport')}
+									</Button>
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
 			{/if}
 		</div>
 	</div>
 </Modal>
-
-{#snippet statColumn(label: string, value: string, width: string)}
-	<div class="flex {width} shrink-0 flex-col items-center gap-0.5">
-		<Text variant="header-4">{label}</Text>
-		<span class="max-w-full truncate text-center text-sm text-text-primary">{value}</span>
-	</div>
-{/snippet}

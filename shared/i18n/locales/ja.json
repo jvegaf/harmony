@@ -507,6 +507,25 @@
 		"ok": "OK"
 	},
 	"modals": {
+		"beatportRecommendations": {
+		"title": "Beatport のおすすめ",
+		"finding": "類似曲を検索中...",
+		"empty": "おすすめが見つかりませんでした",
+		"track": "曲",
+		"preview": "プレビュー",
+		"genre": "ジャンル",
+		"label": "レーベル",
+		"bpm": "BPM",
+		"releaseDate": "リリース日",
+		"openInBeatport": "Beatportで開く",
+		"playAllSamples": "すべてのサンプルを再生",
+		"pausePlaylist": "プレイリストを一時停止",
+		"previousTrack": "前のトラック",
+		"nextTrack": "次のトラック",
+		"failed": "Beatport のおすすめを読み込めませんでした: {error}",
+		"seekPreview": "プレビューをシーク",
+		"playbackFailed": "サンプルを再生できませんでした"
+		},
 		"trackMetadata": {
 			"artwork": "アートワーク",
 			"artworkHint": "ライブラリのアートワークに適用され、画像を音声ファイルに埋め込みます。",

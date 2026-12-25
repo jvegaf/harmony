@@ -507,6 +507,25 @@
 		"ok": "Tamam"
 	},
 	"modals": {
+		"beatportRecommendations": {
+		"title": "Beatport Önerileri",
+		"finding": "Benzer şarkılar aranıyor...",
+		"empty": "Öneri bulunamadı",
+		"track": "Şarkı",
+		"preview": "Önizleme",
+		"genre": "Tür",
+		"label": "Label",
+		"bpm": "BPM",
+		"releaseDate": "Çıkış tarihi",
+		"openInBeatport": "Beatport’ta aç",
+		"playAllSamples": "Tüm örnekleri oynat",
+		"pausePlaylist": "Çalma listesini duraklat",
+		"previousTrack": "Önceki parça",
+		"nextTrack": "Sonraki parça",
+		"failed": "Beatport önerileri yüklenemedi: {error}",
+		"seekPreview": "Önizlemede gezin",
+		"playbackFailed": "Örnek oynatılamadı"
+		},
 		"trackMetadata": {
 			"artwork": "Kapak görseli",
 			"artworkHint": "Kitaplık kapak görseline uygulanır ve görseli ses dosyasına gömer.",

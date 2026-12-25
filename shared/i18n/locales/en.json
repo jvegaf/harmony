@@ -821,6 +821,8 @@
 			"title": "Beatport Recommendations",
 			"finding": "Finding similar tracks...",
 			"empty": "No recommendations found",
+			"track": "Track",
+			"preview": "Preview",
 			"genre": "Genre",
 			"label": "Label",
 			"bpm": "BPM",

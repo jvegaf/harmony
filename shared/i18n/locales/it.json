@@ -507,6 +507,25 @@
 		"ok": "OK"
 	},
 	"modals": {
+		"beatportRecommendations": {
+		"title": "Raccomandazioni Beatport",
+		"finding": "Ricerca di tracce simili...",
+		"empty": "Nessuna raccomandazione trovata",
+		"track": "Traccia",
+		"preview": "Anteprima",
+		"genre": "Genere",
+		"label": "Etichetta",
+		"bpm": "BPM",
+		"releaseDate": "Data di uscita",
+		"openInBeatport": "Apri su Beatport",
+		"playAllSamples": "Riproduci tutti i campioni",
+		"pausePlaylist": "Metti in pausa la playlist",
+		"previousTrack": "Traccia precedente",
+		"nextTrack": "Traccia successiva",
+		"failed": "Impossibile caricare le raccomandazioni Beatport: {error}",
+		"seekPreview": "Cerca nell’anteprima",
+		"playbackFailed": "Impossibile riprodurre il campione"
+		},
 		"trackMetadata": {
 			"artwork": "Copertina",
 			"artworkHint": "Si applica alla copertina della libreria e incorpora l’immagine nel file audio.",

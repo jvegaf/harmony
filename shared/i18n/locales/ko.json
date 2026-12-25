@@ -507,6 +507,25 @@
 		"ok": "확인"
 	},
 	"modals": {
+		"beatportRecommendations": {
+		"title": "Beatport 추천",
+		"finding": "비슷한 트랙 찾는 중...",
+		"empty": "추천 트랙을 찾지 못했습니다",
+		"track": "트랙",
+		"preview": "미리보기",
+		"genre": "장르",
+		"label": "레이블",
+		"bpm": "BPM",
+		"releaseDate": "발매일",
+		"openInBeatport": "Beatport에서 열기",
+		"playAllSamples": "모든 샘플 재생",
+		"pausePlaylist": "재생목록 일시정지",
+		"previousTrack": "이전 트랙",
+		"nextTrack": "다음 트랙",
+		"failed": "Beatport 추천을 불러오지 못했습니다: {error}",
+		"seekPreview": "미리보기 탐색",
+		"playbackFailed": "샘플을 재생하지 못했습니다"
+		},
 		"trackMetadata": {
 			"artwork": "앨범 아트",
 			"artworkHint": "라이브러리 앨범 아트에 적용되며 이미지를 오디오 파일에 삽입합니다.",

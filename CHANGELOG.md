@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-25
+
+### Changed
+
+- Show Beatport Recommendations as a compact aligned table with sticky column headers for genre, label, BPM and release date, and a narrower modal.
+
 ## [2.2.1] - 2026-12-24
 
 ### Added
@@ -121,7 +127,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade rusqlite to clear the SQLCipher advisory RUSTSEC-2026-0459.
 - Grant runtime asset access only to the configured music library root and revoke every stale grant when the folder changes, so replaced roots no longer stay readable for the session.
 
-[Unreleased]: https://github.com/jvegaf/harmony/compare/v2.2.1...HEAD
+[Unreleased]: https://github.com/jvegaf/harmony/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/jvegaf/harmony/compare/v2.2.1...v2.3.0
 [2.2.1]: https://github.com/jvegaf/harmony/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/jvegaf/harmony/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/jvegaf/harmony/compare/v2.0.0...v2.1.0

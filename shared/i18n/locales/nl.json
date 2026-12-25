@@ -507,6 +507,25 @@
 		"ok": "OK"
 	},
 	"modals": {
+		"beatportRecommendations": {
+		"title": "Beatport-aanbevelingen",
+		"finding": "Vergelijkbare tracks zoeken...",
+		"empty": "Geen aanbevelingen gevonden",
+		"track": "Track",
+		"preview": "Voorbeeld",
+		"genre": "Genre",
+		"label": "Label",
+		"bpm": "BPM",
+		"releaseDate": "Releasedatum",
+		"openInBeatport": "Openen in Beatport",
+		"playAllSamples": "Alle samples afspelen",
+		"pausePlaylist": "Afspeellijst pauzeren",
+		"previousTrack": "Vorig nummer",
+		"nextTrack": "Volgend nummer",
+		"failed": "Beatport-aanbevelingen laden mislukt: {error}",
+		"seekPreview": "Zoeken in voorbeeld",
+		"playbackFailed": "Sample kon niet worden afgespeeld"
+		},
 		"trackMetadata": {
 			"artwork": "Artwork",
 			"artworkHint": "Wordt toegepast op de bibliotheekafbeelding en de afbeelding wordt in het audiobestand ingesloten.",
