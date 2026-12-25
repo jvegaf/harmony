@@ -1,14 +1,14 @@
 {
-  "title": "Beatport Recommendations",
-  "brief": "Redesign of the Beatport Recommendations view, keeping the dense row layout of the old Electron screen (artwork, title/artists, per-row preview player, genre/label/BPM/release date, Open in Beatport) on top of the current Harmony design tokens.",
-  "feature": "odd/tasks/beatport-recommendations-dense-list.md",
-  "artboards": [
-    {
-      "file": "01-dense-bin-list.html",
-      "title": "Dense bin list",
-      "tradeoff": "Aligned table columns scan BPM/key comparisons faster and drop the repeated per-row field labels, but cover art stays small and there is no large artwork or detail pane.",
-      "width": 1440,
-      "height": 900
-    }
-  ]
+	"title": "Beatport Recommendations",
+	"brief": "Redesign of the Beatport Recommendations view, keeping the dense row layout of the old Electron screen (artwork, title/artists, per-row preview player, genre/label/BPM/release date, Open in Beatport) on top of the current Harmony design tokens.",
+	"feature": "odd/tasks/beatport-recommendations-dense-list.md",
+	"artboards": [
+		{
+			"file": "01-dense-bin-list.html",
+			"title": "Dense bin list",
+			"tradeoff": "Aligned table columns scan BPM/key comparisons faster and drop the repeated per-row field labels, but cover art stays small and there is no large artwork or detail pane.",
+			"width": 1440,
+			"height": 900
+		}
+	]
 }
