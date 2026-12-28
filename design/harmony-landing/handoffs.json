@@ -7,8 +7,8 @@
       "queued": true,
       "sentAt": "2026-12-28T00:17:36.471Z",
       "startedAt": "2026-12-28T00:17:56.964Z",
-      "implementedAt": "2026-12-28T01:07:24.834Z",
-      "note": "Implemented as the Astro landing site in landing/ (base /harmony/): Navbar (no header Download), Hero title block + 1180px centered screenshot, three feature bands, also-in-the-app strip, download band (Windows · Linux) and footer, EN/ES + light/dark toggles. Verified S1–S14; native review approved after one bounded correction.",
+      "implementedAt": "2026-12-28T02:18:43.618Z",
+      "note": "All 7 review advisories fixed (toggle labels/alt/section names follow the active language, single tracked screenshot source with prebuild sync, shared .btn-primary, band data carries its image, deploy workflow runs pnpm test, static.yml deleted, deploy-pages.yml renamed deploy-landing.yml). Verified S1-S23; second native review approved.",
       "previewUrl": "http://127.0.0.1:4321/harmony/"
     }
   }
