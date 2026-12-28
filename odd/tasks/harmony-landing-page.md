@@ -61,6 +61,18 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - S23. Rename `.github/workflows/deploy-pages.yml` to `.github/workflows/deploy-landing.yml` so the
   file says what it deploys; update its self-referencing `paths:` trigger, the `name:` if it still
   reads generic, and every reference (README, this document). (L18)
+- S27. «nos vamos a quedar con la opcion 1» — the landing adopts the "Dark booth" motion direction
+  (`design/harmony-landing-motion/01-dark-booth.html`): drifting accent/warm radial glows and a faint
+  SVG grain behind the hero, an underglow plus a subtle hover tilt on the hero screenshot, and scroll
+  reveals (IntersectionObserver, fade + 8px, 60ms stagger) — all gated behind
+  `prefers-reduced-motion: no-preference` with content complete and static under reduce or no JS. No
+  BPM pulse, no crate-grid parallax. (L26)
+- S28. Promote the adopted motion tokens to the design system sources: `--ease-fluid` (also consumed
+  by the app Slider), `--motion-drift: 28s`, `--motion-reveal: 480ms`, `--glow-brand`, `--glow-warm`,
+  `--grain-opacity: 0.05` (and the wordmark pair `#f97316`/`#f43f5e` where they already live), in
+  `landing/src/styles/global.css` and `shared/styles/theme.css`, then re-sync `design/system.md` and
+  `design/system.html`. Unused direction tokens (`--motion-beat`, `--motion-bar`, `--surface-grid`)
+  are not promoted. (L26)
 - S26. The landing shows the latest app release version without a manual redeploy: the deploy
   workflow also triggers on `release: types: [published]`, and the Astro build resolves the latest
   release (GitHub API, build time only, with a timeout) and renders a "Latest release vX.Y.Z" link in
@@ -101,6 +113,12 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   copy from `landing/assets/` to ignored `landing/public/assets/`, shared primary button class in
   `global.css`, band data carries its image. Commit:
   `fix(landing): single screenshot source, shared button style, band data` (committed: `36b5be5`)
+- T11 — Dark booth motion treatment + token promotion (S27, S28): tokens into
+  `landing/src/styles/global.css` and `shared/styles/theme.css`, glows/grain layer, hero underglow
+  and hover tilt, scroll reveals, tests. Commit:
+  `feat(landing): dark booth motion treatment and motion tokens`
+- T12 — Re-sync the design system docs with the promoted tokens (S28). Commit:
+  `docs(design): sync system with motion tokens`
 - T10 — Latest release version (S26): pure release resolver + build-time fetch, version line in the
   download band, EN/ES strings, `release: [published]` trigger on the deploy workflow, node tests for
   the resolver. Commit: `feat(landing): show the latest release version at build time`
@@ -247,4 +265,6 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - L10 (evidence): RDD is on (`gentle-ai review mode status` → receipt-driven development: on); the
   task is large (feature doc + work-unit commits) and risk names item 5 (new Astro dependency,
   deploy workflow change), so an independent verifier and native review follow verification.
+- L26 (user): «nos vamos a quedar con la opcion 1» — adopt the Dark booth motion direction
+  (01-dark-booth.html); promote its motion/glow/grain tokens into the design system sources.
 - L25 (evidence, docs): added `design/harmony-landing-motion/` — motion/background directions for the implemented landing page: `design.json` manifest plus three 1440×3400 artboards (`01-dark-booth.html`, `02-bpm-pulse.html`, `03-crate-texture.html`), carrying the live page's content (five feature bands, 9-pill strip, v2.3.0 release line) with the screenshots copied from `landing/assets/`.

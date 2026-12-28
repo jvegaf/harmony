@@ -49,6 +49,30 @@
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
+/* --- Motion + effect tokens (S28, "Dark booth" motion direction) ---
+   Values from design/harmony-landing-motion/01-dark-booth.html; the same set is
+   promoted to shared/styles/theme.css for the app. The glows are color-mix
+   derivations of the accent and the wordmark pair — no new literal colours. The
+   unused direction tokens (--motion-beat, --motion-bar, --surface-grid) are not
+   promoted. */
+:root {
+	--wordmark-from: #f97316;
+	--wordmark-to: #f43f5e;
+
+	--ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+	--motion-drift: 28s;
+	--motion-reveal: 480ms;
+	--grain-opacity: 0.05;
+
+	--glow-brand: radial-gradient(closest-side, color-mix(in srgb, var(--brand-primary) 20%, transparent), transparent);
+	--glow-warm: radial-gradient(
+		closest-side,
+		color-mix(in srgb, var(--wordmark-from) 16%, transparent),
+		color-mix(in srgb, var(--wordmark-to) 10%, transparent) 55%,
+		transparent
+	);
+}
+
 /* --- Base reset --- */
 *,
 *::before,
@@ -64,11 +88,20 @@ html {
 }
 
 body {
+	position: relative; /* anchors the decorative background layer (S27) */
 	font-family: var(--font-family);
 	line-height: 1.6;
 	color: var(--text-primary);
 	background-color: var(--surface-0);
 	-webkit-font-smoothing: antialiased;
+}
+
+/* Page content sits above the decorative background layer (S27); the navbar is
+   already sticky with its own z-index. */
+main,
+footer {
+	position: relative;
+	z-index: 1;
 }
 
 img {
@@ -124,6 +157,28 @@ img {
 :focus-visible {
 	outline: 2px solid var(--brand-primary);
 	outline-offset: 2px;
+}
+
+/* --- Scroll reveals (S27, "Dark booth") ---
+   The hidden-armed state only exists when the inline reveal script in Layout.astro
+   has added .js to <html>, and only under prefers-reduced-motion: no-preference —
+   with JS off, under reduce, or without IntersectionObserver every .reveal element
+   stays visible and complete. Only transform/opacity animate; bands stagger through
+   --reveal-delay (60ms per band). */
+@media (prefers-reduced-motion: no-preference) {
+	.js .reveal {
+		opacity: 0;
+		transform: translateY(8px);
+		transition:
+			opacity var(--motion-reveal) var(--ease-fluid),
+			transform var(--motion-reveal) var(--ease-fluid);
+		transition-delay: var(--reveal-delay, 0ms);
+	}
+
+	.js .reveal.revealed {
+		opacity: 1;
+		transform: translateY(0);
+	}
 }
 
 /* --- Reduced motion guard --- */

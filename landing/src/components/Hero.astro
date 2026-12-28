@@ -8,7 +8,7 @@ const GITHUB_REPO = 'https://github.com/jvegaf/harmony'
 const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 ---
 
-<section class="hero" aria-labelledby="hero-title">
+<section class="hero reveal" aria-labelledby="hero-title">
 	<img
 		class="hero-icon"
 		src={`${base}assets/icon.png`}
@@ -48,14 +48,13 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 			loading="eager"
 		/>
 	</figure>
+	<div class="underglow" aria-hidden="true"></div>
 </section>
 
 <style>
-	/* Wordmark gradient — the two artboard-only accent tokens (orange / rose from design/system.md). */
+	/* Wordmark gradient: the --wordmark-from/--wordmark-to pair lives in the token
+	   block of global.css (S28) — read, not declared here. */
 	.hero {
-		--wordmark-from: #f97316;
-		--wordmark-to: #f43f5e;
-
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -176,5 +175,31 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 		box-shadow:
 			0 20px 25px -5px rgb(0 0 0 / 0.1),
 			0 8px 10px -6px rgb(0 0 0 / 0.1);
+	}
+
+	/* Underglow (S27): soft accent light pooled under the screenshot — static and
+	   decorative, like the artboard. */
+	.underglow {
+		width: 900px;
+		max-width: 100%;
+		height: 28px;
+		margin: 4px auto 0;
+		background: radial-gradient(closest-side, color-mix(in srgb, var(--brand-primary) 30%, transparent), transparent);
+		filter: blur(10px);
+	}
+
+	/* Subtle 3D hover tilt on the screenshot (S27): transform-only, 150ms on the
+	   shared --ease-fluid curve; only for hover-capable fine pointers and only
+	   without a reduced-motion preference. */
+	@media (prefers-reduced-motion: no-preference) {
+		.hero figure img {
+			transition: transform 150ms var(--ease-fluid);
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+		.hero figure:hover img {
+			transform: perspective(1400px) rotateX(1.6deg) rotateY(-1.6deg) scale(1.008);
+		}
 	}
 </style>

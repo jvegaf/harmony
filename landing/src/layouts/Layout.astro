@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css'
+import Background from '@/components/Background.astro'
 import { translations } from '@/i18n/translations'
 
 export interface Props {
@@ -40,6 +41,46 @@ const base = import.meta.env.BASE_URL
 		<title>{title}</title>
 	</head>
 	<body>
+		<Background />
 		<slot />
+		<script is:inline>
+			(function () {
+				var root = document.documentElement
+				// Scroll reveals (S27): add .revealed when a .reveal element enters the
+				// viewport. Skipped entirely under prefers-reduced-motion (content stays
+				// visible) or when IntersectionObserver is unavailable (nothing is ever
+				// hidden-armed); the hidden-state CSS itself is gated on .js + no-preference.
+				if (!('IntersectionObserver' in window)) return
+				if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+				var revealEls = Array.prototype.slice.call(document.querySelectorAll('.reveal'))
+				if (!revealEls.length) return
+				// Elements already inside the viewport are marked revealed synchronously,
+				// before the .js class arms the hidden state, so nothing flashes on load.
+				var viewportHeight = window.innerHeight || document.documentElement.clientHeight
+				revealEls.forEach(function (el) {
+					var rect = el.getBoundingClientRect()
+					if (rect.top < viewportHeight && rect.bottom > 0) {
+						el.classList.add('revealed')
+					}
+				})
+				root.classList.add('js')
+				var observer = new IntersectionObserver(
+					function (entries) {
+						entries.forEach(function (entry) {
+							if (entry.isIntersecting) {
+								entry.target.classList.add('revealed')
+								observer.unobserve(entry.target)
+							}
+						})
+					},
+					{ threshold: 0.15 }
+				)
+				revealEls.forEach(function (el) {
+					if (!el.classList.contains('revealed')) {
+						observer.observe(el)
+					}
+				})
+			})()
+		</script>
 	</body>
 </html>

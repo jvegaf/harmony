@@ -33,11 +33,11 @@ const bands: Band[] = [
 	data-label-es={es.section_label}
 >
 	{
-		bands.map((band) => {
+		bands.map((band, index) => {
 			const copyEn = en.bands[band.key]
 			const copyEs = es.bands[band.key]
 			return (
-				<article class="band">
+				<article class="band reveal" style={`--reveal-delay: ${index * 60}ms`}>
 					<div class="band-copy">
 						<h2>
 							<span data-lang="en">{copyEn.title}</span>
@@ -64,7 +64,7 @@ const bands: Band[] = [
 		})
 	}
 
-	<section id="screenshots" class="strip" aria-labelledby="strip-title">
+	<section id="screenshots" class="strip reveal" aria-labelledby="strip-title">
 		<div class="strip-main">
 			<h2 id="strip-title">
 				<span data-lang="en">{en.strip.title}</span>

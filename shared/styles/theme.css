@@ -156,3 +156,32 @@
 [data-font='source-code-pro'] {
 	--font-family: 'Source Code Pro', monospace;
 }
+
+/* =============================================================================
+   Motion and effect tokens — "Dark booth" landing motion direction (S28)
+   ========================================================================= */
+
+/* Promoted from design/harmony-landing-motion/01-dark-booth.html; the landing site
+   carries the same set in landing/src/styles/global.css. The app Slider already
+   consumed --ease-fluid with an inline fallback, so defining it here removes the
+   duplication. The glows are color-mix derivations of the accent and the wordmark
+   pair — no new literal colours. The unused direction tokens (--motion-beat,
+   --motion-bar, --surface-grid) are not promoted. */
+:root {
+	--ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+	--motion-drift: 28s;
+	--motion-reveal: 480ms;
+	--grain-opacity: 0.05;
+
+	/* Wordmark pair the warm glow derives from (the landing wordmark gradient). */
+	--wordmark-from: #f97316;
+	--wordmark-to: #f43f5e;
+
+	--glow-brand: radial-gradient(closest-side, color-mix(in srgb, var(--brand-primary) 20%, transparent), transparent);
+	--glow-warm: radial-gradient(
+		closest-side,
+		color-mix(in srgb, var(--wordmark-from) 16%, transparent),
+		color-mix(in srgb, var(--wordmark-to) 10%, transparent) 55%,
+		transparent
+	);
+}
