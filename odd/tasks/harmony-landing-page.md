@@ -142,6 +142,14 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   fails 6/7 with the build hint, root prettier/eslint clean on landing files, the workflow YAML
   parses (`yaml@2.9.0` from the repo's node_modules), `ci.yml`/`release.yml` untouched.
   commit: (parent)
+- L20 (evidence, closing): T5 `e657f1b`, T6 `36b5be5`, T7 `2ef6b3a`, docs `6d96648`. Independent
+  verifier (Risk item 5): S15–S23 met, S1–S14 regression met; `pnpm run build` exit 0, `pnpm test`
+  11/11, prettier/eslint clean. Native review lineage `review-21d2fba89716fac1` (base `2488cb2`,
+  22 files, 579 lines, high tier, lenses risk/readability/reliability) approved and acknowledged with
+  no correction. Four new non-blocking advisories: R2-001/R3-001 (copy-assets.mjs does not remove
+  stale files from the generated `landing/public/assets/`), R2-002 (the img guard treats an `<img>`
+  without the bilingual data attributes as decorative without checking `alt=""`), R3-002 (the dist
+  test does not check the build is fresh). Delivery (push, PR, merge) stays a human decision.
 - L18 (user): «es mas, creo incluso que, para clarificar podriamos renombrar deploy-pages a
   deploy-landing. que te parece?» — approved by the parent: rename the workflow file to
   `deploy-landing.yml` and update its self-path trigger and references.
