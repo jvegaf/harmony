@@ -137,32 +137,9 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 		}
 	}
 
-	/* Buttons — Button.svelte variants: primary / outline, rounded-md (6px), 150ms state changes. */
-	.btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 6px;
-		border: 1px solid transparent;
-		font-size: 14px;
-		font-weight: 500;
-		text-decoration: none;
-		white-space: nowrap;
-		cursor: pointer;
-	}
-
-	.btn-primary {
-		background: var(--brand-primary);
-		color: #fff;
-	}
-
-	.btn-primary:hover {
-		background: var(--brand-hover);
-	}
-
+	/* The primary CTA style (.btn / .btn-primary) lives in global.css so the hero
+	   and the download band share one definition (S19); only the outline variant
+	   is hero-specific. */
 	.btn-outline {
 		background: var(--surface-2);
 		border-color: var(--stroke);
@@ -199,15 +176,5 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 		box-shadow:
 			0 20px 25px -5px rgb(0 0 0 / 0.1),
 			0 8px 10px -6px rgb(0 0 0 / 0.1);
-	}
-
-	/* Motion only when the user has no reduced-motion preference (S13). */
-	@media (prefers-reduced-motion: no-preference) {
-		.btn {
-			transition:
-				background-color 150ms,
-				border-color 150ms,
-				color 150ms;
-		}
 	}
 </style>

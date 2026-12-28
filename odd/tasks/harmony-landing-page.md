@@ -58,6 +58,9 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   and a test asserts every band has its image (R2-005).
 - S21. The deploy workflow runs `pnpm test` before the build (R3-003), and the suite also pins the
   built-output structure (ids once, every `<img>` has an `alt`, no macOS claim).
+- S23. Rename `.github/workflows/deploy-pages.yml` to `.github/workflows/deploy-landing.yml` so the
+  file says what it deploys; update its self-referencing `paths:` trigger, the `name:` if it still
+  reads generic, and every reference (README, this document). (L18)
 - S22. Delete `.github/workflows/static.yml`: it is the legacy GitHub Pages template workflow
   (push to `master`, uploads the gone `./page/dist`, shares the `pages` concurrency group) and
   `deploy-pages.yml` already covers publishing the landing. (L17)
@@ -87,9 +90,10 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   copy from `landing/assets/` to ignored `landing/public/assets/`, shared primary button class in
   `global.css`, band data carries its image. Commit:
   `fix(landing): single screenshot source, shared button style, band data`
-- T7 — Deploy gate, stale workflow removal and structural tests (S15, S21, S22): `pnpm test`
-  before build in the deploy workflow, delete `.github/workflows/static.yml`, tests for band/image
-  coupling and the built-output structure. Commit:
+- T7 — Deploy gate, stale workflow removal, workflow rename and structural tests (S15, S21, S22,
+  S23): `pnpm test` before build in the deploy workflow, delete `.github/workflows/static.yml`,
+  rename `deploy-pages.yml` → `deploy-landing.yml` with its self-path trigger and doc references,
+  tests for band/image coupling and the built-output structure. Commit:
   `test(landing): run suites before deploy and pin output structure`
 - T4 — Tests, build and gates (S14): node test for translation parity + platform claim, `astro build`
   output checked in `dist/`, root eslint/prettier on landing files, README note if needed.
@@ -119,6 +123,9 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   tagline, description).
 - L8 (user, artboard comment 85o3oz9t): «solo vamos a tener WIndows y Linux» — no macOS claim.
 - L9 (user, artboard comment lbaverhd): «quitale» — the header Download button is removed.
+- L18 (user): «es mas, creo incluso que, para clarificar podriamos renombrar deploy-pages a
+  deploy-landing. que te parece?» — approved by the parent: rename the workflow file to
+  `deploy-landing.yml` and update its self-path trigger and references.
 - L17 (user): «si deploy-pages ya realiza las funciones de static.yml le damos boleto a static.yml sin
   mirar atr~» — delete `static.yml`; `deploy-pages.yml` is the only Pages pipeline.
 - L16 (user): «corrige todos los hallazgos» — fix the seven advisory findings of the native review

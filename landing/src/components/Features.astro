@@ -5,13 +5,18 @@ const base = import.meta.env.BASE_URL
 const en = translations.en.features
 const es = translations.es.features
 
-// Band screenshots: copy and alt text live in translations (EN + ES). Each
-// img keeps the EN alt as the no-JS fallback; the language script swaps alt
-// between data-alt-en / data-alt-es (S17).
-const bandImages = [
-	{ src: 'main-window.png' },
-	{ src: 'duplicate-finder.png' },
-	{ src: 'track-info.png' },
+// One record per band: the translations key plus its screenshot (S20). Every
+// entry must carry both — `key` is checked against the dictionary type and
+// `src` is required — so a band can never render without an image, and the
+// positional bandImages array is gone. Copy and alt text stay in translations
+// (EN + ES); the language script swaps alt between data-alt-en / data-alt-es
+// (S17).
+type Band = { key: keyof typeof en.bands; src: string }
+
+const bands: Band[] = [
+	{ key: 'traktor_sync', src: 'main-window.png' },
+	{ key: 'duplicate_finder', src: 'duplicate-finder.png' },
+	{ key: 'tagging', src: 'track-info.png' },
 ]
 ---
 
@@ -26,31 +31,35 @@ const bandImages = [
 	data-label-es={es.section_label}
 >
 	{
-		en.bands.map((band, i) => (
-			<article class="band">
-				<div class="band-copy">
-					<h2>
-						<span data-lang="en">{band.title}</span>
-						<span data-lang="es" class="hidden">{es.bands[i].title}</span>
-					</h2>
-					<p>
-						<span data-lang="en">{band.body}</span>
-						<span data-lang="es" class="hidden">{es.bands[i].body}</span>
-					</p>
-				</div>
-				<figure>
-					<img
-						src={`${base}assets/${bandImages[i].src}`}
-						width="2560"
-						height="1380"
-						alt={en.bands[i].alt}
-						data-alt-en={en.bands[i].alt}
-						data-alt-es={es.bands[i].alt}
-						loading="lazy"
-					/>
-				</figure>
-			</article>
-		))
+		bands.map((band) => {
+			const copyEn = en.bands[band.key]
+			const copyEs = es.bands[band.key]
+			return (
+				<article class="band">
+					<div class="band-copy">
+						<h2>
+							<span data-lang="en">{copyEn.title}</span>
+							<span data-lang="es" class="hidden">{copyEs.title}</span>
+						</h2>
+						<p>
+							<span data-lang="en">{copyEn.body}</span>
+							<span data-lang="es" class="hidden">{copyEs.body}</span>
+						</p>
+					</div>
+					<figure>
+						<img
+							src={`${base}assets/${band.src}`}
+							width="2560"
+							height="1380"
+							alt={copyEn.alt}
+							data-alt-en={copyEn.alt}
+							data-alt-es={copyEs.alt}
+							loading="lazy"
+						/>
+					</figure>
+				</article>
+			)
+		})
 	}
 
 	<section id="screenshots" class="strip" aria-labelledby="strip-title">

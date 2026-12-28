@@ -77,6 +77,39 @@ img {
 	height: auto;
 }
 
+/* --- Shared buttons (design/system.md Button.svelte: rounded-md 6px, 150ms
+   state changes). One primary definition for every CTA — hero and download
+   band — so the variants cannot drift apart (S19). The 150ms transition is
+   gated by the reduced-motion guard at the bottom of this file. --- */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 16px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 150ms,
+		border-color 150ms,
+		color 150ms;
+}
+
+.btn-primary {
+	background: var(--brand-primary);
+	color: #fff;
+}
+
+.btn-primary:hover {
+	background: var(--brand-hover);
+}
+
 /* --- Bilingual visibility: only the span matching <html lang> is shown --- */
 .hidden {
 	display: none;

@@ -10,6 +10,7 @@ export const translations = {
 				'Harmony is a free, open-source desktop music manager for Windows and Linux. Organize your collection, edit tags, find duplicates and sync with Traktor — fully offline.',
 		},
 		nav: {
+			nav_label: 'Main',
 			features: 'Features',
 			screenshots: 'Screenshots',
 			download: 'Download',
@@ -25,23 +26,23 @@ export const translations = {
 		},
 		features: {
 			section_label: 'Key features',
-			bands: [
-				{
+			bands: {
+				traktor_sync: {
 					title: 'Traktor sync, both ways',
 					body: 'Bidirectional NML sync keeps tracks, hot cues, loops and playlist hierarchies in step between Harmony and Traktor. Preview every change before applying it, and choose a merge strategy when the two libraries disagree.',
 					alt: 'Harmony library with playlists in the sidebar, the track grid and the waveform player, kept in sync with Traktor',
 				},
-				{
+				duplicate_finder: {
 					title: 'Find duplicates before they find you',
 					body: 'Fuzzy matching spots near-identical tracks even when titles or tags differ. Compare waveforms side by side, take the suggested keep, then bulk-delete the rest in one pass.',
 					alt: 'Duplicate finder showing two copies of the same track with side-by-side waveforms for comparison',
 				},
-				{
+				tagging: {
 					title: 'Tag your library in one click',
 					body: 'Tag search proposes match candidates with confidence scores and pulls cover art, BPM, key and label for you. Review the suggestion and confirm — batch tagging handles the whole selection.',
 					alt: 'Track info editor with metadata fields, cover art and filename-to-tag extraction',
 				},
-			],
+			},
 			strip: {
 				title: 'Also in the app',
 				pills: [
@@ -81,6 +82,7 @@ export const translations = {
 				'Harmony es un gestor de música de escritorio gratuito y de código abierto para Windows y Linux. Organiza tu colección, edita etiquetas, encuentra duplicados y sincroniza con Traktor — totalmente sin conexión.',
 		},
 		nav: {
+			nav_label: 'Menú principal',
 			features: 'Funciones',
 			screenshots: 'Capturas',
 			download: 'Descarga',
@@ -97,23 +99,23 @@ export const translations = {
 		},
 		features: {
 			section_label: 'Funciones',
-			bands: [
-				{
+			bands: {
+				traktor_sync: {
 					title: 'Sincronización con Traktor, en ambos sentidos',
 					body: 'La sincronización NML bidireccional mantiene tracks, hot cues, loops y jerarquías de playlists en sintonía entre Harmony y Traktor. Vista previa de cada cambio antes de aplicarlo y estrategia de fusión cuando las dos bibliotecas difieren.',
 					alt: 'Biblioteca de Harmony con las playlists en la barra lateral, la grilla de tracks y el reproductor de forma de onda, en sincronía con Traktor',
 				},
-				{
+				duplicate_finder: {
 					title: 'Encontrá los duplicados antes que ellos',
 					body: 'La coincidencia difusa detecta tracks casi idénticos aunque cambien el título o las etiquetas. Compará las formas de onda lado a lado, aceptá el sugerido y borrá el resto en una sola pasada.',
 					alt: 'Buscador de duplicados mostrando dos copias del mismo track con formas de onda lado a lado para comparar',
 				},
-				{
+				tagging: {
 					title: 'Etiquetá tu biblioteca en un clic',
 					body: 'La búsqueda por etiquetas propone coincidencias con puntajes de confianza y trae carátula, BPM, tono y sello. Revisá la sugerencia y confirmá: el etiquetado por lote procesa toda la selección.',
 					alt: 'Editor de info de track con campos de metadatos, carátula y extracción de nombre de archivo a etiquetas',
 				},
-			],
+			},
 			strip: {
 				title: 'También en la app',
 				pills: [
