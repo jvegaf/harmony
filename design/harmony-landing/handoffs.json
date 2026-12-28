@@ -3,12 +3,13 @@
   "chosen": "01-product-first.html",
   "handoffs": {
     "01-product-first.html": {
-      "status": "in_progress",
+      "status": "implemented",
       "queued": true,
       "sentAt": "2026-12-28T00:17:36.471Z",
       "startedAt": "2026-12-28T00:17:56.964Z",
-      "implementedAt": null,
-      "note": "Implementing the Product-first artboard in the landing/ site."
+      "implementedAt": "2026-12-28T01:07:24.834Z",
+      "note": "Implemented as the Astro landing site in landing/ (base /harmony/): Navbar (no header Download), Hero title block + 1180px centered screenshot, three feature bands, also-in-the-app strip, download band (Windows · Linux) and footer, EN/ES + light/dark toggles. Verified S1–S14; native review approved after one bounded correction.",
+      "previewUrl": "http://127.0.0.1:4321/harmony/"
     }
   }
 }
