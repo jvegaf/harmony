@@ -61,6 +61,12 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - S23. Rename `.github/workflows/deploy-pages.yml` to `.github/workflows/deploy-landing.yml` so the
   file says what it deploys; update its self-referencing `paths:` trigger, the `name:` if it still
   reads generic, and every reference (README, this document). (L18)
+- S29. Screenshot hover zoom: hovering a product screenshot (the hero shot and the five
+  feature-band shots) enlarges it (transform scale about its centre, smooth transition with
+  `--ease-fluid`), and any scroll immediately returns every enlarged screenshot to its normal size
+  and position (the zoom class is cleared on scroll). Gated by `prefers-reduced-motion: no-preference`
+  so under reduce there is no zoom transition; the hero's existing hover tilt rides the same state so
+  scroll resets it too. (L27)
 - S27. «nos vamos a quedar con la opcion 1» — the landing adopts the "Dark booth" motion direction
   (`design/harmony-landing-motion/01-dark-booth.html`): drifting accent/warm radial glows and a faint
   SVG grain behind the hero, an underglow plus a subtle hover tilt on the hero screenshot, and scroll
@@ -113,6 +119,9 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   copy from `landing/assets/` to ignored `landing/public/assets/`, shared primary button class in
   `global.css`, band data carries its image. Commit:
   `fix(landing): single screenshot source, shared button style, band data` (committed: `36b5be5`)
+- T13 — Screenshot hover zoom reset on scroll (S29): pointer-enter zoom state + scroll reset
+  listener + reduced-motion gate + tests. Commit:
+  `feat(landing): zoom screenshots on hover, reset on scroll`
 - T11 — Dark booth motion treatment + token promotion (S27, S28): tokens into
   `landing/src/styles/global.css` and `shared/styles/theme.css`, glows/grain layer, hero underglow
   and hover tilt, scroll reveals, tests. Commit:
@@ -265,6 +274,9 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - L10 (evidence): RDD is on (`gentle-ai review mode status` → receipt-driven development: on); the
   task is large (feature doc + work-unit commits) and risk names item 5 (new Astro dependency,
   deploy workflow change), so an independent verifier and native review follow verification.
+- L27 (user): «vamos a darle algun retoque mas, vamos a meter un efecto que amplie las capturas
+  cuando hacemos hover y que vuelva a su tamano y posicion cuando hacemos scroll» — hover zoom on the
+  screenshots, cleared on scroll.
 - L26 (user): «nos vamos a quedar con la opcion 1» — adopt the Dark booth motion direction
   (01-dark-booth.html); promote its motion/glow/grain tokens into the design system sources.
 - L25 (evidence, docs): added `design/harmony-landing-motion/` — motion/background directions for the implemented landing page: `design.json` manifest plus three 1440×3400 artboards (`01-dark-booth.html`, `02-bpm-pulse.html`, `03-crate-texture.html`), carrying the live page's content (five feature bands, 9-pill strip, v2.3.0 release line) with the screenshots copied from `landing/assets/`.

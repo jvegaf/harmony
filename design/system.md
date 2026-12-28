@@ -4,7 +4,7 @@ Derived from the project's own sources: `shared/styles/theme.css`, `src/style.cs
 
 Themes are selected by attributes on `<html>` (`data-theme`, `data-accent`, `data-font`), bootstrapped in `src/app.html:8-72` (sets `data-theme` at `:22`, `data-accent` at `:51`, `data-font` at `:69`) and applied at runtime by `shared/stores/settings.ts:340-362` (`applyTheme` `:340`, `applyAccentColor` `:354`, `applyFont` `:359`).
 
-The landing site uses the same token names as the app: `landing/src/styles/global.css` re-declares the dark/light surfaces, text and stroke tokens and the default blue accent with identical values, so the shared tokens are one system across app and site. The design board (`design/system.html`) renders these tokens and the core components, including the landing's shared primary button and page-layout samples.
+The landing site uses the same token names as the app: `landing/src/styles/global.css` re-declares the dark/light surfaces, text and stroke tokens, the default blue accent and — since the Dark booth motion promotion (S28) — the motion and effect token set (`--ease-fluid`, `--motion-drift`, `--motion-reveal`, `--grain-opacity`, `--wordmark-from`, `--wordmark-to`, `--glow-brand`, `--glow-warm`), all with identical values, and `shared/styles/theme.css` now declares the same eight, so the shared tokens are one system across app and site. The design board (`design/system.html`) renders these tokens and the core components, including the landing's shared primary button, page-layout samples and Dark booth motion demos.
 
 ## Colors — dark theme (default)
 
@@ -107,7 +107,7 @@ Tailwind `@theme` maps `--color-surface-0/1/2`, `--color-text-primary/secondary/
 
 ## Colors — landing site tokens
 
-The landing site re-declares the shared tokens in `landing/src/styles/global.css` with the same names and values, so app and site stay one system. It defines 13 custom properties: 12 duplicate app tokens (listed below) and one landing-only token (`--font-mono`). The file's header comment (`landing/src/styles/global.css:1-8`) states the tokens come from this document and that fonts use system stacks only — no remote fonts.
+The landing site re-declares the shared tokens in `landing/src/styles/global.css` with the same names and values, so app and site stay one system. It defines 21 distinct custom properties: 12 duplicate app tokens (listed below), one landing-only token (`--font-mono`), and the 8 Dark booth motion/effect tokens (`--wordmark-from`, `--wordmark-to`, `--ease-fluid`, `--motion-drift`, `--motion-reveal`, `--grain-opacity`, `--glow-brand`, `--glow-warm`; `landing/src/styles/global.css:58-74`), which `shared/styles/theme.css:170-187` now also declares — the motion set is shared, not landing-only (see Colors — dark booth glows and wordmark, and the Motion section). The file's header comment (`landing/src/styles/global.css:1-7`) states the tokens come from this document and that fonts use system stacks only — no remote fonts.
 
 | Token | Value | Relationship to app tokens | Source |
 | --- | --- | --- | --- |
@@ -133,7 +133,20 @@ The landing site re-declares the shared tokens in `landing/src/styles/global.css
 | `--font-family` | `-apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif` | Duplicate of `data-font="system"` (`shared/styles/theme.css:137`) | `landing/src/styles/global.css:48` |
 | `--font-mono` | `ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace` | Landing-only; the app has no mono token (its `code` role uses Tailwind `font-mono`) | `landing/src/styles/global.css:49` |
 
-The landing dark/light blocks also set `color-scheme: dark` (`landing/src/styles/global.css:23`) and `color-scheme: light` (`landing/src/styles/global.css:39`). Base rules: universal reset `box-sizing: border-box; margin: 0; padding: 0` (`landing/src/styles/global.css:53-59`); `html { scroll-behavior: smooth; -webkit-text-size-adjust: 100% }` (`:61-64`); `body { font-family: var(--font-family); line-height: 1.6; color: var(--text-primary); background-color: var(--surface-0); -webkit-font-smoothing: antialiased }` (`:66-72`); `img { display: block; max-width: 100%; height: auto }` (`:74-78`).
+The landing dark/light blocks also set `color-scheme: dark` (`landing/src/styles/global.css:23`) and `color-scheme: light` (`landing/src/styles/global.css:39`). Base rules: universal reset `box-sizing: border-box; margin: 0; padding: 0` (`landing/src/styles/global.css:77-83`); `html { scroll-behavior: smooth; -webkit-text-size-adjust: 100% }` (`:85-88`); `body { position: relative; font-family: var(--font-family); line-height: 1.6; color: var(--text-primary); background-color: var(--surface-0); -webkit-font-smoothing: antialiased }` (`:90-97`; `position: relative` anchors the decorative background layer); `main, footer { position: relative; z-index: 1 }` keeps page content above that layer (`:101-105`); `img { display: block; max-width: 100%; height: auto }` (`:107-111`).
+
+## Colors — dark booth glows and wordmark
+
+Promoted with the Dark booth motion direction (S28). The wordmark pair lives in both token blocks; the glows are `color-mix` derivations of the accent and the wordmark pair — no new literal colours.
+
+| Token | Value | Usage | Source |
+| --- | --- | --- | --- |
+| `--wordmark-from` | `#f97316` | Wordmark gradient start; warm glow inner stop | `shared/styles/theme.css:177`, `landing/src/styles/global.css:59` |
+| `--wordmark-to` | `#f43f5e` | Wordmark gradient end; warm glow mid stop | `shared/styles/theme.css:178`, `landing/src/styles/global.css:60` |
+| `--glow-brand` | `radial-gradient(closest-side, color-mix(in srgb, var(--brand-primary) 20%, transparent), transparent)` | Brand glow behind the hero (top-right) | `shared/styles/theme.css:180`, `landing/src/styles/global.css:67` |
+| `--glow-warm` | `radial-gradient(closest-side, color-mix(in srgb, var(--wordmark-from) 16%, transparent), color-mix(in srgb, var(--wordmark-to) 10%, transparent) 55%, transparent)` | Warm wordmark-pair glow behind the hero (bottom-left) | `shared/styles/theme.css:181-186`, `landing/src/styles/global.css:68-73` |
+
+Consumers: the hero wordmark gradient reads the pair (`Hero.astro:99`); `Background.astro` paints the two glows (`.glow-brand` `:45`, `.glow-warm` `:51`).
 
 ## Typography
 
@@ -166,7 +179,7 @@ Size / weight / role scale used by `Text.svelte` (`src/lib/components/common/Tex
 
 Size map (`Text.svelte:129-134`): `xs: text-xs` (12px), `sm: text-sm` (14px), `base: text-base` (16px), `lg: text-lg` (18px). Weight map (`Text.svelte:136-141`): `normal`, `medium`, `semibold`, `bold`.
 
-The landing site sets its own display scale per component (not tokenized): hero `h1` 40px/800 (56px from 640px, 96px from 768px, `letter-spacing: -0.02em`, `line-height: 1`) with an orange→rose wordmark gradient (`--wordmark-from: #f97316`, `--wordmark-to: #f43f5e`, `Hero.astro:56-57,77-106`); tagline 26px/600 (`Hero.astro:108-114`); lede 20px, `max-width: 720px` (`Hero.astro:116-123`); band heading 24px/600 (`Features.astro:123-129`); band body 15px, `max-width: 62ch` (`Features.astro:131-137`); strip and download labels 11px/12px uppercase, `letter-spacing: 0.075em` (`Features.astro:174-180`, `Download.astro:60-66`); pills 13px (`Features.astro:189-196`); footer 13px (`Footer.astro:24-34`).
+The landing site sets its own display scale per component (not tokenized): hero `h1` 40px/800 (56px from 640px, 96px from 768px, `letter-spacing: -0.02em`, `line-height: 1`) with an orange→rose wordmark gradient behind an `@supports background-clip: text` guard, reading the shared token pair (`linear-gradient(90deg, var(--wordmark-from), var(--wordmark-to))`, `Hero.astro:96-105`; the pair lives in the token block, `global.css:59-60` / `theme.css:177-178`); tagline 26px/600 (`Hero.astro:107-113`); lede 20px, `max-width: 720px` (`Hero.astro:115-121`); band heading 24px/600 (`Features.astro:123-129`); band body 15px, `max-width: 62ch` (`Features.astro:131-137`); strip and download labels 11px/12px uppercase, `letter-spacing: 0.075em` (`Features.astro:174-180`, `Download.astro:60-66`); pills 13px (`Features.astro:189-196`); footer 13px (`Footer.astro:24-34`).
 
 ## Spacing
 
@@ -197,8 +210,8 @@ No radius custom properties; Tailwind radius utilities used by components, plus 
 | `rounded-md` | 0.375rem (6px) | Buttons, icon buttons | `Button.svelte:24-25`, `IconButton.svelte:40` |
 | `rounded-lg` | 0.5rem (8px) | Modal panel | `Modal.svelte:112` |
 | `rounded-full` | 9999px | Seek bar track and fill | `BeatportRecommendationsModal.svelte:455,461` |
-| `border-radius: 6px` | 6px | Landing `.btn`, icon buttons, language button, brand mark | `landing/src/styles/global.css:92`, `Navbar.astro:112,152,167` |
-| `border-radius: 8px` | 8px | Landing screenshots (hero figure, band images) | `Hero.astro:175`, `Features.astro:147` |
+| `border-radius: 6px` | 6px | Landing `.btn`, icon buttons, language button, brand mark | `landing/src/styles/global.css:125`, `Navbar.astro:112,152,167` |
+| `border-radius: 8px` | 8px | Landing screenshots (hero figure, band images) | `Hero.astro:174`, `Features.astro:147` |
 | `border-radius: 9999px` | 9999px | Landing "also in the app" pills | `Features.astro:192` |
 
 ## Shadows
@@ -210,11 +223,22 @@ No shadow custom properties; Tailwind shadow utilities are the source:
 | `shadow-lg` | `0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)` | Tooltip | `Tooltip.svelte:179` |
 | `shadow-xl` | `0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)` | Modal panel | `Modal.svelte:112` |
 
-The landing reuses the `shadow-xl` values verbatim on the hero screenshot (`Hero.astro:176-179`); no other landing shadow exists.
+The landing reuses the `shadow-xl` values verbatim on the hero screenshot (`Hero.astro:175-178`); no other landing shadow exists.
 
 ## Motion
 
-No motion custom properties; the durations and curves below are the values used:
+Motion and effect tokens (S28, "Dark booth" direction), declared in both token blocks with identical values — `shared/styles/theme.css:170-187` and `landing/src/styles/global.css:58-74`:
+
+| Token | Value | Usage | Source |
+| --- | --- | --- | --- |
+| `--ease-fluid` | `cubic-bezier(0.32, 0.72, 0, 1)` | Shared easing: slider, glow drift, hero tilt, scroll reveals | `shared/styles/theme.css:171`, `landing/src/styles/global.css:62` |
+| `--motion-drift` | `28s` | Glow drift animation duration | `shared/styles/theme.css:172`, `landing/src/styles/global.css:63` |
+| `--motion-reveal` | `480ms` | Scroll reveal transition duration | `shared/styles/theme.css:173`, `landing/src/styles/global.css:64` |
+| `--grain-opacity` | `0.05` | FractalNoise grain overlay opacity | `shared/styles/theme.css:174`, `landing/src/styles/global.css:65` |
+
+The unused direction tokens from the artboard (`--motion-beat`, `--motion-bar`, `--surface-grid`) are not promoted.
+
+Durations and curves in use:
 
 | Motion | Value | Where used | Source |
 | --- | --- | --- | --- |
@@ -222,11 +246,26 @@ No motion custom properties; the durations and curves below are the values used:
 | Modal enter | `scale` from `0.95`, `200ms` | Modal panel transitions in | `Modal.svelte:114` |
 | Tooltip enter/exit | `fade`, `200ms` | Tooltip | `Tooltip.svelte:182` |
 | App fade-in | `fade-in` keyframes, `opacity 0 → 1` | `src/style.css:165-171` |
-| Slider easing | `--ease-fluid` with fallback `cubic-bezier(0.32, 0.72, 0, 1)` | Slider thumb/ticks | `shared/components/Slider.svelte:224,232` |
-| Landing button state change | `150ms`, properties `background-color, border-color, color` | Landing `.btn` hover | `landing/src/styles/global.css:98-101` |
+| Slider easing | `--ease-fluid` with inline fallback `cubic-bezier(0.32, 0.72, 0, 1)` (token now defined in `shared/styles/theme.css:171`) | Slider thumb/ticks | `shared/components/Slider.svelte:224,232` |
+| Landing button state change | `150ms`, properties `background-color, border-color, color` | Landing `.btn` hover | `landing/src/styles/global.css:131-134` |
 | Landing nav/icon motion | `150ms` transitions, only under `prefers-reduced-motion: no-preference` | Navbar links, icon/language buttons | `Navbar.astro:198-208` |
 
-Reduced motion: the landing site ships a reduced-motion guard — `@media (prefers-reduced-motion: reduce)` sets `animation-duration: 0.01ms !important`, `animation-iteration-count: 1 !important`, `transition-duration: 0.01ms !important` and `scroll-behavior: auto !important` on all elements (`landing/src/styles/global.css:130-138`), and Navbar gates its transitions behind `no-preference` (`Navbar.astro:198-208`). The app sources (`src/style.css`, components) still have no reduced-motion rule; the design board and artboards respect it locally.
+### Dark booth motion (landing)
+
+The adopted "Dark booth" direction (S27), all gated behind `prefers-reduced-motion: no-preference` with content complete and static under reduce or without JS:
+
+| Rule | Values | Source |
+| --- | --- | --- |
+| Glow drift | Two 1100px radial glows (`--glow-brand` top-right, `--glow-warm` bottom-left) drift transform-only, `var(--motion-drift) var(--ease-fluid) infinite alternate`; keyframes `drift-brand` (`translate3d(0,0,0) scale(1)` → `translate3d(-140px, 110px, 0) scale(1.12)`) and `drift-warm` (`translate3d(0, 0, 0) scale(1.08)` → `translate3d(150px, -90px, 0) scale(1)`) | `Background.astro:8-10,35-52,64-92` |
+| Grain | `fractalNoise` SVG overlay (`baseFrequency="0.8"`, `numOctaves="2"`, desaturated), `opacity: var(--grain-opacity)` | `Background.astro:12-17,56-60` |
+| Decorative layer | `.bg`/`.grain` absolutely positioned (`inset: 0`, `z-index: 0`, `pointer-events: none`, `overflow: hidden` clips the glows' negative-offset bleed); `body` is `position: relative`; `main, footer` carry `z-index: 1` | `Background.astro:24-31`, `global.css:91,101-105` |
+| Hero underglow | Static decorative accent light pooled under the screenshot: 900px × 28px, `radial-gradient(closest-side, color-mix(in srgb, var(--brand-primary) 30%, transparent), transparent)`, `filter: blur(10px)` | `Hero.astro:51,182-189` |
+| Hero hover tilt | Screenshot tilts `perspective(1400px) rotateX(1.6deg) rotateY(-1.6deg) scale(1.008)`, transition `transform 150ms var(--ease-fluid)`; gated on `no-preference` + `(hover: hover)` | `Hero.astro:194-204` |
+| Scroll reveals | `.reveal` elements fade + `translateY(8px)` over `var(--motion-reveal) var(--ease-fluid)`; hidden-armed state only when the Layout.astro script added `.js` under `no-preference`; `.revealed` restores `opacity: 1` / `translateY(0)`; bands stagger through `--reveal-delay` (60ms per band) | `global.css:162-182`, `Features.astro:40,67`, `Layout.astro:46-82` |
+| Reveal script | Inline script: skips when `IntersectionObserver` is missing or `prefers-reduced-motion: reduce` matches; pre-marks in-viewport elements `.revealed` before adding `.js` (no load flash); observer threshold `0.15`, unobserves after reveal | `Layout.astro:46-82` |
+| Reveal targets | Hero section, feature bands, strip, download band, footer carry `reveal` | `Hero.astro:11`, `Features.astro:40,67`, `Download.astro:13`, `Footer.astro:9` |
+
+Reduced motion: the landing site ships a reduced-motion guard — `@media (prefers-reduced-motion: reduce)` sets `animation-duration: 0.01ms !important`, `animation-iteration-count: 1 !important`, `transition-duration: 0.01ms !important` and `scroll-behavior: auto !important` on all elements (`landing/src/styles/global.css:185-194`), Navbar gates its transitions behind `no-preference` (`Navbar.astro:198-208`), and the drift/tilt/reveal rules above are gated the same way. The app sources (`src/style.css`, components) still have no reduced-motion rule; the design board and artboards respect it locally.
 
 ## Components
 
@@ -261,19 +300,19 @@ Backdrop `bg-black/60` (`:105`); panel `flex max-h-[85vh] w-full flex-col overfl
 
 ### Landing shared button (`.btn` / `.btn-primary`)
 
-One primary definition for every landing CTA — hero and download band — so the variants cannot drift apart (`landing/src/styles/global.css:80-111`):
+One primary definition for every landing CTA — hero and download band — so the variants cannot drift apart (`landing/src/styles/global.css:117-144`):
 
 | Rule | Values | Source |
 | --- | --- | --- |
-| `.btn` | `display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 6px; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer` | `landing/src/styles/global.css:84-97` |
-| `.btn` transition | `background-color 150ms, border-color 150ms, color 150ms` | `landing/src/styles/global.css:98-101` |
-| `.btn-primary` | `background: var(--brand-primary); color: #fff` | `landing/src/styles/global.css:104-107` |
-| `.btn-primary:hover` | `background: var(--brand-hover)` | `landing/src/styles/global.css:109-111` |
-| `.btn-outline` (hero-only) | `background: var(--surface-2); border-color: var(--stroke); color: var(--text-primary)`; hover `border-color: var(--brand-primary)` | `Hero.astro:143-151` |
+| `.btn` | `display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 6px; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer` | `landing/src/styles/global.css:118-130` |
+| `.btn` transition | `background-color 150ms, border-color 150ms, color 150ms` | `landing/src/styles/global.css:131-134` |
+| `.btn-primary` | `background: var(--brand-primary); color: #fff` | `landing/src/styles/global.css:137-140` |
+| `.btn-primary:hover` | `background: var(--brand-hover)` | `landing/src/styles/global.css:142-144` |
+| `.btn-outline` (hero-only) | `background: var(--surface-2); border-color: var(--stroke); color: var(--text-primary)`; hover `border-color: var(--brand-primary)` | `Hero.astro:142-150` |
 
 ### Landing page layout
 
-Page landmarks: `<html lang={lang} data-theme="dark">` (`landing/src/layouts/Layout.astro:21`); `index.astro` composes `Navbar` → `main`(`Hero`, `Features`, `Download`) → `Footer` (`landing/src/pages/index.astro:11-17`).
+Page landmarks: `<html lang={lang} data-theme="dark">` (`landing/src/layouts/Layout.astro:22`); `index.astro` composes `Navbar` → `main`(`Hero`, `Features`, `Download`) → `Footer` (`landing/src/pages/index.astro:11-17`). The decorative Dark booth layer renders first in `<body>` (`<Background />`, `Layout.astro:44`), above the page content, which `global.css:101-105` stacks at `z-index: 1`.
 
 | Element | Values | Source |
 | --- | --- | --- |
@@ -294,9 +333,9 @@ Only the span matching `<html lang>` is shown; the language toggle swaps `lang` 
 
 | Rule | Effect | Source |
 | --- | --- | --- |
-| `.hidden { display: none }` | Hides the span not matching the active language (set by the toggle) | `landing/src/styles/global.css:114-116` |
-| `[lang='en'] [data-lang='es'], [lang='es'] [data-lang='en'] { display: none }` | Hides the non-matching language even without the class | `landing/src/styles/global.css:118-120` |
+| `.hidden { display: none }` | Hides the span not matching the active language (set by the toggle) | `landing/src/styles/global.css:147-149` |
+| `[lang='en'] [data-lang='es'], [lang='es'] [data-lang='en'] { display: none }` | Hides the non-matching language even without the class | `landing/src/styles/global.css:151-154` |
 
 ### Focus and scrollbar (`src/style.css:83-99,111-114,148-150`)
 
-Focus ring: `*:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px }` (`src/style.css:111-114`); default outline removed on `*:focus` (`src/style.css:148-150`). The landing defines the identical focus ring (`landing/src/styles/global.css:124-127`). Scrollbar 8px wide with `border-radius: 4px` thumb, hover `--text-tertiary` (`src/style.css:83-99`).
+Focus ring: `*:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px }` (`src/style.css:111-114`); default outline removed on `*:focus` (`src/style.css:148-150`). The landing defines the identical focus ring (`landing/src/styles/global.css:157-160`). Scrollbar 8px wide with `border-radius: 4px` thumb, hover `--text-tertiary` (`src/style.css:83-99`).

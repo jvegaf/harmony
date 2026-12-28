@@ -24,6 +24,20 @@
 		--font-family: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 		/* Landing-only token (landing/src/styles/global.css:49); the app has no mono token. */
 		--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+		/* Dark booth motion/effect tokens — identical in shared/styles/theme.css:170-187 and landing/src/styles/global.css:58-74. */
+		--ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+		--motion-drift: 28s;
+		--motion-reveal: 480ms;
+		--grain-opacity: 0.05;
+		--wordmark-from: #f97316;
+		--wordmark-to: #f43f5e;
+		--glow-brand: radial-gradient(closest-side, color-mix(in srgb, var(--brand-primary) 20%, transparent), transparent);
+		--glow-warm: radial-gradient(
+			closest-side,
+			color-mix(in srgb, var(--wordmark-from) 16%, transparent),
+			color-mix(in srgb, var(--wordmark-to) 10%, transparent) 55%,
+			transparent
+		);
 	}
 	* { box-sizing: border-box; }
 	html, body { margin: 0; }
@@ -36,7 +50,7 @@
 		line-height: 1.45;
 		padding: 32px;
 	}
-	/* Focus ring — identical in src/style.css:111-114 and landing/src/styles/global.css:124-127 */
+	/* Focus ring — identical in src/style.css:111-114 and landing/src/styles/global.css:157-160 */
 	:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
 	h1, h2, h3, p { margin: 0; }
 	.page-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; }
@@ -84,8 +98,8 @@
 	.btn-sm { padding: 6px 10px; font-size: 12px; }
 	.btn-md { padding: 8px 12px; font-size: 14px; }
 	.btn-lg { padding: 8px 16px; font-size: 16px; }
-	/* Landing shared CTA — verbatim values from landing/src/styles/global.css:84-111
-	   (.btn / .btn-primary) plus the hero-only outline variant (Hero.astro:143-151). */
+	/* Landing shared CTA — verbatim values from landing/src/styles/global.css:117-144
+	   (.btn / .btn-primary) plus the hero-only outline variant (Hero.astro:142-150). */
 	.lbtn {
 		display: inline-flex; align-items: center; justify-content: center; gap: 8px;
 		height: 40px; padding: 0 16px;
@@ -123,7 +137,7 @@
 	.shadow-lg { box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1); }
 	.shadow-xl { box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1); }
 	.track { height: 6px; border-radius: 9999px; background: var(--surface-0); overflow: hidden; width: 160px; }
-	.track > span { display: block; height: 100%; border-radius: 9999px; background: var(--brand-primary); animation: fill 1200ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+	.track > span { display: block; height: 100%; border-radius: 9999px; background: var(--brand-primary); animation: fill 1200ms var(--ease-fluid) both; }
 	@keyframes fill { from { width: 10%; } to { width: 62%; } }
 	.modal-demo { max-width: 420px; border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
 	.modal-demo header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--stroke-subtle); }
@@ -164,7 +178,7 @@
 	   <html lang="es"> means that rule never matches. This re-show is demo scaffolding,
 	   not source behavior. */
 	.lang-frame--es [data-lang='es'] { display: inline; }
-	/* Reduced-motion guard — synced with landing/src/styles/global.css:130-138 */
+	/* Reduced-motion guard — synced with landing/src/styles/global.css:185-194 */
 	@media (prefers-reduced-motion: reduce) {
 		*,
 		*::before,
@@ -174,6 +188,65 @@
 			transition-duration: 0.01ms !important;
 			scroll-behavior: auto !important;
 		}
+	}
+	/* Dark booth swatches — values from shared/styles/theme.css:170-187. */
+	.wordmark-sample {
+		font-size: 28px;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+		line-height: 1;
+		color: var(--wordmark-from);
+	}
+	@supports (-webkit-background-clip: text) or (background-clip: text) {
+		.wordmark-sample {
+			background: linear-gradient(90deg, var(--wordmark-from), var(--wordmark-to));
+			-webkit-background-clip: text;
+			background-clip: text;
+			-webkit-text-fill-color: transparent;
+			color: transparent;
+		}
+	}
+	.glow-chip { position: relative; overflow: hidden; background: var(--surface-0); }
+	.glow-chip .glow-fill { position: absolute; inset: 0; }
+	.glow-chip--brand .glow-fill { background: var(--glow-brand); }
+	.glow-chip--warm .glow-fill { background: var(--glow-warm); }
+	.grain-chip { position: relative; overflow: hidden; background: var(--surface-0); }
+	/* Dark booth live demos — rules mirror Background.astro, Hero.astro and global.css:162-182. */
+	.booth-demo { position: relative; height: 260px; border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; background: var(--surface-0); }
+	.booth-glow { position: absolute; width: 1100px; height: 1100px; border-radius: 50%; }
+	.booth-glow--brand { top: -420px; right: -300px; background: var(--glow-brand); }
+	.booth-glow--warm { bottom: -460px; left: -340px; background: var(--glow-warm); }
+	.booth-grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: var(--grain-opacity); pointer-events: none; }
+	@media (prefers-reduced-motion: no-preference) {
+		.booth-glow--brand { animation: drift-brand var(--motion-drift) var(--ease-fluid) infinite alternate; }
+		.booth-glow--warm { animation: drift-warm var(--motion-drift) var(--ease-fluid) infinite alternate; }
+	}
+	@keyframes drift-brand {
+		from { transform: translate3d(0, 0, 0) scale(1); }
+		to { transform: translate3d(-140px, 110px, 0) scale(1.12); }
+	}
+	@keyframes drift-warm {
+		from { transform: translate3d(0, 0, 0) scale(1.08); }
+		to { transform: translate3d(150px, -90px, 0) scale(1); }
+	}
+	.tilt-card {
+		width: 260px; height: 150px; border: 1px solid var(--stroke); border-radius: 8px;
+		background: linear-gradient(135deg, var(--surface-2), var(--surface-1));
+		display: grid; place-items: center; font-size: 11px; color: var(--text-secondary);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.tilt-card { transition: transform 150ms var(--ease-fluid); }
+	}
+	@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+		.tilt-wrap:hover .tilt-card { transform: perspective(1400px) rotateX(1.6deg) rotateY(-1.6deg) scale(1.008); }
+	}
+	/* Scroll-reveal demo — same armed-state rules as global.css:168-182; the inline
+	   script below mirrors Layout.astro:46-82 (.js is added only under no-preference
+	   with IntersectionObserver available, so without JS or under reduce the block
+	   stays visible and complete). */
+	@media (prefers-reduced-motion: no-preference) {
+		.js .reveal { opacity: 0; transform: translateY(8px); transition: opacity var(--motion-reveal) var(--ease-fluid), transform var(--motion-reveal) var(--ease-fluid); transition-delay: var(--reveal-delay, 0ms); }
+		.js .reveal.revealed { opacity: 1; transform: translateY(0); }
 	}
 </style>
 </head>
@@ -235,6 +308,25 @@
 			<p class="note" style="margin-top:8px">The landing uses the default blue accent with the same values (<code>landing/src/styles/global.css:43-46</code>); status colors are app-only (<code>src/style.css:32-35</code>).</p>
 		</section>
 
+		<section aria-labelledby="sec-booth-colors">
+			<h2 id="sec-booth-colors">Dark booth glows and wordmark (S28)</h2>
+			<div class="grid cols-5">
+				<div class="swatch"><div class="chip" style="background:#f97316"></div><div class="meta"><code>--wordmark-from</code><span>#f97316</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#f43f5e"></div><div class="meta"><code>--wordmark-to</code><span>#f43f5e</span></div></div>
+				<div class="swatch"><div class="chip glow-chip glow-chip--brand"><div class="glow-fill"></div></div><div class="meta"><code>--glow-brand</code><span>brand-primary 20% radial</span></div></div>
+				<div class="swatch"><div class="chip glow-chip glow-chip--warm"><div class="glow-fill"></div></div><div class="meta"><code>--glow-warm</code><span>wordmark 16%→10% radial</span></div></div>
+				<div class="swatch"><div class="chip grain-chip"><svg class="booth-grain" aria-hidden="true" focusable="false" preserveAspectRatio="none"><filter id="board-grain-noise"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch" /><feColorMatrix type="saturate" values="0" /></filter><rect width="100%" height="100%" filter="url(#board-grain-noise)" /></svg></div><div class="meta"><code>--grain-opacity</code><span>0.05</span></div></div>
+			</div>
+			<div class="panel stack" style="margin-top:16px">
+				<span class="h4">Wordmark gradient</span>
+				<div class="row" style="gap:16px">
+					<span class="wordmark-sample">Harmony</span>
+					<span class="note">linear-gradient(90deg, var(--wordmark-from), var(--wordmark-to)) — read by <code>Hero.astro:99</code> behind an <code>@supports</code> background-clip guard; tokens at <code>theme.css:177-178</code> / <code>global.css:59-60</code>.</span>
+				</div>
+			</div>
+			<p class="note" style="margin-top:8px">Glows are <code>color-mix</code> derivations of the accent and the wordmark pair — no new literal colours (<code>shared/styles/theme.css:180-186</code>, <code>landing/src/styles/global.css:67-73</code>).</p>
+		</section>
+
 		<section aria-labelledby="sec-typography">
 			<h2 id="sec-typography">Typography</h2>
 			<div class="grid cols-2" style="grid-template-columns: 1fr 1fr; gap: 24px">
@@ -287,17 +379,56 @@
 					<span class="h4">Shadows</span>
 					<div class="shadow-box shadow-lg">shadow-lg · tooltip</div>
 					<div class="shadow-box shadow-xl">shadow-xl · modal panel</div>
-					<p class="note">The landing reuses shadow-xl on the hero screenshot (<code>Hero.astro:176-179</code>).</p>
+					<p class="note">The landing reuses shadow-xl on the hero screenshot (<code>Hero.astro:175-178</code>).</p>
 				</div>
 				<div class="panel stack">
 					<span class="h4">Motion</span>
+					<div class="row"><span class="label">--ease-fluid</span><span class="note">cubic-bezier(0.32, 0.72, 0, 1) · <code>theme.css:171</code> / <code>global.css:62</code></span></div>
+					<div class="row"><span class="label">--motion-drift</span><span class="note">28s · glow drift · <code>theme.css:172</code> / <code>global.css:63</code></span></div>
+					<div class="row"><span class="label">--motion-reveal</span><span class="note">480ms · scroll reveals · <code>theme.css:173</code> / <code>global.css:64</code></span></div>
+					<div class="row"><span class="label">--grain-opacity</span><span class="note">0.05 · grain overlay · <code>theme.css:174</code> / <code>global.css:65</code></span></div>
 					<div class="row"><span class="label">150ms · buttons</span><span class="note">background-color, color, filter, opacity</span></div>
 					<div class="row"><span class="label">150ms · landing .btn</span><span class="note">background-color, border-color, color</span></div>
 					<div class="row"><span class="label">200ms · modal</span><span class="note">scale from 0.95</span></div>
 					<div class="row"><span class="label">200ms · tooltip</span><span class="note">fade</span></div>
-					<div class="row"><span class="label">ease-fluid</span><span class="note">cubic-bezier(0.32, 0.72, 0, 1)</span></div>
-					<div class="row"><span class="label">reduced motion</span><span class="note">0.01ms guard · landing global.css:130-138</span></div>
+					<div class="row"><span class="label">150ms · hero tilt</span><span class="note">transform only · no-preference + (hover: hover)</span></div>
+					<div class="row"><span class="label">reduced motion</span><span class="note">0.01ms guard · landing global.css:185-194</span></div>
 					<div class="row"><span class="label">seek fill</span><span class="track" aria-hidden="true"><span></span></span></div>
+				</div>
+			</div>
+		</section>
+
+		<section aria-labelledby="sec-booth-motion">
+			<h2 id="sec-booth-motion">Dark booth motion — live demos (landing)</h2>
+			<div class="grid cols-3">
+				<div class="panel stack">
+					<span class="h4">Glow drift + grain</span>
+					<div class="booth-demo" role="img" aria-label="Demo: two slowly drifting radial glows with a faint grain overlay">
+						<div class="booth-glow booth-glow--brand"></div>
+						<div class="booth-glow booth-glow--warm"></div>
+						<svg class="booth-grain" aria-hidden="true" focusable="false" preserveAspectRatio="none"><filter id="booth-demo-grain"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch" /><feColorMatrix type="saturate" values="0" /></filter><rect width="100%" height="100%" filter="url(#booth-demo-grain)" /></svg>
+					</div>
+					<p class="note">1100px glows (<code>--glow-brand</code> top-right, <code>--glow-warm</code> bottom-left) drift transform-only over <code>28s</code> on <code>--ease-fluid</code>, infinite alternate; grain at <code>0.05</code> (<code>Background.astro</code>). Animation holds its first frame under <code>prefers-reduced-motion: reduce</code>.</p>
+				</div>
+				<div class="panel stack">
+					<span class="h4">Hero hover tilt</span>
+					<div class="tilt-wrap" style="display:grid;place-items:center;padding:24px 0">
+						<div class="tilt-card">hover me · screenshot placeholder</div>
+					</div>
+					<p class="note"><code>perspective(1400px) rotateX(1.6deg) rotateY(-1.6deg) scale(1.008)</code>, transition <code>transform 150ms var(--ease-fluid)</code>; gated on <code>no-preference</code> + <code>(hover: hover)</code> (<code>Hero.astro:194-204</code>).</p>
+				</div>
+				<div class="panel stack">
+					<span class="h4">Scroll reveals</span>
+					<div class="reveal" style="border:1px solid var(--stroke);border-radius:8px;background:var(--surface-2);padding:16px">
+						<div style="font-weight:600">Revealed block</div>
+						<p class="note" style="margin-top:6px">Scroll this board into view: the block fades in and rises 8px over <code>480ms</code> on <code>--ease-fluid</code>. Bands stagger through <code>--reveal-delay</code> (60ms per band).</p>
+					</div>
+					<div class="row" style="gap:8px;margin-top:8px" aria-hidden="true">
+						<div class="reveal" style="--reveal-delay:0ms;width:64px;height:8px;border-radius:2px;background:var(--brand-primary)"></div>
+						<div class="reveal" style="--reveal-delay:60ms;width:64px;height:8px;border-radius:2px;background:var(--brand-primary);opacity:0.75"></div>
+						<div class="reveal" style="--reveal-delay:120ms;width:64px;height:8px;border-radius:2px;background:var(--brand-primary);opacity:0.5"></div>
+					</div>
+					<p class="note">Hidden-armed state only when the script added <code>.js</code> under <code>no-preference</code> with IntersectionObserver available (<code>global.css:162-182</code>, <code>Layout.astro:46-82</code>); without JS or under reduce the block stays visible and complete.</p>
 				</div>
 			</div>
 		</section>
@@ -367,7 +498,7 @@
 				</div>
 				<div class="panel stack">
 					<span class="h4">Focus and scrollbar</span>
-					<p class="note">Focus visible: 2px solid var(--brand-primary), offset 2px (<code>src/style.css:111-114</code>; identical on the landing, <code>global.css:124-127</code>). Scrollbar 8px, thumb radius 4px.</p>
+					<p class="note">Focus visible: 2px solid var(--brand-primary), offset 2px (<code>src/style.css:111-114</code>; identical on the landing, <code>global.css:157-160</code>). Scrollbar 8px, thumb radius 4px.</p>
 					<button class="btn btn-outline btn-md" type="button">Tab to me for focus</button>
 				</div>
 				<div class="panel stack">
@@ -389,13 +520,13 @@
 						<a class="lbtn lbtn-primary" href="#sec-landing">Download for Windows or Linux</a>
 						<a class="lbtn lbtn-outline" href="#sec-landing">View on GitHub</a>
 					</div>
-					<p class="note">One definition for every CTA (<code>landing/src/styles/global.css:84-111</code>): height 40px, padding 0 16px, radius 6px, 14px/500, gap 8px, border 1px solid transparent, transition background-color/border-color/color 150ms. Outline variant is hero-only (<code>Hero.astro:143-151</code>).</p>
+					<p class="note">One definition for every CTA (<code>landing/src/styles/global.css:117-144</code>): height 40px, padding 0 16px, radius 6px, 14px/500, gap 8px, border 1px solid transparent, transition background-color/border-color/color 150ms. Outline variant is hero-only (<code>Hero.astro:142-150</code>).</p>
 				</div>
 				<div class="panel stack">
 					<span class="h4">Bilingual visibility · .hidden + [lang] rules</span>
 					<div class="lang-frame" lang="en">
 						<p style="font-size:15px"><span data-lang="en">Download Harmony</span> <span data-lang="es" class="hidden">Descargá Harmony</span></p>
-						<p class="note" style="margin-top:8px">&lt;html lang="en"&gt; → EN span shown, ES span hidden (<code>global.css:118-120</code> + <code>.hidden</code>).</p>
+						<p class="note" style="margin-top:8px">&lt;html lang="en"&gt; → EN span shown, ES span hidden (<code>global.css:151-154</code> + <code>.hidden</code>).</p>
 					</div>
 					<div class="lang-frame lang-frame--es" lang="es">
 						<p style="font-size:15px"><span data-lang="en" class="hidden">Download Harmony</span> <span data-lang="es">Descargá Harmony</span></p>
@@ -444,5 +575,41 @@
 			<p class="note" style="margin-top:8px">Band grid: 1fr + 520px, gap 48px, padding 28px 32px from 1024px (stacked below); the second band shows the even-band mirror (520px 1fr, copy order 2, <code>Features.astro:114-120</code>). Strip: surface-1, stroke-subtle divider, pills radius 9999px. Download band: centered column, gap 10px, stroke-subtle divider; a latest-release line renders only when the build-time lookup resolves (Download.astro:75-88). Sample copy is real landing copy from <code>landing/src/i18n/translations.ts</code>.</p>
 		</section>
 	</main>
+	<script>
+		// Scroll-reveal demo — mirrors landing/src/layouts/Layout.astro:46-82: skip
+		// under prefers-reduced-motion or without IntersectionObserver, pre-mark
+		// in-viewport elements before arming the hidden state, threshold 0.15.
+		(function () {
+			var root = document.documentElement
+			if (!('IntersectionObserver' in window)) return
+			if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+			var revealEls = Array.prototype.slice.call(document.querySelectorAll('.reveal'))
+			if (!revealEls.length) return
+			var viewportHeight = window.innerHeight || document.documentElement.clientHeight
+			revealEls.forEach(function (el) {
+				var rect = el.getBoundingClientRect()
+				if (rect.top < viewportHeight && rect.bottom > 0) {
+					el.classList.add('revealed')
+				}
+			})
+			root.classList.add('js')
+			var observer = new IntersectionObserver(
+				function (entries) {
+					entries.forEach(function (entry) {
+						if (entry.isIntersecting) {
+							entry.target.classList.add('revealed')
+							observer.unobserve(entry.target)
+						}
+					})
+				},
+				{ threshold: 0.15 }
+			)
+			revealEls.forEach(function (el) {
+				if (!el.classList.contains('revealed')) {
+					observer.observe(el)
+				}
+			})
+		})()
+	</script>
 </body>
 </html>
