@@ -4,7 +4,7 @@
 // which `pnpm run build` produces — a missing dist/index.html fails loudly instead of skipping.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -22,6 +22,30 @@ const BUILD_HINT = 'landing/dist/index.html not found — run `pnpm run build` i
 // breaks inside radial-gradient()/color-mix() arguments.
 const compact = (text) => text.replace(/\s+/g, ' ')
 const squeeze = (text) => text.replace(/\s+/g, '')
+
+// Extracts the body of every CSS block introduced by `header` (whitespace squeezed
+// out, braces matched), so a rule can be asserted to live inside a specific @media
+// gate. Works on pretty source and on minified built CSS alike.
+function mediaBlocks(text, header) {
+	const squeezed = squeeze(text)
+	const needle = squeeze(header)
+	const blocks = []
+	let index = squeezed.indexOf(needle)
+	while (index !== -1) {
+		const open = squeezed.indexOf('{', index + needle.length)
+		if (open === -1) break
+		let depth = 1
+		let cursor = open + 1
+		while (cursor < squeezed.length && depth > 0) {
+			if (squeezed[cursor] === '{') depth += 1
+			else if (squeezed[cursor] === '}') depth -= 1
+			cursor += 1
+		}
+		blocks.push(squeezed.slice(open + 1, cursor - 1))
+		index = squeezed.indexOf(needle, cursor)
+	}
+	return blocks
+}
 
 function readBuiltIndex() {
 	assert.ok(existsSync(distIndex), BUILD_HINT)
@@ -125,4 +149,106 @@ test('the built page carries the glow/grain layer, the underglow, the reveals an
 	// The reveal script ships in the built page, gated.
 	assert.ok(html.includes('IntersectionObserver'), 'dist/index.html must ship the reveal script')
 	assert.ok(html.includes('prefers-reduced-motion'), 'dist/index.html must gate the motion on prefers-reduced-motion')
+})
+
+test('the screenshot zoom rules live behind a prefers-reduced-motion: no-preference gate (S29)', () => {
+	const blocks = mediaBlocks(globalCss, '@media (prefers-reduced-motion: no-preference)')
+	const zoomBlock = blocks.find((block) => block.includes('.zoom-shot.is-zoomed'))
+	assert.ok(
+		zoomBlock,
+		'global.css must define the zoomed screenshot transform inside a prefers-reduced-motion: no-preference gate'
+	)
+	assert.ok(zoomBlock.includes('.zoom-shot{transform-origin:center'), 'the zoom base must scale about the image centre')
+	assert.ok(
+		zoomBlock.includes('transition:transform200msvar(--ease-fluid)'),
+		'the zoom must transition smoothly on the shared --ease-fluid curve'
+	)
+	assert.ok(
+		zoomBlock.includes('.zoom-shot.is-zoomed{transform:scale(1.05)'),
+		'the zoomed state must enlarge the screenshot by scale(1.05) about its centre'
+	)
+	assert.ok(
+		zoomBlock.includes('will-change:transform'),
+		'the zoomed state may hint will-change: transform only while enlarged'
+	)
+	// Both zoom rules exist exactly once and live inside that gate — none escapes it.
+	const squeezedGlobal = squeeze(globalCss)
+	assert.equal(
+		(squeezedGlobal.match(/\.zoom-shot\{/g) ?? []).length,
+		1,
+		'global.css must define .zoom-shot exactly once, inside the no-preference gate'
+	)
+	assert.equal(
+		(squeezedGlobal.match(/\.zoom-shot\.is-zoomed\{/g) ?? []).length,
+		1,
+		'global.css must define .zoom-shot.is-zoomed exactly once, inside the no-preference gate'
+	)
+	// Every product screenshot carries the zoom hook: the five feature-band shots.
+	const features = readFileSync(path.join(landingRoot, 'src/components/Features.astro'), 'utf8')
+	assert.ok(features.includes('class="zoom-shot"'), 'every feature-band screenshot must carry the zoom-shot hook')
+})
+
+test('the hero tilt rides the class-driven zoom state with no leftover :hover rule (S29)', () => {
+	const hero = readFileSync(path.join(landingRoot, 'src/components/Hero.astro'), 'utf8')
+	const blocks = mediaBlocks(hero, '@media (prefers-reduced-motion: no-preference)')
+	const tiltBlock = blocks.find((block) => block.includes('.herofigureimg.is-zoomed'))
+	assert.ok(
+		tiltBlock,
+		'Hero.astro must combine the tilt and the zoom in one transform on .is-zoomed inside a no-preference gate'
+	)
+	assert.ok(
+		tiltBlock.includes('transform:perspective(1400px)rotateX(1.6deg)rotateY(-1.6deg)scale(1.05)'),
+		'the hero screenshot must scale AND tilt in one transform'
+	)
+	assert.ok(
+		!/figure\s*:\s*hover/.test(hero),
+		'the hero screenshot must not keep a :hover tilt rule — the tilt rides the class-driven zoom state so scroll resets it too'
+	)
+	assert.ok(hero.includes('class="zoom-shot"'), 'the hero screenshot must carry the zoom-shot hook')
+})
+
+test('the inline script wires pointer zoom behind a hover gate and clears it on passive scroll (S29)', () => {
+	const scriptMatch = layout.match(/<script is:inline>([\s\S]*?)<\/script>/g)
+	assert.ok(scriptMatch, 'Layout.astro must carry the inline scripts')
+	const script = scriptMatch.join('\n')
+	assert.ok(
+		script.includes("matchMedia('(hover: hover)')"),
+		'hover zoom must only wire on devices with a fine pointer'
+	)
+	assert.ok(script.includes("addEventListener('pointerenter'"), 'each screenshot must zoom on pointerenter')
+	assert.ok(script.includes("addEventListener('pointerleave'"), 'each screenshot must un-zoom on pointerleave')
+	assert.ok(script.includes("classList.add('is-zoomed'"), 'the zoom state must be class-driven')
+	assert.ok(script.includes("classList.remove('is-zoomed'"), 'the scroll reset must clear the zoom class')
+	assert.ok(script.includes("addEventListener('scroll'"), 'a scroll listener must reset the zoom')
+	assert.ok(script.includes('{ passive: true }'), 'the scroll reset listener must be passive')
+	assert.ok(script.includes('requestAnimationFrame'), 'the scroll reset must be rAF-throttled')
+})
+
+test('the built page carries the zoom hooks, the zoom script and the gated zoom CSS (S29)', () => {
+	const html = readBuiltIndex()
+	assert.equal(
+		(html.match(/class="zoom-shot"/g) ?? []).length,
+		6,
+		'the hero screenshot and the five feature-band screenshots must carry the zoom-shot hook'
+	)
+	assert.ok(html.includes("matchMedia('(hover: hover)')"), 'dist/index.html must ship the hover-gated zoom script')
+	assert.ok(
+		html.includes('pointerenter') && html.includes('pointerleave'),
+		'dist/index.html must ship the pointer zoom wiring'
+	)
+	assert.ok(
+		html.includes("classList.remove('is-zoomed'"),
+		'dist/index.html must ship the scroll reset that clears the zoom class'
+	)
+	assert.ok(html.includes('{ passive: true }'), 'the built scroll reset must stay passive')
+	// The built stylesheet carries the same gated zoom transform.
+	const cssDir = path.join(landingRoot, 'dist/_astro')
+	const cssFiles = readdirSync(cssDir).filter((name) => name.endsWith('.css'))
+	assert.ok(cssFiles.length > 0, 'dist/_astro must carry the built stylesheet')
+	const css = cssFiles.map((name) => readFileSync(path.join(cssDir, name), 'utf8')).join('\n')
+	const zoomBlock = mediaBlocks(css, '@media (prefers-reduced-motion: no-preference)').find((block) =>
+		block.includes('.zoom-shot.is-zoomed')
+	)
+	assert.ok(zoomBlock, 'the built stylesheet must define the zoomed transform inside a no-preference gate')
+	assert.ok(zoomBlock.includes('transform:scale(1.05)'), 'the built zoomed state must enlarge the screenshot by scale(1.05)')
 })

@@ -39,6 +39,7 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 	</div>
 	<figure>
 		<img
+			class="zoom-shot"
 			src={`${base}assets/main-window.png`}
 			width="2560"
 			height="1380"
@@ -188,18 +189,16 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 		filter: blur(10px);
 	}
 
-	/* Subtle 3D hover tilt on the screenshot (S27): transform-only, 150ms on the
-	   shared --ease-fluid curve; only for hover-capable fine pointers and only
-	   without a reduced-motion preference. */
+	/* Screenshot hover zoom + tilt (S27, S29): the zoom class is toggled by the
+	   script in Layout.astro on pointerenter/pointerleave — wired only on devices
+	   with a fine pointer — and cleared on scroll; the base scale(1.05) and its
+	   --ease-fluid transition come from the .zoom-shot rules in global.css, behind
+	   prefers-reduced-motion: no-preference. The hero screenshot scales AND tilts
+	   in one transform: the tilt rides the same class-driven state, so scroll
+	   resets it too. */
 	@media (prefers-reduced-motion: no-preference) {
-		.hero figure img {
-			transition: transform 150ms var(--ease-fluid);
-		}
-	}
-
-	@media (prefers-reduced-motion: no-preference) and (hover: hover) {
-		.hero figure:hover img {
-			transform: perspective(1400px) rotateX(1.6deg) rotateY(-1.6deg) scale(1.008);
+		.hero figure img.is-zoomed {
+			transform: perspective(1400px) rotateX(1.6deg) rotateY(-1.6deg) scale(1.05);
 		}
 	}
 </style>
