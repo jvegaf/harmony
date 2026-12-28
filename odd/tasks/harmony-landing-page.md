@@ -91,6 +91,14 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   tagline, description).
 - L8 (user, artboard comment 85o3oz9t): «solo vamos a tener WIndows y Linux» — no macOS claim.
 - L9 (user, artboard comment lbaverhd): «quitale» — the header Download button is removed.
+- L13 (evidence, commits): `3bb5fa7` feat(landing) — T3 Features.astro (three capability bands
+  alternating sides at ≥1024px with main-window/duplicate-finder/track-info screenshots, plus the
+  nested #screenshots strip with 11 pills and two small figures), Download.astro (Windows · Linux,
+  MIT/offline proof, releases button), Footer.astro (license, repo link, back to top); index.astro
+  renders Navbar + Hero + Features + Download + Footer with the placeholder removed; translations
+  gained features/download/footer sections in EN and ES (36 leaf strings each, parity holds).
+  `astro build` green; dist ids #features/#screenshots/#download/#top once each, all six screenshots
+  under /harmony/assets/, no macOS claim, 33/33 data-lang spans; prettier/eslint clean.
 - L12 (evidence, commits): `1418d6c` feat(landing) — T2 Navbar.astro (sticky 60px, brand 28px icon,
   #features/#screenshots/#download anchors, EN/ES and theme toggles wired with an inline script and
   localStorage harmony-lang/harmony-theme, no header Download button) + Hero.astro (100px icon, single
