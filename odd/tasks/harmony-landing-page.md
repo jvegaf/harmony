@@ -153,6 +153,14 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   fails 6/7 with the build hint, root prettier/eslint clean on landing files, the workflow YAML
   parses (`yaml@2.9.0` from the repo's node_modules), `ci.yml`/`release.yml` untouched.
   commit: (parent)
+- L22 (evidence, closing T8/T9): commits `0849e94` (copy-assets clears the generated target with a
+  containment guard) and `334873b` (five feature bands: Traktor sync, duplicate finder, tagging,
+  Beatport recommendations, smart playlists; strip down to 9 pills and no figures; dead translation
+  keys removed; S25 guard test added). Independent verifier: S24 and S25 met, S1–S23 regression
+  met; `pnpm run build` exit 0, `pnpm test` 12/12, prettier/eslint clean, workflows untouched. Native
+  assess for this slice (base `55fbc6b`, 5 files, 232 lines) returned risk medium,
+  `reviewDue: false` (`under_budget`), so no new native lineage was opened. Open question for the
+  human: sync the artboard `design/harmony-landing/01-product-first.html` with the five-band layout.
 - L21 (user): «si @landing/scripts/copy-assets.mjs no borra archivos obsoletos como lo solucionamos?
   por otro lado estoy viendolo y creo que debemos meter como features beatport recomendations y smart
   playlists y quitar las dos capturas que tenemos abajo poniendolas cada suya en su feature
