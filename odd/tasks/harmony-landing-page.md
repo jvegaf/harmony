@@ -91,6 +91,15 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   tagline, description).
 - L8 (user, artboard comment 85o3oz9t): «solo vamos a tener WIndows y Linux» — no macOS claim.
 - L9 (user, artboard comment lbaverhd): «quitale» — the header Download button is removed.
+- L12 (evidence, commits): `1418d6c` feat(landing) — T2 Navbar.astro (sticky 60px, brand 28px icon,
+  #features/#screenshots/#download anchors, EN/ES and theme toggles wired with an inline script and
+  localStorage harmony-lang/harmony-theme, no header Download button) + Hero.astro (100px icon, single
+  h1 "Harmony" 96/56/40px with the #f97316→#f43f5e gradient behind an @supports background-clip guard,
+  tagline, lede EN/ES, Download + View on GitHub, 1180px centered main-window.png). `astro build` green;
+  dist references only /harmony/assets/{icon,main-window}.png, one h1, both toggles and their
+  localStorage keys present; prettier/eslint clean; EN/ES key parity 10/10. Slice note: this slice also
+  rides on the docs commit from L11 (artboard HTML), so the authored-line count across the three
+  commits exceeds the ~400-line convention; the code slice `1418d6c` alone is under it.
 - L11 (evidence, commits): `00a75ff` docs(design) — artboards + this document (docs-only slice; the
   large authored-line count is the artboard HTML, not logic); `c782b63` feat(landing) — T1 Astro
   scaffold (Astro 7.5.3, `base: '/harmony/'`, token sets in `src/styles/global.css`, `translations.ts`

@@ -1,7 +1,7 @@
 export type Lang = 'en' | 'es'
 
-// Shell keys for T1; T2/T3 extend this dictionary with the navbar/hero/features/download/footer
-// sections. Every EN key must have an ES counterpart (parity is guarded by the T4 node test).
+// Keys for the navbar/hero/features/download/footer sections. Every EN key must
+// have an ES counterpart (parity is guarded by the T4 node test).
 export const translations = {
 	en: {
 		meta: {
@@ -9,7 +9,6 @@ export const translations = {
 			description:
 				'Harmony is a free, open-source desktop music manager for Windows and Linux. Organize your collection, edit tags, find duplicates and sync with Traktor — fully offline.',
 		},
-		placeholder: 'Landing page coming soon.',
 		nav: {
 			features: 'Features',
 			screenshots: 'Screenshots',
@@ -22,6 +21,51 @@ export const translations = {
 			cta_download: 'Download',
 			cta_github: 'View on GitHub',
 		},
+		features: {
+			section_label: 'Key features',
+			bands: [
+				{
+					title: 'Traktor sync, both ways',
+					body: 'Bidirectional NML sync keeps tracks, hot cues, loops and playlist hierarchies in step between Harmony and Traktor. Preview every change before applying it, and choose a merge strategy when the two libraries disagree.',
+				},
+				{
+					title: 'Find duplicates before they find you',
+					body: 'Fuzzy matching spots near-identical tracks even when titles or tags differ. Compare waveforms side by side, take the suggested keep, then bulk-delete the rest in one pass.',
+				},
+				{
+					title: 'Tag your library in one click',
+					body: 'Tag search proposes match candidates with confidence scores and pulls cover art, BPM, key and label for you. Review the suggestion and confirm — batch tagging handles the whole selection.',
+				},
+			],
+			strip: {
+				title: 'Also in the app',
+				pills: [
+					'High-performance library grid',
+					'Waveform player',
+					'Star ratings',
+					'Ctrl+K search',
+					'Smart playlists',
+					'BPM / key analysis',
+					'Beatport recommendations',
+					'M3U export',
+					'Keyboard set prep (K keep / D skip)',
+					'Built-in updater',
+					'15 languages',
+				],
+				figure_rec: 'Beatport recommendations',
+				figure_smart: 'Smart playlists',
+			},
+		},
+		download: {
+			title: 'Download Harmony',
+			platforms: 'Windows · Linux',
+			proof: 'Free, MIT licensed, offline — no cloud, no subscriptions.',
+			cta: 'Download for Windows or Linux',
+		},
+		footer: {
+			license: 'Harmony — open source under the MIT license.',
+			back_to_top: 'Back to top',
+		},
 	},
 	es: {
 		meta: {
@@ -29,7 +73,6 @@ export const translations = {
 			description:
 				'Harmony es un gestor de música de escritorio gratuito y de código abierto para Windows y Linux. Organiza tu colección, edita etiquetas, encuentra duplicados y sincroniza con Traktor — totalmente sin conexión.',
 		},
-		placeholder: 'Landing page próximamente.',
 		nav: {
 			features: 'Funciones',
 			screenshots: 'Capturas',
@@ -41,6 +84,51 @@ export const translations = {
 				'Harmony es un potente gestor de música para escritorio diseñado para DJs que aman su trabajo. Organiza tu colección, etiqueta tracks automáticamente, detecta duplicados y mantén la sincronía con Traktor — todo desde una app rápida y accesible desde el teclado.',
 			cta_download: 'Descargar',
 			cta_github: 'Ver en GitHub',
+		},
+		features: {
+			section_label: 'Funciones',
+			bands: [
+				{
+					title: 'Sincronización con Traktor, en ambos sentidos',
+					body: 'La sincronización NML bidireccional mantiene tracks, hot cues, loops y jerarquías de playlists en sintonía entre Harmony y Traktor. Vista previa de cada cambio antes de aplicarlo y estrategia de fusión cuando las dos bibliotecas difieren.',
+				},
+				{
+					title: 'Encontrá los duplicados antes que ellos',
+					body: 'La coincidencia difusa detecta tracks casi idénticos aunque cambien el título o las etiquetas. Compará las formas de onda lado a lado, aceptá el sugerido y borrá el resto en una sola pasada.',
+				},
+				{
+					title: 'Etiquetá tu biblioteca en un clic',
+					body: 'La búsqueda por etiquetas propone coincidencias con puntajes de confianza y trae carátula, BPM, tono y sello. Revisá la sugerencia y confirmá: el etiquetado por lote procesa toda la selección.',
+				},
+			],
+			strip: {
+				title: 'También en la app',
+				pills: [
+					'Grilla de biblioteca de alto rendimiento',
+					'Reproductor con forma de onda',
+					'Estrellas de valoración',
+					'Ctrl+K búsqueda',
+					'Playlists inteligentes',
+					'Análisis de BPM y tono',
+					'Recomendaciones de Beatport',
+					'Exportación M3U',
+					'Preparación de sets con teclado (K mantener / D saltar)',
+					'Actualizador integrado',
+					'15 idiomas',
+				],
+				figure_rec: 'Recomendaciones de Beatport',
+				figure_smart: 'Playlists inteligentes',
+			},
+		},
+		download: {
+			title: 'Descargá Harmony',
+			platforms: 'Windows · Linux',
+			proof: 'Gratis, licencia MIT, sin conexión — sin nube, sin suscripciones.',
+			cta: 'Descargar para Windows o Linux',
+		},
+		footer: {
+			license: 'Harmony — código abierto bajo licencia MIT.',
+			back_to_top: 'Volver arriba',
 		},
 	},
 } as const

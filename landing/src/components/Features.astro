@@ -1,0 +1,256 @@
+---
+import { translations } from '@/i18n/translations'
+
+const base = import.meta.env.BASE_URL
+const en = translations.en.features
+const es = translations.es.features
+
+// Band screenshots: copy lives in translations (EN + ES); the alts are
+// language-neutral like the artboard's (English, descriptive).
+const bandImages = [
+	{
+		src: 'main-window.png',
+		alt: 'Harmony library with playlists in the sidebar, the track grid and the waveform player, kept in sync with Traktor',
+	},
+	{
+		src: 'duplicate-finder.png',
+		alt: 'Duplicate finder showing two copies of the same track with side-by-side waveforms for comparison',
+	},
+	{
+		src: 'track-info.png',
+		alt: 'Track info editor with metadata fields, cover art and filename-to-tag extraction',
+	},
+]
+---
+
+<!-- The artboard merges the old Features and Screenshots sections into one
+     region: the three bands carry #features and the "also in the app" strip
+     below them carries #screenshots, so both navbar anchors resolve here. -->
+<section id="features" class="features" aria-label={en.section_label}>
+	{
+		en.bands.map((band, i) => (
+			<article class="band">
+				<div class="band-copy">
+					<h2>
+						<span data-lang="en">{band.title}</span>
+						<span data-lang="es" class="hidden">{es.bands[i].title}</span>
+					</h2>
+					<p>
+						<span data-lang="en">{band.body}</span>
+						<span data-lang="es" class="hidden">{es.bands[i].body}</span>
+					</p>
+				</div>
+				<figure>
+					<img
+						src={`${base}assets/${bandImages[i].src}`}
+						width="2560"
+						height="1380"
+						alt={bandImages[i].alt}
+						loading="lazy"
+					/>
+				</figure>
+			</article>
+		))
+	}
+
+	<section id="screenshots" class="strip" aria-labelledby="strip-title">
+		<div class="strip-main">
+			<h2 id="strip-title">
+				<span data-lang="en">{en.strip.title}</span>
+				<span data-lang="es" class="hidden">{es.strip.title}</span>
+			</h2>
+			<div class="pills">
+				{
+					en.strip.pills.map((pill, i) => (
+						<span class="pill">
+							<span data-lang="en">{pill}</span>
+							<span data-lang="es" class="hidden">{es.strip.pills[i]}</span>
+						</span>
+					))
+				}
+			</div>
+		</div>
+		<div class="strip-figures">
+			<figure>
+				<img
+					class="fig-rec"
+					src={`${base}assets/recommendations.png`}
+					width="1618"
+					height="1142"
+					alt="Beatport recommendations inside Harmony, with per-track preview and metadata"
+					loading="lazy"
+				/>
+				<figcaption>
+					<span data-lang="en">{en.strip.figure_rec}</span>
+					<span data-lang="es" class="hidden">{es.strip.figure_rec}</span>
+				</figcaption>
+			</figure>
+			<figure>
+				<img
+					class="fig-smart"
+					src={`${base}assets/smart-playlist.png`}
+					width="750"
+					height="772"
+					alt="Smart playlist dialog with rule conditions"
+					loading="lazy"
+				/>
+				<figcaption>
+					<span data-lang="en">{en.strip.figure_smart}</span>
+					<span data-lang="es" class="hidden">{es.strip.figure_smart}</span>
+				</figcaption>
+			</figure>
+		</div>
+	</section>
+</section>
+
+<style>
+	/* Feature bands: full-width rows, copy beside a 520px screenshot from 1024px
+	   up (artboard .band), alternating sides; stacked below that. */
+	.features {
+		border-top: 1px solid var(--stroke-subtle);
+	}
+
+	.band {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 24px;
+		align-items: center;
+		padding: 28px 16px;
+	}
+
+	@media (min-width: 640px) {
+		.band {
+			padding: 28px 32px;
+		}
+	}
+
+	@media (min-width: 1024px) {
+		.band {
+			grid-template-columns: 1fr 520px;
+			gap: 48px;
+		}
+
+		.band:nth-child(even) {
+			grid-template-columns: 520px 1fr;
+		}
+
+		.band:nth-child(even) .band-copy {
+			order: 2;
+		}
+	}
+
+	.band-copy h2 {
+		font-size: 24px;
+		font-weight: 600;
+		line-height: 1.2;
+		letter-spacing: -0.01em;
+		color: var(--text-primary);
+	}
+
+	.band-copy p {
+		margin-top: 12px;
+		font-size: 15px;
+		line-height: 1.6;
+		color: var(--text-secondary);
+		max-width: 62ch;
+	}
+
+	.band figure {
+		margin: 0;
+	}
+
+	.band img {
+		width: 100%;
+		height: auto;
+		border: 1px solid var(--stroke);
+		border-radius: 8px;
+	}
+
+	@media (min-width: 1024px) {
+		.band img {
+			width: 520px;
+			height: 280px; /* natural aspect of the 2560×1380 source */
+		}
+	}
+
+	/* "Also in the app" strip: plain pills, not cards; two small figures from
+	   the artboard (recommendations.png, smart-playlist.png). */
+	.strip {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 24px;
+		align-items: center;
+		padding: 16px;
+		border-top: 1px solid var(--stroke-subtle);
+		background: var(--surface-1);
+	}
+
+	@media (min-width: 640px) {
+		.strip {
+			padding: 16px 32px;
+		}
+	}
+
+	@media (min-width: 1024px) {
+		.strip {
+			grid-template-columns: 1fr auto;
+			gap: 32px;
+		}
+	}
+
+	.strip h2 {
+		font-size: 11px;
+		font-weight: 500;
+		letter-spacing: 0.075em;
+		text-transform: uppercase;
+		color: var(--text-secondary);
+	}
+
+	.pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 10px;
+	}
+
+	.pill {
+		padding: 5px 12px;
+		border: 1px solid var(--stroke);
+		border-radius: 9999px;
+		background: var(--surface-0);
+		color: var(--text-secondary);
+		font-size: 13px;
+		white-space: nowrap;
+	}
+
+	.strip-figures {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+	}
+
+	.strip-figures figure {
+		margin: 0;
+	}
+
+	.strip-figures figcaption {
+		margin-top: 4px;
+		font-size: 11px;
+		color: var(--text-secondary);
+		text-align: center;
+	}
+
+	.strip-figures img {
+		border: 1px solid var(--stroke);
+		border-radius: 6px;
+	}
+
+	/* Fixed thumb widths; height follows the natural aspect (1618×1142 and 750×772). */
+	.fig-rec {
+		width: 128px;
+	}
+
+	.fig-smart {
+		width: 87px;
+	}
+</style>

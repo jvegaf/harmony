@@ -1,0 +1,56 @@
+---
+import { translations } from '@/i18n/translations'
+
+const en = translations.en.footer
+const es = translations.es.footer
+const GITHUB_REPO = 'https://github.com/jvegaf/harmony'
+---
+
+<footer class="footer">
+	<p>
+		<span data-lang="en">{en.license}</span>
+		<span data-lang="es" class="hidden">{es.license}</span>
+		<a href={GITHUB_REPO}>github.com/jvegaf/harmony</a>
+	</p>
+	<a class="back-to-top" href="#top">
+		<span data-lang="en">{en.back_to_top}</span>
+		<span data-lang="es" class="hidden">{es.back_to_top}</span>
+	</a>
+</footer>
+
+<style>
+	/* Footer: repo + license line on one side, back-to-top on the other;
+	   stacked on small screens (artboard footer, row 6). */
+	.footer {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+		padding: 16px;
+		border-top: 1px solid var(--stroke-subtle);
+		background: var(--surface-1);
+		font-size: 13px;
+		color: var(--text-secondary);
+	}
+
+	@media (min-width: 640px) {
+		.footer {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: 16px;
+			min-height: 72px;
+			padding: 0 32px;
+		}
+	}
+
+	.footer a {
+		color: var(--text-secondary);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.footer a:hover {
+		color: var(--text-primary);
+	}
+</style>

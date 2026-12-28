@@ -1,0 +1,109 @@
+---
+import { translations } from '@/i18n/translations'
+
+const en = translations.en.download
+const es = translations.es.download
+const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
+---
+
+<section id="download" class="download" aria-labelledby="download-title">
+	<h2 id="download-title" class="sr-only">
+		<span data-lang="en">{en.title}</span>
+		<span data-lang="es" class="hidden">{es.title}</span>
+	</h2>
+	<p class="platforms">
+		<span data-lang="en">{en.platforms}</span>
+		<span data-lang="es" class="hidden">{es.platforms}</span>
+	</p>
+	<p class="proof">
+		<span data-lang="en">{en.proof}</span>
+		<span data-lang="es" class="hidden">{es.proof}</span>
+	</p>
+	<a class="btn btn-primary" href={GITHUB_RELEASES}>
+		<span data-lang="en">{en.cta}</span>
+		<span data-lang="es" class="hidden">{es.cta}</span>
+	</a>
+</section>
+
+<style>
+	/* Download band: centered column with the platform label, the MIT/offline
+	   proof line and the releases button (artboard .download). */
+	.download {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		padding: 12px 16px;
+		border-top: 1px solid var(--stroke-subtle);
+		text-align: center;
+	}
+
+	@media (min-width: 640px) {
+		.download {
+			padding: 12px 32px;
+		}
+	}
+
+	.platforms {
+		font-size: 12px;
+		font-weight: 500;
+		letter-spacing: 0.075em;
+		text-transform: uppercase;
+		color: var(--text-secondary);
+	}
+
+	.proof {
+		font-size: 15px;
+		color: var(--text-secondary);
+	}
+
+	/* Button — same primary variant as the hero CTAs (Button.svelte). */
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		height: 44px;
+		padding: 0 20px;
+		border-radius: 6px;
+		border: 1px solid transparent;
+		font-size: 15px;
+		font-weight: 500;
+		text-decoration: none;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.btn-primary {
+		background: var(--brand-primary);
+		color: #fff;
+	}
+
+	.btn-primary:hover {
+		background: var(--brand-hover);
+	}
+
+	/* Screen-reader-only heading for the download band (artboard .sr-only). */
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+		border: 0;
+	}
+
+	/* Motion only when the user has no reduced-motion preference (S13). */
+	@media (prefers-reduced-motion: no-preference) {
+		.btn {
+			transition:
+				background-color 150ms,
+				border-color 150ms,
+				color 150ms;
+		}
+	}
+</style>
