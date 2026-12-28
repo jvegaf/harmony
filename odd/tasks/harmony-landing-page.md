@@ -91,6 +91,21 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   tagline, description).
 - L8 (user, artboard comment 85o3oz9t): «solo vamos a tener WIndows y Linux» — no macOS claim.
 - L9 (user, artboard comment lbaverhd): «quitale» — the header Download button is removed.
+- L15 (evidence, native review): candidate base `00a75ff`..HEAD (the 30 code files of the four
+  landing commits) reviewed in lineage `review-3094174671a2ed18`, high tier, lenses risk /
+  readability / reliability. First pass raised one blocking correction finding `R3-001` (reliability,
+  CRITICAL): the inline language bootstrap in `Navbar.astro` ran before `<main>` was parsed, so a
+  reload with `harmony-lang=es` left the main content hidden. Correction (30 diff lines, budget 40):
+  bootstrap deferred behind `DOMContentLoaded`, commit `692d83c`; targeted validator approved it and
+  the approval was acknowledged. Seven non-blocking follow-ups remain (R2-001 aria-label language,
+  R2-002 English-only alts, R2-003 duplicated PNG assets, R2-004 diverged duplicated button CSS,
+  R2-005 positional images/bands coupling, R3-002 theme aria-label language, R3-003 deploy workflow
+  does not run `pnpm test`). The whole-branch candidate (with `design/` artboards) was rejected by
+  the provider with `lens_context_budget_exceeded` before any authority was created; it is docs-only
+  artboard HTML and binary screenshots.
+- L14 (evidence): independent verifier (Risk item 5) returned pass on S1–S14; advisories: duplicated
+  PNG copies in `landing/assets/` and `landing/public/assets/`, `astro.config.mjs` uses the default
+  `publicDir`, `static.yml` still points at `page/dist` (out of scope by human decision).
 - L13 (evidence, commits): `3bb5fa7` feat(landing) — T3 Features.astro (three capability bands
   alternating sides at ≥1024px with main-window/duplicate-finder/track-info screenshots, plus the
   nested #screenshots strip with 11 pills and two small figures), Download.astro (Windows · Linux,
