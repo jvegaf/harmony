@@ -283,6 +283,13 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - L10 (evidence): RDD is on (`gentle-ai review mode status` → receipt-driven development: on); the
   task is large (feature doc + work-unit commits) and risk names item 5 (new Astro dependency,
   deploy workflow change), so an independent verifier and native review follow verification.
+- L30 (evidence, T14): `3a82206` — band screenshots zoom to 1.35, hero to 1.25 combined with its
+  tilt; `will-change: transform` moved to the base `.zoom-shot` rule and one 360ms `--ease-fluid`
+  transition serves zoom-in and zoom-out (pointer leave and the scroll reset play the same curve);
+  `body { overflow-x: clip }` keeps the enlarged hero from widening the viewport. `pnpm run build`
+  exit 0 (built CSS carries the 1.35/1.25 scales, the clip guard and the base will-change, all inside
+  the reduced-motion gate), `pnpm test` 29/29, prettier/eslint clean. Native `assess` for the slice
+  (`fd84594`, 4 files, 177 lines): risk medium, `reviewDue: false` (`under_budget`) — no new lineage.
 - L29 (user): «el zoom que hace es poco, lo suyo seria que sea mucho mas y que lo haga de manera
   fluida tanto el zoom in como el zoom out» — enlarge the zoom and make in/out transitions fluid.
 - L28 (evidence, T11–T13): `a265d24` T11 dark booth treatment + motion tokens (landing
