@@ -292,6 +292,14 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - L10 (evidence): RDD is on (`gentle-ai review mode status` → receipt-driven development: on); the
   task is large (feature doc + work-unit commits) and risk names item 5 (new Astro dependency,
   deploy workflow change), so an independent verifier and native review follow verification.
+- L32 (evidence, T15): `3ef35f1` — zoomed screenshot elevated (`position: relative`, `z-index: 50`,
+  shadow-xl inside the no-preference gate; `:has()` rules lift the hosting `.hero`/`.band` section
+  because each reveal section is its own stacking context), horizontally centred through a
+  script-measured `--zoom-dx` applied before the scale (`translateX(var(--zoom-dx)) scale(2)` for
+  bands, hero tilt + `translateX(...) scale(1.5)`), re-centred on `resize`, scroll reset unchanged.
+  `pnpm run build` exit 0 (built CSS has `scale(2)`, `scale(1.5)`, `--zoom-dx`, `z-index:50`,
+  `overflow-x:clip`), `pnpm test` 32/32, prettier/eslint clean. Native `assess` of the slice
+  (`f629956`, 5 files, 272 lines): risk medium, `reviewDue: false` (`under_budget`) — no new lineage.
 - L31 (user): «ese efecto de zoom no podriamos meterlo de tal manera de que lo haga en un z
   height superior para que asi no perjudique al layout? ademas necesitamos de que se centre en
   horizontal para que se vea bien, y le damos mas zoom para que se vea mejor» — raise the zoomed
