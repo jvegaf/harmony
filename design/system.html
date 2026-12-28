@@ -22,6 +22,8 @@
 		--success: #22c55e;
 		--info: #3b82f6;
 		--font-family: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+		/* Landing-only token (landing/src/styles/global.css:49); the app has no mono token. */
+		--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 	}
 	* { box-sizing: border-box; }
 	html, body { margin: 0; }
@@ -34,6 +36,7 @@
 		line-height: 1.45;
 		padding: 32px;
 	}
+	/* Focus ring — identical in src/style.css:111-114 and landing/src/styles/global.css:124-127 */
 	:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
 	h1, h2, h3, p { margin: 0; }
 	.page-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; }
@@ -45,7 +48,7 @@
 		font-weight: 500;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
-		color: var(--text-tertiary);
+		color: var(--text-secondary);
 		margin-bottom: 12px;
 	}
 	.grid { display: grid; gap: 16px; }
@@ -56,13 +59,13 @@
 	.swatch { border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
 	.swatch .chip { height: 56px; border-bottom: 1px solid var(--stroke-subtle); }
 	.swatch .meta { padding: 8px 10px; font-size: 11px; }
-	.swatch code { display: block; color: var(--text-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
-	.swatch span { color: var(--text-tertiary); }
+	.swatch code { display: block; color: var(--text-primary); font-family: var(--font-mono); font-size: 11px; }
+	.swatch span { color: var(--text-secondary); }
 	.panel { background: var(--surface-1); border: 1px solid var(--stroke); border-radius: 8px; padding: 16px; }
 	.stack { display: flex; flex-direction: column; gap: 10px; }
 	.row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-	.label { font-size: 11px; color: var(--text-tertiary); min-width: 110px; }
-	/* Buttons */
+	.label { font-size: 11px; color: var(--text-secondary); min-width: 110px; }
+	/* App Buttons — mirror src/lib/components/common/Button.svelte */
 	.btn {
 		display: inline-flex; align-items: center; justify-content: center; gap: 6px;
 		font: inherit; font-weight: 500; border-radius: 6px; border: 1px solid transparent; cursor: pointer;
@@ -81,6 +84,20 @@
 	.btn-sm { padding: 6px 10px; font-size: 12px; }
 	.btn-md { padding: 8px 12px; font-size: 14px; }
 	.btn-lg { padding: 8px 16px; font-size: 16px; }
+	/* Landing shared CTA — verbatim values from landing/src/styles/global.css:84-111
+	   (.btn / .btn-primary) plus the hero-only outline variant (Hero.astro:143-151). */
+	.lbtn {
+		display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+		height: 40px; padding: 0 16px;
+		border: 1px solid transparent; border-radius: 6px;
+		font: inherit; font-size: 14px; font-weight: 500;
+		text-decoration: none; white-space: nowrap; cursor: pointer;
+		transition: background-color 150ms, border-color 150ms, color 150ms;
+	}
+	.lbtn-primary { background: var(--brand-primary); color: #fff; }
+	.lbtn-primary:hover { background: var(--brand-hover); }
+	.lbtn-outline { background: var(--surface-2); border-color: var(--stroke); color: var(--text-primary); }
+	.lbtn-outline:hover { border-color: var(--brand-primary); }
 	/* Row surface used by lists */
 	.rec-row {
 		display: flex; align-items: center; gap: 16px; padding: 12px;
@@ -94,11 +111,11 @@
 	.h1 { font-size: 18px; font-weight: 600; }
 	.h2 { font-size: 14px; font-weight: 600; }
 	.h3 { font-size: 14px; font-weight: 600; letter-spacing: 0.025em; color: var(--text-secondary); text-transform: uppercase; }
-	.h4 { font-size: 12px; font-weight: 500; letter-spacing: 0.025em; color: var(--text-tertiary); text-transform: uppercase; }
+	.h4 { font-size: 12px; font-weight: 500; letter-spacing: 0.025em; color: var(--text-secondary); text-transform: uppercase; }
 	.body1 { font-size: 14px; }
 	.body2 { font-size: 14px; font-weight: 500; }
 	.caption { font-size: 12px; color: var(--text-tertiary); }
-	.code { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+	.code { font-size: 12px; font-family: var(--font-mono); }
 	/* Spacing / radius / shadows / motion */
 	.sp-bar { height: 8px; background: var(--brand-primary); border-radius: 2px; }
 	.radius-box { height: 48px; background: var(--surface-2); border: 1px solid var(--stroke); display: grid; place-items: center; font-size: 11px; color: var(--text-secondary); }
@@ -120,205 +137,312 @@
 	.icon-btn:hover { background: var(--surface-2); color: var(--text-primary); }
 	.icon-btn.active { background: var(--brand-muted); color: var(--brand-primary); }
 	.tooltip { display: inline-block; border: 1px solid var(--stroke); border-radius: 4px; background: var(--surface-1); color: var(--text-primary); padding: 4px 8px; font-size: 12px; font-weight: 500; box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1); }
-	.note { color: var(--text-tertiary); font-size: 12px; }
+	.note { color: var(--text-secondary); font-size: 12px; }
+	/* Landing page layout samples — values from Features.astro, Download.astro */
+	.landing-sample { border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; background: var(--surface-0); }
+	.band { display: grid; grid-template-columns: 1fr 520px; gap: 48px; align-items: center; padding: 28px 32px; }
+	.band + .band { border-top: 1px solid var(--stroke-subtle); }
+	.band:nth-child(even) { grid-template-columns: 520px 1fr; }
+	.band:nth-child(even) .band-copy { order: 2; }
+	.band-copy h3 { font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; color: var(--text-primary); }
+	.band-copy p { margin-top: 12px; font-size: 15px; line-height: 1.6; color: var(--text-secondary); max-width: 62ch; }
+	.band .shot { width: 520px; height: 280px; border: 1px solid var(--stroke); border-radius: 8px; background: linear-gradient(135deg, var(--surface-2), var(--surface-1)); display: grid; place-items: center; font-size: 11px; color: var(--text-secondary); }
+	.strip { display: grid; gap: 24px; align-items: center; padding: 16px 32px; border-top: 1px solid var(--stroke-subtle); background: var(--surface-1); }
+	.strip h3 { font-size: 11px; font-weight: 500; letter-spacing: 0.075em; text-transform: uppercase; color: var(--text-secondary); }
+	.pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+	.pill { padding: 5px 12px; border: 1px solid var(--stroke); border-radius: 9999px; background: var(--surface-0); color: var(--text-secondary); font-size: 13px; white-space: nowrap; }
+	.download-band { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px 32px; border-top: 1px solid var(--stroke-subtle); text-align: center; }
+	.platforms { font-size: 12px; font-weight: 500; letter-spacing: 0.075em; text-transform: uppercase; color: var(--text-secondary); }
+	.proof { font-size: 15px; color: var(--text-secondary); }
+	/* Bilingual visibility — verbatim from landing/src/styles/global.css:114-120 */
+	.lang-frame { border: 1px solid var(--stroke); border-radius: 8px; padding: 16px; background: var(--surface-1); }
+	.hidden { display: none; }
+	[lang='en'] [data-lang='es'],
+	[lang='es'] [data-lang='en'] { display: none; }
+	/* Board-only scaffolding: this board's <html> is always lang="en", so the EN-ancestor
+	   rule above also hides the ES span inside the lang="es" demo frame. On the landing,
+	   <html lang="es"> means that rule never matches. This re-show is demo scaffolding,
+	   not source behavior. */
+	.lang-frame--es [data-lang='es'] { display: inline; }
+	/* Reduced-motion guard — synced with landing/src/styles/global.css:130-138 */
 	@media (prefers-reduced-motion: reduce) {
-		* { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+		*,
+		*::before,
+		*::after {
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+			transition-duration: 0.01ms !important;
+			scroll-behavior: auto !important;
+		}
 	}
 </style>
 </head>
 <body>
-	<div class="page-head">
+	<header class="page-head">
 		<h1>Harmony design system</h1>
-		<p>Synced from <code>shared/styles/theme.css</code> · <code>src/style.css</code> · <code>src/lib/components/common/</code></p>
-	</div>
+		<p>Synced from <code>shared/styles/theme.css</code> · <code>src/style.css</code> · <code>src/lib/components/common/</code> · <code>landing/src/styles/global.css</code> + landing components</p>
+	</header>
 
-	<section>
-		<h2>Surfaces, text and strokes — dark (default)</h2>
-		<div class="grid cols-6">
-			<div class="swatch"><div class="chip" style="background:#09090b"></div><div class="meta"><code>--surface-0</code><span>#09090b</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#18181b"></div><div class="meta"><code>--surface-1</code><span>#18181b</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#27272a"></div><div class="meta"><code>--surface-2</code><span>#27272a</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#fafafa"></div><div class="meta"><code>--text-primary</code><span>#fafafa</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#a1a1aa"></div><div class="meta"><code>--text-secondary</code><span>#a1a1aa</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#71717a"></div><div class="meta"><code>--text-tertiary</code><span>#71717a</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#3f3f46"></div><div class="meta"><code>--stroke</code><span>#3f3f46</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#27272a"></div><div class="meta"><code>--stroke-subtle</code><span>#27272a</span></div></div>
-		</div>
-	</section>
+	<main>
+		<section aria-labelledby="sec-surfaces-dark">
+			<h2 id="sec-surfaces-dark">Surfaces, text and strokes — dark (default)</h2>
+			<div class="grid cols-6">
+				<div class="swatch"><div class="chip" style="background:#09090b"></div><div class="meta"><code>--surface-0</code><span>#09090b</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#18181b"></div><div class="meta"><code>--surface-1</code><span>#18181b</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#27272a"></div><div class="meta"><code>--surface-2</code><span>#27272a</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#fafafa"></div><div class="meta"><code>--text-primary</code><span>#fafafa</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#a1a1aa"></div><div class="meta"><code>--text-secondary</code><span>#a1a1aa</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#71717a"></div><div class="meta"><code>--text-tertiary</code><span>#71717a</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#3f3f46"></div><div class="meta"><code>--stroke</code><span>#3f3f46</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#27272a"></div><div class="meta"><code>--stroke-subtle</code><span>#27272a</span></div></div>
+			</div>
+			<p class="note" style="margin-top:8px">The landing site re-declares the same token names and values (<code>landing/src/styles/global.css:10-24</code>), so app and site are one system.</p>
+		</section>
 
-	<section>
-		<h2>Surfaces, text and strokes — light</h2>
-		<div class="grid cols-6">
-			<div class="swatch"><div class="chip" style="background:#ffffff"></div><div class="meta"><code>--surface-0</code><span>#ffffff</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#fafafa"></div><div class="meta"><code>--surface-1</code><span>#fafafa</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#f4f4f5"></div><div class="meta"><code>--surface-2</code><span>#f4f4f5</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#18181b"></div><div class="meta"><code>--text-primary</code><span>#18181b</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#52525b"></div><div class="meta"><code>--text-secondary</code><span>#52525b</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#71717a"></div><div class="meta"><code>--text-tertiary</code><span>#71717a</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#d4d4d8"></div><div class="meta"><code>--stroke</code><span>#d4d4d8</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#e4e4e7"></div><div class="meta"><code>--stroke-subtle</code><span>#e4e4e7</span></div></div>
-		</div>
-	</section>
+		<section aria-labelledby="sec-surfaces-light">
+			<h2 id="sec-surfaces-light">Surfaces, text and strokes — light</h2>
+			<div class="grid cols-6">
+				<div class="swatch"><div class="chip" style="background:#ffffff"></div><div class="meta"><code>--surface-0</code><span>#ffffff</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#fafafa"></div><div class="meta"><code>--surface-1</code><span>#fafafa</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#f4f4f5"></div><div class="meta"><code>--surface-2</code><span>#f4f4f5</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#18181b"></div><div class="meta"><code>--text-primary</code><span>#18181b</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#52525b"></div><div class="meta"><code>--text-secondary</code><span>#52525b</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#71717a"></div><div class="meta"><code>--text-tertiary</code><span>#71717a</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#d4d4d8"></div><div class="meta"><code>--stroke</code><span>#d4d4d8</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#e4e4e7"></div><div class="meta"><code>--stroke-subtle</code><span>#e4e4e7</span></div></div>
+			</div>
+			<p class="note" style="margin-top:8px">Light activates via <code>[data-theme='light']</code> on <code>&lt;html&gt;</code>, identical in both sources (<code>shared/styles/theme.css:38-50</code>, <code>landing/src/styles/global.css:27-40</code>).</p>
+		</section>
 
-	<section>
-		<h2>Accent palette (data-accent) and status</h2>
-		<div class="grid cols-5">
-			<div class="swatch"><div class="chip" style="background:#3b82f6"></div><div class="meta"><code>blue / default</code><span>#3b82f6</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#6366f1"></div><div class="meta"><code>indigo</code><span>#6366f1</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#8b5cf6"></div><div class="meta"><code>violet</code><span>#8b5cf6</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#a855f7"></div><div class="meta"><code>purple</code><span>#a855f7</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#ec4899"></div><div class="meta"><code>pink</code><span>#ec4899</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#f43f5e"></div><div class="meta"><code>rose</code><span>#f43f5e</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#f97316"></div><div class="meta"><code>orange</code><span>#f97316</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#f59e0b"></div><div class="meta"><code>amber</code><span>#f59e0b</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#10b981"></div><div class="meta"><code>emerald</code><span>#10b981</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#14b8a6"></div><div class="meta"><code>teal</code><span>#14b8a6</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#ef4444"></div><div class="meta"><code>--color-danger</code><span>#ef4444</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#f59e0b"></div><div class="meta"><code>--color-warning</code><span>#f59e0b</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#22c55e"></div><div class="meta"><code>--color-success</code><span>#22c55e</span></div></div>
-			<div class="swatch"><div class="chip" style="background:#3b82f6"></div><div class="meta"><code>--color-info</code><span>#3b82f6</span></div></div>
-		</div>
-	</section>
+		<section aria-labelledby="sec-accent">
+			<h2 id="sec-accent">Accent palette (data-accent) and status</h2>
+			<div class="grid cols-5">
+				<div class="swatch"><div class="chip" style="background:#3b82f6"></div><div class="meta"><code>blue / default</code><span>#3b82f6</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#6366f1"></div><div class="meta"><code>indigo</code><span>#6366f1</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#8b5cf6"></div><div class="meta"><code>violet</code><span>#8b5cf6</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#a855f7"></div><div class="meta"><code>purple</code><span>#a855f7</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#ec4899"></div><div class="meta"><code>pink</code><span>#ec4899</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#f43f5e"></div><div class="meta"><code>rose</code><span>#f43f5e</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#f97316"></div><div class="meta"><code>orange</code><span>#f97316</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#f59e0b"></div><div class="meta"><code>amber</code><span>#f59e0b</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#10b981"></div><div class="meta"><code>emerald</code><span>#10b981</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#14b8a6"></div><div class="meta"><code>teal</code><span>#14b8a6</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#ef4444"></div><div class="meta"><code>--color-danger</code><span>#ef4444</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#f59e0b"></div><div class="meta"><code>--color-warning</code><span>#f59e0b</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#22c55e"></div><div class="meta"><code>--color-success</code><span>#22c55e</span></div></div>
+				<div class="swatch"><div class="chip" style="background:#3b82f6"></div><div class="meta"><code>--color-info</code><span>#3b82f6</span></div></div>
+			</div>
+			<p class="note" style="margin-top:8px">The landing uses the default blue accent with the same values (<code>landing/src/styles/global.css:43-46</code>); status colors are app-only (<code>src/style.css:32-35</code>).</p>
+		</section>
 
-	<section>
-		<h2>Typography</h2>
-		<div class="grid cols-2" style="grid-template-columns: 1fr 1fr; gap: 24px">
-			<div class="panel stack">
-				<div class="type-row"><span class="label">header-1 · 18/600</span><span class="h1">Beatport Recommendations</span></div>
-				<div class="type-row"><span class="label">header-2 · 14/600</span><span class="h2">Release details</span></div>
-				<div class="type-row"><span class="label">header-3 · 14/600 caps</span><span class="h3">Preview queue</span></div>
-				<div class="type-row"><span class="label">header-4 · 12/500 caps</span><span class="h4">Release date</span></div>
-				<div class="type-row"><span class="label">body-1 · 14/400</span><span class="body1">Finding similar tracks...</span></div>
-				<div class="type-row"><span class="label">body-2 · 14/500</span><span class="body2">Lost In Music</span></div>
-				<div class="type-row"><span class="label">caption · 12/400</span><span class="caption">Joshua</span></div>
-				<div class="type-row"><span class="label">code · 12 mono</span><span class="code">BT2025101900</span></div>
-			</div>
-			<div class="panel stack">
-				<div><span class="h4">Selected font family</span><p class="note" style="margin-top:6px">Default: 'Open Sans', sans-serif · data-font system, inter, nunito, fira-code, ibm-plex-mono, source-code-pro</p></div>
-				<div class="row" style="gap:16px">
-					<div><div style="font-weight:400">Normal 400</div></div>
-					<div><div style="font-weight:500">Medium 500</div></div>
-					<div><div style="font-weight:600">Semibold 600</div></div>
-					<div><div style="font-weight:700">Bold 700</div></div>
+		<section aria-labelledby="sec-typography">
+			<h2 id="sec-typography">Typography</h2>
+			<div class="grid cols-2" style="grid-template-columns: 1fr 1fr; gap: 24px">
+				<div class="panel stack">
+					<div class="type-row"><span class="label">header-1 · 18/600</span><span class="h1">Beatport Recommendations</span></div>
+					<div class="type-row"><span class="label">header-2 · 14/600</span><span class="h2">Release details</span></div>
+					<div class="type-row"><span class="label">header-3 · 14/600 caps</span><span class="h3">Preview queue</span></div>
+					<div class="type-row"><span class="label">header-4 · 12/500 caps</span><span class="h4">Release date</span></div>
+					<div class="type-row"><span class="label">body-1 · 14/400</span><span class="body1">Finding similar tracks...</span></div>
+					<div class="type-row"><span class="label">body-2 · 14/500</span><span class="body2">Lost In Music</span></div>
+					<div class="type-row"><span class="label">caption · 12/400</span><span class="caption">Joshua</span></div>
+					<div class="type-row"><span class="label">code · 12 mono</span><span class="code">BT2025101900</span></div>
 				</div>
-				<div><span class="h4">Key field</span><p class="code" style="margin-top:6px;color:var(--text-primary)">Numbers align with tabular-nums (130 BPM · 25/07/2025)</p></div>
+				<div class="panel stack">
+					<div><span class="h4">Selected font family</span><p class="note" style="margin-top:6px">Default: 'Open Sans', sans-serif · data-font system, inter, nunito, fira-code, ibm-plex-mono, source-code-pro</p></div>
+					<div class="row" style="gap:16px">
+						<div><div style="font-weight:400">Normal 400</div></div>
+						<div><div style="font-weight:500">Medium 500</div></div>
+						<div><div style="font-weight:600">Semibold 600</div></div>
+						<div><div style="font-weight:700">Bold 700</div></div>
+					</div>
+					<div><span class="h4">Key field</span><p class="code" style="margin-top:6px;color:var(--text-primary)">Numbers align with tabular-nums (130 BPM · 25/07/2025)</p></div>
+					<div><span class="h4">Landing --font-mono</span><p class="code" style="margin-top:6px;color:var(--text-primary)">ui-monospace, SFMono-Regular, Menlo, Consolas…</p><p class="note">Landing-only token (<code>landing/src/styles/global.css:49</code>); the app has no mono custom property.</p></div>
+				</div>
 			</div>
-		</div>
-	</section>
+		</section>
 
-	<section>
-		<h2>Spacing, radius, shadows and motion</h2>
-		<div class="grid cols-4">
-			<div class="panel stack">
-				<span class="h4">Spacing · Tailwind steps</span>
-				<div class="row"><span class="label">2px · gap-0.5</span><div class="sp-bar" style="width:2px"></div></div>
-				<div class="row"><span class="label">4px · gap-1</span><div class="sp-bar" style="width:4px"></div></div>
-				<div class="row"><span class="label">8px · gap-2 / p-2</span><div class="sp-bar" style="width:8px"></div></div>
-				<div class="row"><span class="label">12px · p-3</span><div class="sp-bar" style="width:12px"></div></div>
-				<div class="row"><span class="label">16px · px-4</span><div class="sp-bar" style="width:16px"></div></div>
-				<div class="row"><span class="label">24px · gap-6</span><div class="sp-bar" style="width:24px"></div></div>
-			</div>
-			<div class="panel stack">
-				<span class="h4">Radius</span>
-				<div class="grid cols-2">
-					<div class="radius-box" style="border-radius:4px">sm · 4px</div>
-					<div class="radius-box" style="border-radius:6px">md · 6px</div>
-					<div class="radius-box" style="border-radius:8px">lg · 8px</div>
-					<div class="radius-box" style="border-radius:9999px">full</div>
+		<section aria-labelledby="sec-spacing">
+			<h2 id="sec-spacing">Spacing, radius, shadows and motion</h2>
+			<div class="grid cols-4">
+				<div class="panel stack">
+					<span class="h4">Spacing · Tailwind steps</span>
+					<div class="row"><span class="label">2px · gap-0.5</span><div class="sp-bar" style="width:2px"></div></div>
+					<div class="row"><span class="label">4px · gap-1</span><div class="sp-bar" style="width:4px"></div></div>
+					<div class="row"><span class="label">8px · gap-2 / p-2</span><div class="sp-bar" style="width:8px"></div></div>
+					<div class="row"><span class="label">12px · p-3</span><div class="sp-bar" style="width:12px"></div></div>
+					<div class="row"><span class="label">16px · px-4</span><div class="sp-bar" style="width:16px"></div></div>
+					<div class="row"><span class="label">24px · gap-6</span><div class="sp-bar" style="width:24px"></div></div>
+				</div>
+				<div class="panel stack">
+					<span class="h4">Radius</span>
+					<div class="grid cols-2">
+						<div class="radius-box" style="border-radius:4px">sm · 4px</div>
+						<div class="radius-box" style="border-radius:6px">md · 6px</div>
+						<div class="radius-box" style="border-radius:8px">lg · 8px</div>
+						<div class="radius-box" style="border-radius:9999px">full</div>
+					</div>
+				</div>
+				<div class="panel stack">
+					<span class="h4">Shadows</span>
+					<div class="shadow-box shadow-lg">shadow-lg · tooltip</div>
+					<div class="shadow-box shadow-xl">shadow-xl · modal panel</div>
+					<p class="note">The landing reuses shadow-xl on the hero screenshot (<code>Hero.astro:176-179</code>).</p>
+				</div>
+				<div class="panel stack">
+					<span class="h4">Motion</span>
+					<div class="row"><span class="label">150ms · buttons</span><span class="note">background-color, color, filter, opacity</span></div>
+					<div class="row"><span class="label">150ms · landing .btn</span><span class="note">background-color, border-color, color</span></div>
+					<div class="row"><span class="label">200ms · modal</span><span class="note">scale from 0.95</span></div>
+					<div class="row"><span class="label">200ms · tooltip</span><span class="note">fade</span></div>
+					<div class="row"><span class="label">ease-fluid</span><span class="note">cubic-bezier(0.32, 0.72, 0, 1)</span></div>
+					<div class="row"><span class="label">reduced motion</span><span class="note">0.01ms guard · landing global.css:130-138</span></div>
+					<div class="row"><span class="label">seek fill</span><span class="track" aria-hidden="true"><span></span></span></div>
 				</div>
 			</div>
-			<div class="panel stack">
-				<span class="h4">Shadows</span>
-				<div class="shadow-box shadow-lg">shadow-lg · tooltip</div>
-				<div class="shadow-box shadow-xl">shadow-xl · modal panel</div>
-			</div>
-			<div class="panel stack">
-				<span class="h4">Motion</span>
-				<div class="row"><span class="label">150ms · buttons</span><span class="note">background-color, color, filter, opacity</span></div>
-				<div class="row"><span class="label">200ms · modal</span><span class="note">scale from 0.95</span></div>
-				<div class="row"><span class="label">200ms · tooltip</span><span class="note">fade</span></div>
-				<div class="row"><span class="label">ease-fluid</span><span class="note">cubic-bezier(0.32, 0.72, 0, 1)</span></div>
-				<div class="row"><span class="label">seek fill</span><span class="track" aria-hidden="true"><span></span></span></div>
-			</div>
-		</div>
-	</section>
+		</section>
 
-	<section>
-		<h2>Components</h2>
-		<div class="grid cols-3">
-			<div class="panel stack">
-				<span class="h4">Button · variants</span>
-				<div class="row">
-					<button class="btn btn-primary btn-md" type="button">Primary</button>
-					<button class="btn btn-secondary btn-md" type="button">Secondary</button>
-					<button class="btn btn-ghost btn-md" type="button">Ghost</button>
-					<button class="btn btn-outline btn-md" type="button">Outline</button>
-					<button class="btn btn-danger btn-md" type="button">Danger</button>
-					<button class="btn btn-ghost-danger btn-md" type="button">Ghost danger</button>
-					<button class="btn btn-secondary btn-md" type="button" disabled>Disabled</button>
+		<section aria-labelledby="sec-components">
+			<h2 id="sec-components">Components</h2>
+			<div class="grid cols-3">
+				<div class="panel stack">
+					<span class="h4">Button · variants</span>
+					<div class="row">
+						<button class="btn btn-primary btn-md" type="button">Primary</button>
+						<button class="btn btn-secondary btn-md" type="button">Secondary</button>
+						<button class="btn btn-ghost btn-md" type="button">Ghost</button>
+						<button class="btn btn-outline btn-md" type="button">Outline</button>
+						<button class="btn btn-danger btn-md" type="button">Danger</button>
+						<button class="btn btn-ghost-danger btn-md" type="button">Ghost danger</button>
+						<button class="btn btn-secondary btn-md" type="button" disabled>Disabled</button>
+					</div>
+					<span class="h4" style="margin-top:8px">Sizes</span>
+					<div class="row">
+						<button class="btn btn-secondary btn-sm" type="button">sm · 12px</button>
+						<button class="btn btn-secondary btn-md" type="button">md · 14px</button>
+						<button class="btn btn-secondary btn-lg" type="button">lg · 16px</button>
+					</div>
 				</div>
-				<span class="h4" style="margin-top:8px">Sizes</span>
-				<div class="row">
-					<button class="btn btn-secondary btn-sm" type="button">sm · 12px</button>
-					<button class="btn btn-secondary btn-md" type="button">md · 14px</button>
-					<button class="btn btn-secondary btn-lg" type="button">lg · 16px</button>
+				<div class="panel stack">
+					<span class="h4">IconButton · sm / md / lg / xl</span>
+					<div class="row">
+						<button class="icon-btn" type="button" aria-label="Previous track" style="width:24px;height:24px">
+							<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14l-9-7z"/></svg>
+						</button>
+						<button class="icon-btn" type="button" aria-label="Next track">
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l9-7z"/></svg>
+						</button>
+						<button class="icon-btn active" type="button" aria-label="Pause">
+							<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+						</button>
+						<button class="icon-btn" type="button" aria-label="Play sample" style="width:64px;height:64px;border-radius:8px">
+							<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+						</button>
+					</div>
+					<div class="row" style="margin-top:8px"><span class="label">Tooltip</span><span class="tooltip" role="tooltip">Play all samples</span></div>
+				</div>
+				<div class="panel stack">
+					<span class="h4">Row surface</span>
+					<div class="rec-row">
+						<div style="width:40px;height:40px;border-radius:4px;background:linear-gradient(135deg,#3f3f46,#18181b)"></div>
+						<div><div style="font-weight:600">Lost In Music</div><div class="caption">Joshua</div></div>
+					</div>
+					<div class="rec-row playing">
+						<div style="width:40px;height:40px;border-radius:4px;background:linear-gradient(135deg,#f97316,#7c2d12)"></div>
+						<div><div style="font-weight:600">Fotonovela</div><div class="caption">Piem, KIRIK</div></div>
+					</div>
+					<span class="note">Default row: surface-2 + stroke · playing: brand-primary 10% fill</span>
 				</div>
 			</div>
-			<div class="panel stack">
-				<span class="h4">IconButton · sm / md / lg / xl</span>
-				<div class="row">
-					<button class="icon-btn" type="button" aria-label="Previous track" style="width:24px;height:24px">
-						<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14l-9-7z"/></svg>
-					</button>
-					<button class="icon-btn" type="button" aria-label="Next track">
-						<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l9-7z"/></svg>
-					</button>
-					<button class="icon-btn active" type="button" aria-label="Pause">
-						<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
-					</button>
-					<button class="icon-btn" type="button" aria-label="Play sample" style="width:64px;height:64px;border-radius:8px">
-						<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-					</button>
+			<div class="grid cols-3" style="margin-top:16px">
+				<div class="modal-demo">
+					<header><span class="h1" style="font-weight:500">Beatport Recommendations</span>
+						<button class="icon-btn" type="button" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+					</header>
+					<div class="body">Modal panel: rounded-lg, border stroke, surface-1, header and footer divided with stroke-subtle, body padded 16px.</div>
+					<footer>
+						<button class="btn btn-ghost btn-md" type="button">Close</button>
+						<button class="btn btn-primary btn-md" type="button">Open in Beatport</button>
+					</footer>
 				</div>
-				<div class="row" style="margin-top:8px"><span class="label">Tooltip</span><span class="tooltip" role="tooltip">Play all samples</span></div>
-			</div>
-			<div class="panel stack">
-				<span class="h4">Row surface</span>
-				<div class="rec-row">
-					<div style="width:40px;height:40px;border-radius:4px;background:linear-gradient(135deg,#3f3f46,#18181b)"></div>
-					<div><div style="font-weight:600">Lost In Music</div><div class="caption">Joshua</div></div>
+				<div class="panel stack">
+					<span class="h4">Focus and scrollbar</span>
+					<p class="note">Focus visible: 2px solid var(--brand-primary), offset 2px (<code>src/style.css:111-114</code>; identical on the landing, <code>global.css:124-127</code>). Scrollbar 8px, thumb radius 4px.</p>
+					<button class="btn btn-outline btn-md" type="button">Tab to me for focus</button>
 				</div>
-				<div class="rec-row playing">
-					<div style="width:40px;height:40px;border-radius:4px;background:linear-gradient(135deg,#f97316,#7c2d12)"></div>
-					<div><div style="font-weight:600">Fotonovela</div><div class="caption">Piem, KIRIK</div></div>
+				<div class="panel stack">
+					<span class="h4">Status</span>
+					<div class="row"><span style="color:var(--danger)">● Failed to play sample</span></div>
+					<div class="row"><span style="color:var(--warning)">● Partial metadata</span></div>
+					<div class="row"><span style="color:var(--success)">● Preview ready</span></div>
+					<div class="row"><span style="color:var(--info)">● Finding similar tracks...</span></div>
 				</div>
-				<span class="note">Default row: surface-2 + stroke · playing: brand-primary 10% fill</span>
 			</div>
-		</div>
-		<div class="grid cols-3" style="margin-top:16px">
-			<div class="modal-demo">
-				<header><span class="h1" style="font-weight:500">Beatport Recommendations</span>
-					<button class="icon-btn" type="button" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-				</header>
-				<div class="body">Modal panel: rounded-lg, border stroke, surface-1, header and footer divided with stroke-subtle, body padded 16px.</div>
-				<footer>
-					<button class="btn btn-ghost btn-md" type="button">Close</button>
-					<button class="btn btn-primary btn-md" type="button">Open in Beatport</button>
-				</footer>
+		</section>
+
+		<section aria-labelledby="sec-landing">
+			<h2 id="sec-landing">Landing site — shared button, layout and bilingual visibility</h2>
+			<div class="grid cols-2" style="grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px">
+				<div class="panel stack">
+					<span class="h4">Shared CTA button · .btn / .btn-primary</span>
+					<div class="row">
+						<a class="lbtn lbtn-primary" href="#sec-landing">Download for Windows or Linux</a>
+						<a class="lbtn lbtn-outline" href="#sec-landing">View on GitHub</a>
+					</div>
+					<p class="note">One definition for every CTA (<code>landing/src/styles/global.css:84-111</code>): height 40px, padding 0 16px, radius 6px, 14px/500, gap 8px, border 1px solid transparent, transition background-color/border-color/color 150ms. Outline variant is hero-only (<code>Hero.astro:143-151</code>).</p>
+				</div>
+				<div class="panel stack">
+					<span class="h4">Bilingual visibility · .hidden + [lang] rules</span>
+					<div class="lang-frame" lang="en">
+						<p style="font-size:15px"><span data-lang="en">Download Harmony</span> <span data-lang="es" class="hidden">Descargá Harmony</span></p>
+						<p class="note" style="margin-top:8px">&lt;html lang="en"&gt; → EN span shown, ES span hidden (<code>global.css:118-120</code> + <code>.hidden</code>).</p>
+					</div>
+					<div class="lang-frame lang-frame--es" lang="es">
+						<p style="font-size:15px"><span data-lang="en" class="hidden">Download Harmony</span> <span data-lang="es">Descargá Harmony</span></p>
+						<p class="note" style="margin-top:8px">&lt;html lang="es"&gt; → ES span shown, EN span hidden by <code>[lang='es'] [data-lang='en']</code>.</p>
+					</div>
+					<p class="note">The language toggle swaps <code>lang</code> and toggles <code>.hidden</code> on <code>[data-lang]</code> spans (Navbar script). The board's ES frame re-shows its ES span because this board's <code>&lt;html&gt;</code> stays <code>lang="en"</code> — see the comment in the board CSS.</p>
+				</div>
 			</div>
-			<div class="panel stack">
-				<span class="h4">Focus and scrollbar</span>
-				<p class="note">Focus visible: 2px solid var(--brand-primary), offset 2px. Scrollbar 8px, thumb radius 4px.</p>
-				<button class="btn btn-outline btn-md" type="button">Tab to me for focus</button>
+			<div class="landing-sample" role="group" aria-label="Landing layout sample: feature bands, strip and download band">
+				<div class="band">
+					<div class="band-copy">
+						<h3>Find duplicates before they find you</h3>
+						<p>Fuzzy matching spots near-identical tracks even when titles or tags differ. Compare waveforms side by side, take the suggested keep, then bulk-delete the rest in one pass.</p>
+					</div>
+					<div class="shot" aria-hidden="true">screenshot placeholder · 520px wide, radius 8px, border stroke</div>
+				</div>
+				<div class="band">
+					<div class="band-copy">
+						<h3>Traktor sync, both ways</h3>
+						<p>Bidirectional NML sync keeps tracks, hot cues, loops and playlist hierarchies in step between Harmony and Traktor. Preview every change before applying it, and choose a merge strategy when the two libraries disagree.</p>
+					</div>
+					<div class="shot" aria-hidden="true">screenshot placeholder · 520px wide, radius 8px, border stroke</div>
+				</div>
+				<div class="strip">
+					<div>
+						<h3>Also in the app</h3>
+						<div class="pills">
+							<span class="pill">High-performance library grid</span>
+							<span class="pill">Waveform player</span>
+							<span class="pill">Star ratings</span>
+							<span class="pill">Ctrl+K search</span>
+							<span class="pill">BPM / key analysis</span>
+							<span class="pill">M3U export</span>
+							<span class="pill">Keyboard set prep (K keep / D skip)</span>
+							<span class="pill">Built-in updater</span>
+							<span class="pill">15 languages</span>
+						</div>
+					</div>
+				</div>
+				<div class="download-band">
+					<p class="platforms">Windows · Linux</p>
+					<p class="proof">Free, MIT licensed, offline — no cloud, no subscriptions.</p>
+					<a class="lbtn lbtn-primary" href="#sec-landing">Download for Windows or Linux</a>
+				</div>
 			</div>
-			<div class="panel stack">
-				<span class="h4">Status</span>
-				<div class="row"><span style="color:var(--danger)">● Failed to play sample</span></div>
-				<div class="row"><span style="color:var(--warning)">● Partial metadata</span></div>
-				<div class="row"><span style="color:var(--success)">● Preview ready</span></div>
-				<div class="row"><span style="color:var(--info)">● Finding similar tracks...</span></div>
-			</div>
-		</div>
-	</section>
+			<p class="note" style="margin-top:8px">Band grid: 1fr + 520px, gap 48px, padding 28px 32px from 1024px (stacked below); the second band shows the even-band mirror (520px 1fr, copy order 2, <code>Features.astro:114-120</code>). Strip: surface-1, stroke-subtle divider, pills radius 9999px. Download band: centered column, gap 10px, stroke-subtle divider; a latest-release line renders only when the build-time lookup resolves (Download.astro:75-88). Sample copy is real landing copy from <code>landing/src/i18n/translations.ts</code>.</p>
+		</section>
+	</main>
 </body>
 </html>
