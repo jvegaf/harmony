@@ -161,6 +161,17 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   fails 6/7 with the build hint, root prettier/eslint clean on landing files, the workflow YAML
   parses (`yaml@2.9.0` from the repo's node_modules), `ci.yml`/`release.yml` untouched.
   commit: (parent)
+- L24 (evidence, T10): commit `71dd60d`; `pnpm run build` exit 0 resolving the real release
+  `v2.3.0` (dist carries the EN/ES version line linked to `releases/tag/v2.3.0`); `pnpm test` 18/18;
+  prettier/eslint clean; YAML parses with triggers push(master, `landing/**`) + `release[types:
+  published]` + `workflow_dispatch` and the step list intact. Native review lineage
+  `review-93b02f38e3bfa769` (base `00748e6`, 6 files, 187 lines, high tier from the item-5 escalation)
+  approved and acknowledged with no correction. Four new non-blocking advisories: R2-001 (the bare
+  catch in `fetchLatestRelease` gives no build-visible signal of the failure cause), R2-002
+  (`parseRelease` accepts arbitrary tag/URL shapes while its comment promises strict validation),
+  R3-001 (the build-time GitHub API call is unauthenticated: 60 req/h per IP can rate-limit shared CI
+  runners; the workflow already has a token), R3-002 (the timeout test does not exercise an actual
+  abort).
 - L23 (user): «podriamos agregar de manera dinamica que se visualice la version de la app sin tener
   que estar deployando a cada nueva version?» — chose the release-triggered rebuild over a runtime
   fetch: `deploy-landing.yml` also runs on `release: [published]` and the version is resolved at build
