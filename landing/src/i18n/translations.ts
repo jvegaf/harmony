@@ -20,6 +20,8 @@ export const translations = {
 				'Harmony is a powerful desktop music manager built for DJs who love their craft. Organize your collection, auto-tag tracks, detect duplicates, and stay in sync with Traktor — all from one fast, keyboard-friendly app.',
 			cta_download: 'Download',
 			cta_github: 'View on GitHub',
+			alt_icon: 'Harmony app icon',
+			alt_screenshot: 'Harmony main window: sidebar with playlists, track library grid and waveform player',
 		},
 		features: {
 			section_label: 'Key features',
@@ -27,14 +29,17 @@ export const translations = {
 				{
 					title: 'Traktor sync, both ways',
 					body: 'Bidirectional NML sync keeps tracks, hot cues, loops and playlist hierarchies in step between Harmony and Traktor. Preview every change before applying it, and choose a merge strategy when the two libraries disagree.',
+					alt: 'Harmony library with playlists in the sidebar, the track grid and the waveform player, kept in sync with Traktor',
 				},
 				{
 					title: 'Find duplicates before they find you',
 					body: 'Fuzzy matching spots near-identical tracks even when titles or tags differ. Compare waveforms side by side, take the suggested keep, then bulk-delete the rest in one pass.',
+					alt: 'Duplicate finder showing two copies of the same track with side-by-side waveforms for comparison',
 				},
 				{
 					title: 'Tag your library in one click',
 					body: 'Tag search proposes match candidates with confidence scores and pulls cover art, BPM, key and label for you. Review the suggestion and confirm — batch tagging handles the whole selection.',
+					alt: 'Track info editor with metadata fields, cover art and filename-to-tag extraction',
 				},
 			],
 			strip: {
@@ -54,6 +59,8 @@ export const translations = {
 				],
 				figure_rec: 'Beatport recommendations',
 				figure_smart: 'Smart playlists',
+				alt_rec: 'Beatport recommendations inside Harmony, with per-track preview and metadata',
+				alt_smart: 'Smart playlist dialog with rule conditions',
 			},
 		},
 		download: {
@@ -84,6 +91,9 @@ export const translations = {
 				'Harmony es un potente gestor de música para escritorio diseñado para DJs que aman su trabajo. Organiza tu colección, etiqueta tracks automáticamente, detecta duplicados y mantén la sincronía con Traktor — todo desde una app rápida y accesible desde el teclado.',
 			cta_download: 'Descargar',
 			cta_github: 'Ver en GitHub',
+			alt_icon: 'Icono de la app Harmony',
+			alt_screenshot:
+				'Ventana principal de Harmony: barra lateral con playlists, grilla de la biblioteca de tracks y reproductor de forma de onda',
 		},
 		features: {
 			section_label: 'Funciones',
@@ -91,14 +101,17 @@ export const translations = {
 				{
 					title: 'Sincronización con Traktor, en ambos sentidos',
 					body: 'La sincronización NML bidireccional mantiene tracks, hot cues, loops y jerarquías de playlists en sintonía entre Harmony y Traktor. Vista previa de cada cambio antes de aplicarlo y estrategia de fusión cuando las dos bibliotecas difieren.',
+					alt: 'Biblioteca de Harmony con las playlists en la barra lateral, la grilla de tracks y el reproductor de forma de onda, en sincronía con Traktor',
 				},
 				{
 					title: 'Encontrá los duplicados antes que ellos',
 					body: 'La coincidencia difusa detecta tracks casi idénticos aunque cambien el título o las etiquetas. Compará las formas de onda lado a lado, aceptá el sugerido y borrá el resto en una sola pasada.',
+					alt: 'Buscador de duplicados mostrando dos copias del mismo track con formas de onda lado a lado para comparar',
 				},
 				{
 					title: 'Etiquetá tu biblioteca en un clic',
 					body: 'La búsqueda por etiquetas propone coincidencias con puntajes de confianza y trae carátula, BPM, tono y sello. Revisá la sugerencia y confirmá: el etiquetado por lote procesa toda la selección.',
+					alt: 'Editor de info de track con campos de metadatos, carátula y extracción de nombre de archivo a etiquetas',
 				},
 			],
 			strip: {
@@ -118,6 +131,8 @@ export const translations = {
 				],
 				figure_rec: 'Recomendaciones de Beatport',
 				figure_smart: 'Playlists inteligentes',
+				alt_rec: 'Recomendaciones de Beatport dentro de Harmony, con vista previa y metadatos por track',
+				alt_smart: 'Diálogo de playlist inteligente con condiciones de reglas',
 			},
 		},
 		download: {

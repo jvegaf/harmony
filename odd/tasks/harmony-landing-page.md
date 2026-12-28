@@ -44,6 +44,23 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - S13. Accessibility: landmarks, one `<h1>`, ordered headings, AA contrast, visible `:focus-visible`
   ring, alt text on every screenshot, toggles as real buttons with accessible names, motion gated by
   `prefers-reduced-motion`.
+- S15. «corrige todos los hallazgos» — fix every advisory finding of review lineage
+  `review-3094174671a2ed18`: R2-001, R2-002, R2-003, R2-004, R2-005, R3-002 and R3-003. (L16)
+- S16. The language and theme toggles' accessible names follow the ACTIVE page language, refreshed on
+  every language switch (R2-001, R3-002).
+- S17. Screenshot `alt` text and section accessible names are bilingual: they switch with the active
+  language, EN and ES, through the same toggle (R2-002).
+- S18. One tracked source of truth for the screenshots: the PNGs live in `landing/assets/`;
+  `landing/public/assets/` is generated before build (prebuild copy) and ignored by git (R2-003).
+- S19. One shared primary-button style (height, padding, font size) used by the hero and the download
+  band, instead of diverging copies (R2-004).
+- S20. Feature bands carry their image in the same data structure (no parallel array coupled by index),
+  and a test asserts every band has its image (R2-005).
+- S21. The deploy workflow runs `pnpm test` before the build (R3-003), and the suite also pins the
+  built-output structure (ids once, every `<img>` has an `alt`, no macOS claim).
+- S22. Delete `.github/workflows/static.yml`: it is the legacy GitHub Pages template workflow
+  (push to `master`, uploads the gone `./page/dist`, shares the `pages` concurrency group) and
+  `deploy-pages.yml` already covers publishing the landing. (L17)
 - S14. Checks: `landing` builds (`astro build` → `dist/`), a node test guards EN/ES translation parity
   and the Windows/Linux-only platform claim, and the root gates (`pnpm exec eslint landing`,
   `pnpm exec prettier --check "landing/**/*.{ts,js,json,css}"`) pass.
@@ -63,6 +80,17 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - T3 — Feature bands, strip, download band, footer (S10, S11, S13): the three headline capability
   bands with real screenshots, the "also in the app" strip, the download band (Windows · Linux,
   MIT/offline proof, releases link) and the footer. Commit: `feat(landing): feature bands, download band and footer`
+- T5 — Toggle labels and bilingual accessibility text (S15, S16, S17): theme/lang aria-labels follow
+  the active language; screenshot alts and section names switch with it. Commit:
+  `fix(landing): language-aware toggle labels and bilingual accessibility text`
+- T6 — Single asset source, shared button style, band/image coupling (S15, S18, S19, S20): prebuild
+  copy from `landing/assets/` to ignored `landing/public/assets/`, shared primary button class in
+  `global.css`, band data carries its image. Commit:
+  `fix(landing): single screenshot source, shared button style, band data`
+- T7 — Deploy gate, stale workflow removal and structural tests (S15, S21, S22): `pnpm test`
+  before build in the deploy workflow, delete `.github/workflows/static.yml`, tests for band/image
+  coupling and the built-output structure. Commit:
+  `test(landing): run suites before deploy and pin output structure`
 - T4 — Tests, build and gates (S14): node test for translation parity + platform claim, `astro build`
   output checked in `dist/`, root eslint/prettier on landing files, README note if needed.
   Commit: `test(landing): translation parity and platform checks`
@@ -91,6 +119,11 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   tagline, description).
 - L8 (user, artboard comment 85o3oz9t): «solo vamos a tener WIndows y Linux» — no macOS claim.
 - L9 (user, artboard comment lbaverhd): «quitale» — the header Download button is removed.
+- L17 (user): «si deploy-pages ya realiza las funciones de static.yml le damos boleto a static.yml sin
+  mirar atr~» — delete `static.yml`; `deploy-pages.yml` is the only Pages pipeline.
+- L16 (user): «corrige todos los hallazgos» — fix the seven advisory findings of the native review
+  (R2-001, R2-002, R2-003, R2-004, R2-005, R3-002, R3-003) and the verifier's duplicated-asset
+  advisory. `static.yml` stays untouched (earlier human decision).
 - L15 (evidence, native review): candidate base `00a75ff`..HEAD (the 30 code files of the four
   landing commits) reviewed in lineage `review-3094174671a2ed18`, high tier, lenses risk /
   readability / reliability. First pass raised one blocking correction finding `R3-001` (reliability,

@@ -9,7 +9,15 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 ---
 
 <section class="hero" aria-labelledby="hero-title">
-	<img class="hero-icon" src={`${base}assets/icon.png`} width="100" height="100" alt="Harmony app icon" />
+	<img
+		class="hero-icon"
+		src={`${base}assets/icon.png`}
+		width="100"
+		height="100"
+		alt={en.alt_icon}
+		data-alt-en={en.alt_icon}
+		data-alt-es={es.alt_icon}
+	/>
 	<h1 id="hero-title">Harmony</h1>
 	<p class="tagline">
 		<span data-lang="en">{en.tagline}</span>
@@ -34,7 +42,9 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 			src={`${base}assets/main-window.png`}
 			width="2560"
 			height="1380"
-			alt="Harmony main window: sidebar with playlists, track library grid and waveform player"
+			alt={en.alt_screenshot}
+			data-alt-en={en.alt_screenshot}
+			data-alt-es={es.alt_screenshot}
 			loading="eager"
 		/>
 	</figure>

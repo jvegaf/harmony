@@ -215,6 +215,19 @@ const es = translations.es.nav
 		var langBtn = document.getElementById('lang-toggle')
 		var themeBtn = document.getElementById('theme-toggle')
 
+		function currentTheme() {
+			return root.getAttribute('data-theme') === 'light' ? 'light' : 'dark'
+		}
+
+		/* The theme button names its target theme in the ACTIVE page language (S16):
+		   after applying a theme, the label describes what the next press switches to. */
+		function themeLabel(theme, lang) {
+			if (lang === 'es') {
+				return theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
+			}
+			return theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+		}
+
 		function applyLang(lang) {
 			root.lang = lang
 			try {
@@ -228,6 +241,15 @@ const es = translations.es.nav
 			langBtn.querySelector('.lang-en').classList.toggle('cur', lang === 'en')
 			langBtn.querySelector('.lang-es').classList.toggle('cur', lang === 'es')
 			langBtn.setAttribute('aria-label', lang === 'en' ? 'Switch to Spanish' : 'Cambiar al inglés')
+			/* Bilingual accessibility text (S17): swap alt and aria-label from the
+			   data-alt-en / data-label-en attributes on every language switch. */
+			document.querySelectorAll('[data-alt-en]').forEach(function (el) {
+				el.setAttribute('alt', lang === 'es' ? el.getAttribute('data-alt-es') : el.getAttribute('data-alt-en'))
+			})
+			document.querySelectorAll('[data-label-en]').forEach(function (el) {
+				el.setAttribute('aria-label', lang === 'es' ? el.getAttribute('data-label-es') : el.getAttribute('data-label-en'))
+			})
+			themeBtn.setAttribute('aria-label', themeLabel(currentTheme(), lang))
 		}
 
 		function applyTheme(theme) {
@@ -238,7 +260,7 @@ const es = translations.es.nav
 				/* storage unavailable */
 			}
 			themeBtn.setAttribute('aria-pressed', String(theme === 'light'))
-			themeBtn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Cambiar a tema oscuro')
+			themeBtn.setAttribute('aria-label', themeLabel(theme, root.lang === 'es' ? 'es' : 'en'))
 		}
 
 		langBtn.addEventListener('click', function () {
