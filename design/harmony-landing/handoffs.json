@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "01-product-first.html",
+  "handoffs": {
+    "01-product-first.html": {
+      "status": "in_progress",
+      "queued": true,
+      "sentAt": "2026-12-28T00:17:36.471Z",
+      "startedAt": "2026-12-28T00:17:56.964Z",
+      "implementedAt": null,
+      "note": "Implementing the Product-first artboard in the landing/ site."
+    }
+  }
+}

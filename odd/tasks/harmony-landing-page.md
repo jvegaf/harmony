@@ -1,0 +1,96 @@
+# Harmony landing page (Astro)
+
+Implement the chosen design artboard `design/harmony-landing/01-product-first.html` as the Harmony
+landing page, in a new Astro site under `landing/` (the old one lived in `page/`).
+
+## Specs
+
+- S1. «Implement the design artboard design/harmony-landing/01-product-first.html» — the artboard is the
+  visual spec; map its parts to real components/styles, do not copy its HTML verbatim. (L1)
+- S2. «ahora en lugar de ir en page, iria en landing» — the site lives in `landing/`, not `page/`. (L2)
+- S3. «recuerda que usaremos astro como antiguamente» — the landing is an Astro project, structured like
+  the old one: `src/pages/index.astro`, `src/layouts/Layout.astro`,
+  `src/components/{Navbar,Hero,Features,Screenshots,Download,Footer}.astro`, `src/styles/global.css`,
+  `src/i18n/translations.ts`, `astro.config.mjs`, assets in `landing/assets/`. (L3, L4)
+- S4. Bilingual ES/EN: strings centralised in `src/i18n/translations.ts`, client-side toggle in the
+  navbar flipping the visible language and `<html lang>` (localStorage `harmony-lang`). (L4)
+- S5. Light/dark theme: CSS variables driven by `data-theme` on `<html>`, persisted in localStorage
+  (`harmony-theme`), with the light and dark token sets from `design/system.md`. (L4)
+- S6. Responsive mobile-first with breakpoints 640 / 768 / 1024. (L4)
+- S7. GitHub Pages: `base: '/harmony/'` in `astro.config.mjs`, and the deploy workflow builds from
+  `landing/` instead of `page/`. (L4)
+- S8. Download links point at https://github.com/jvegaf/harmony/releases; the repo link at
+  https://github.com/jvegaf/harmony. (L4)
+- S9. Platforms are Windows and Linux only — «solo vamos a tener WIndows y Linux»; no macOS claim
+  anywhere. (L8)
+- S10. Visual spec from the artboard: navbar (brand, Features/Screenshots/Download anchors, EN/ES and
+  theme toggles, no Download button — «quitale», L9), hero title block replicated from the deployed
+  page (100px icon, 96px gradient wordmark "Harmony" #f97316→#f43f5e, tagline "Music Manager for
+  Old-School DJs", lede paragraph, Download + View on GitHub buttons), hero screenshot `main-window.png`
+  1180px wide and centered (L6, L7), three full-width feature bands with real screenshots (Traktor
+  sync, duplicate finder, tag search/batch tagging), a compact "also in the app" strip, the download
+  band (Windows · Linux, MIT/offline proof, GitHub Releases button) and the footer. (L1, L6, L7, L9)
+- S11. Every claim is one of the verified product facts below; no invented versions, benchmarks,
+  pricing, user counts or real label names. Verified: free/open-source (MIT), desktop app for Windows
+  and Linux, local and offline (no cloud, no subscriptions), library data grid with waveform player,
+  star ratings and Ctrl+K search, sidebar playlists, smart playlists, duplicate finder, track-info
+  metadata editor with cover art and filename-to-tag extraction, tag search and batch tagging with
+  confidence scores, BPM/key analysis, keyboard set preparation (K keep / D skip), Traktor NML
+  bidirectional sync with preview and merge strategies, Beatport recommendations, M3U export, built-in
+  updater, 15 UI languages. (L1)
+- S12. Tokens: colors, radius, shadow and motion come from `design/system.md`; fonts use the system
+  stack (`-apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, Helvetica, Arial,
+  sans-serif`) and a system monospace stack — no remote fonts. (L1)
+- S13. Accessibility: landmarks, one `<h1>`, ordered headings, AA contrast, visible `:focus-visible`
+  ring, alt text on every screenshot, toggles as real buttons with accessible names, motion gated by
+  `prefers-reduced-motion`.
+- S14. Checks: `landing` builds (`astro build` → `dist/`), a node test guards EN/ES translation parity
+  and the Windows/Linux-only platform claim, and the root gates (`pnpm exec eslint landing`,
+  `pnpm exec prettier --check "landing/**/*.{ts,js,json,css}"`) pass.
+
+## Tasks
+
+- T1 — Astro scaffold and deploy path (S2, S3, S7, S12): `landing/package.json`, `astro.config.mjs`
+  (base '/harmony/', `publicDir` pointing at the existing `landing/assets/`), `tsconfig.json`,
+  `src/styles/global.css` with the dark + light token sets and base rules, `src/i18n/translations.ts`
+  skeleton, `src/layouts/Layout.astro`, `.gitignore` entries for `landing/dist`, `landing/node_modules`,
+  `landing/.astro`; `.github/workflows/deploy-pages.yml` builds from `landing/`; `pnpm install` +
+  `astro build` observed green. Commit: `feat(landing): scaffold Astro landing site in landing/`
+- T2 — Navbar and hero (S1, S4, S5, S8, S10, S11, S13): Navbar component (brand, anchors, EN/ES and
+  theme toggles, no Download button) and Hero component (100px icon, gradient wordmark h1, tagline,
+  lede, Download + View on GitHub, centered 1180px screenshot), with the language/theme script.
+  Commit: `feat(landing): nav and product-first hero`
+- T3 — Feature bands, strip, download band, footer (S10, S11, S13): the three headline capability
+  bands with real screenshots, the "also in the app" strip, the download band (Windows · Linux,
+  MIT/offline proof, releases link) and the footer. Commit: `feat(landing): feature bands, download band and footer`
+- T4 — Tests, build and gates (S14): node test for translation parity + platform claim, `astro build`
+  output checked in `dist/`, root eslint/prettier on landing files, README note if needed.
+  Commit: `test(landing): translation parity and platform checks`
+
+## Log
+
+- L1 (user, implementation handoff): «Implement the design artboard
+  design/harmony-landing/01-product-first.html … Implement it in the project's real stack. Use the
+  artboard as the visual spec: map its parts to the project's existing components and styles, and do
+  not copy the artboard HTML verbatim. Take colors, typography, spacing, radius and shadows from
+  design/system.md, the project's token source.»
+- L2 (user): «ahora en lugar de ir en page, iria en landing»
+- L3 (user): «recuerda que usaremos astro como antiguamente»
+- L4 (user, old landing specs): Astro under `page/` with `src/pages/index.astro`,
+  `src/layouts/Layout.astro`, `src/components/{Navbar,Hero,Features,Screenshots,Download,Footer}.astro`,
+  `src/styles/global.css`, `src/i18n/translations.ts`, `public/assets/`; «Bilingüe ES/EN» with the
+  client-side toggle; «Modo claro/oscuro: CSS variables + `data-theme` con persistencia en
+  `localStorage`»; «Responsive: diseño mobile-first con breakpoints 640/768/1024»; «`astro.config.mjs`
+  usa `base: '/harmony/'` para GitHub Pages»; workflow `.github/workflows/deploy-pages.yml` publishing
+  on push to `main` when `page/**` changes; downloads link to GitHub Releases.
+- L5 (user, design): chose the "Product first" artboard for implementation.
+- L6 (user, artboard comment 4dpddkoi): «la hacemos mas grande y la centramos horizontalmente» — hero
+  screenshot enlarged to 1180px wide and centered.
+- L7 (user, artboard comment bganbb42): «esta parte me gusta mas en la original, te paso la captura
+  para que lo repliques» — hero title block replicates the deployed page (icon, gradient wordmark,
+  tagline, description).
+- L8 (user, artboard comment 85o3oz9t): «solo vamos a tener WIndows y Linux» — no macOS claim.
+- L9 (user, artboard comment lbaverhd): «quitale» — the header Download button is removed.
+- L10 (evidence): RDD is on (`gentle-ai review mode status` → receipt-driven development: on); the
+  task is large (feature doc + work-unit commits) and risk names item 5 (new Astro dependency,
+  deploy workflow change), so an independent verifier and native review follow verification.
