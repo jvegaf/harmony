@@ -2,9 +2,9 @@ name: Deploy Landing Page to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths:
-      - 'page/**'
+      - 'landing/**'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
@@ -30,21 +30,21 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: page/pnpm-lock.yaml
+          cache-dependency-path: landing/pnpm-lock.yaml
 
       - name: Install dependencies
-        working-directory: page
+        working-directory: landing
         run: pnpm install --frozen-lockfile
 
       - name: Build Astro site
-        working-directory: page
+        working-directory: landing
         run: pnpm run build
 
       - name: Deploy to GitHub Pages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd page/dist
+          cd landing/dist
           touch .nojekyll
           git init
           git config user.name "github-actions[bot]"

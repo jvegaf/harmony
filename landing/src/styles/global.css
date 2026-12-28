@@ -1,0 +1,96 @@
+/* =============================================================================
+   Harmony landing — global styles
+
+   Tokens come from design/system.md (which mirrors shared/styles/theme.css):
+   dark is the default theme, light activates via [data-theme='light'] on <html>.
+   Fonts use system stacks only — no remote fonts.
+   ============================================================================= */
+
+/* --- Dark theme (default) --- */
+:root,
+[data-theme='dark'] {
+	--surface-0: #09090b;
+	--surface-1: #18181b;
+	--surface-2: #27272a;
+
+	--text-primary: #fafafa;
+	--text-secondary: #a1a1aa;
+	--text-tertiary: #71717a;
+
+	--stroke: #3f3f46;
+	--stroke-subtle: #27272a;
+
+	color-scheme: dark;
+}
+
+/* --- Light theme --- */
+[data-theme='light'] {
+	--surface-0: #ffffff;
+	--surface-1: #fafafa;
+	--surface-2: #f4f4f5;
+
+	--text-primary: #18181b;
+	--text-secondary: #52525b;
+	--text-tertiary: #71717a;
+
+	--stroke: #d4d4d8;
+	--stroke-subtle: #e4e4e7;
+
+	color-scheme: light;
+}
+
+/* --- Default accent + typography (system stacks only, no remote fonts) --- */
+:root {
+	--brand-primary: #3b82f6;
+	--brand-hover: #2563eb;
+	--brand-muted: rgba(59, 130, 246, 0.2);
+
+	--font-family: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+/* --- Base reset --- */
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+}
+
+html {
+	scroll-behavior: smooth;
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	font-family: var(--font-family);
+	line-height: 1.6;
+	color: var(--text-primary);
+	background-color: var(--surface-0);
+	-webkit-font-smoothing: antialiased;
+}
+
+img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+/* --- Visible focus ring (design/system.md) --- */
+:focus-visible {
+	outline: 2px solid var(--brand-primary);
+	outline-offset: 2px;
+}
+
+/* --- Reduced motion guard --- */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
