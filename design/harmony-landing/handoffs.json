@@ -7,8 +7,8 @@
       "queued": true,
       "sentAt": "2026-12-28T00:17:36.471Z",
       "startedAt": "2026-12-28T00:17:56.964Z",
-      "implementedAt": "2026-12-28T02:18:43.618Z",
-      "note": "All 7 review advisories fixed (toggle labels/alt/section names follow the active language, single tracked screenshot source with prebuild sync, shared .btn-primary, band data carries its image, deploy workflow runs pnpm test, static.yml deleted, deploy-pages.yml renamed deploy-landing.yml). Verified S1-S23; second native review approved.",
+      "implementedAt": "2026-12-28T02:47:07.598Z",
+      "note": "Stale-asset advisory fixed (copy-assets clears the generated target with a containment guard) and Beatport recommendations + smart playlists added as feature bands 4 and 5 with their screenshots, strip trimmed to 9 pills. Verified S24/S25 met, 12/12 tests.",
       "previewUrl": "http://127.0.0.1:4321/harmony/"
     }
   }
