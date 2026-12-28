@@ -5,7 +5,7 @@ on:
     branches: [master]
     paths:
       - 'landing/**'
-      - '.github/workflows/deploy-pages.yml'
+      - '.github/workflows/deploy-landing.yml'
   workflow_dispatch:
 
 permissions:
@@ -39,6 +39,13 @@ jobs:
       - name: Build Astro site
         working-directory: landing
         run: pnpm run build
+
+      # R3-003: the landing suite gates publishing — a failed test stops the
+      # deploy step below from ever running.
+      - name: Run landing tests
+        working-directory: landing
+        timeout-minutes: 5
+        run: pnpm test
 
       - name: Deploy to GitHub Pages
         env:

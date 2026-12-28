@@ -85,16 +85,16 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   MIT/offline proof, releases link) and the footer. Commit: `feat(landing): feature bands, download band and footer`
 - T5 — Toggle labels and bilingual accessibility text (S15, S16, S17): theme/lang aria-labels follow
   the active language; screenshot alts and section names switch with it. Commit:
-  `fix(landing): language-aware toggle labels and bilingual accessibility text`
+  `fix(landing): language-aware toggle labels and bilingual accessibility text` (committed: `e657f1b`)
 - T6 — Single asset source, shared button style, band/image coupling (S15, S18, S19, S20): prebuild
   copy from `landing/assets/` to ignored `landing/public/assets/`, shared primary button class in
   `global.css`, band data carries its image. Commit:
-  `fix(landing): single screenshot source, shared button style, band data`
+  `fix(landing): single screenshot source, shared button style, band data` (committed: `36b5be5`)
 - T7 — Deploy gate, stale workflow removal, workflow rename and structural tests (S15, S21, S22,
   S23): `pnpm test` before build in the deploy workflow, delete `.github/workflows/static.yml`,
   rename `deploy-pages.yml` → `deploy-landing.yml` with its self-path trigger and doc references,
   tests for band/image coupling and the built-output structure. Commit:
-  `test(landing): run suites before deploy and pin output structure`
+  `test(landing): run suites before deploy and pin output structure` — commit: (parent)
 - T4 — Tests, build and gates (S14): node test for translation parity + platform claim, `astro build`
   output checked in `dist/`, root eslint/prettier on landing files, README note if needed.
   Commit: `test(landing): translation parity and platform checks`
@@ -123,6 +123,25 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   tagline, description).
 - L8 (user, artboard comment 85o3oz9t): «solo vamos a tener WIndows y Linux» — no macOS claim.
 - L9 (user, artboard comment lbaverhd): «quitale» — the header Download button is removed.
+- L19 (evidence, T7): renamed `.github/workflows/deploy-pages.yml` → `deploy-landing.yml` via
+  `git mv` (self-path trigger updated; `name:` already read "Deploy Landing Page to GitHub Pages")
+  and deleted the legacy `static.yml` with no replacement (human decision, L17). Added a
+  `Run landing tests` step (`pnpm test`, `working-directory: landing`, `timeout-minutes: 5` = 300s)
+  between `Build Astro site` and `Deploy to GitHub Pages`, so the landing suite gates publishing
+  (R3-003; the built-output tests need the build, hence after build, before deploy). New
+  `landing/tests/site.test.mjs` pins the band↔image coupling (S20: one `bands` array whose entry
+  count matches the EN and ES `bands` dictionaries and whose every `src` exists in
+  `landing/assets/`) and the built-output structure (S21: `#features`/`#screenshots`/`#download`/`#top`
+  once each, content `<img>` with non-empty `alt` + `data-alt-en`/`data-alt-es`, balanced
+  `data-lang="en"`/`data-lang="es"` spans, no macOS claim anywhere in `dist/`, both toggles and the
+  `harmony-lang`/`harmony-theme` storage keys, the six screenshots referenced under
+  `/harmony/assets/` and present in `dist/assets/`; a missing `dist/index.html` fails loudly with a
+  "run `pnpm run build` first" message instead of skipping). `pnpm test` now runs
+  `tests/*.test.mjs`, picking up both test files. README references updated to the new workflow
+  name. Observed: `pnpm run build` and `pnpm test` green (11/11 tests), the dist-missing red run
+  fails 6/7 with the build hint, root prettier/eslint clean on landing files, the workflow YAML
+  parses (`yaml@2.9.0` from the repo's node_modules), `ci.yml`/`release.yml` untouched.
+  commit: (parent)
 - L18 (user): «es mas, creo incluso que, para clarificar podriamos renombrar deploy-pages a
   deploy-landing. que te parece?» — approved by the parent: rename the workflow file to
   `deploy-landing.yml` and update its self-path trigger and references.

@@ -58,14 +58,14 @@ odd/         ODD feature documents in tasks/
 
 ## Landing page
 
-The public landing site lives in `landing/`, an Astro project built and published by GitHub Pages under `/harmony/`: the workflow `.github/workflows/deploy-pages.yml` publishes `landing/dist`.
+The public landing site lives in `landing/`, an Astro project built and published by GitHub Pages under `/harmony/`: the workflow `.github/workflows/deploy-landing.yml` runs the landing tests (`pnpm test`) and then publishes `landing/dist`.
 
 ```bash
 cd landing
 pnpm install
 pnpm run dev     # local development server
 pnpm run build   # production bundle in landing/dist
-pnpm test        # EN/ES translation parity and Windows/Linux-only platform tests
+pnpm test        # translation parity, platform, band/image and built-output tests (run by the deploy workflow before publishing)
 ```
 
 ## Documentation
