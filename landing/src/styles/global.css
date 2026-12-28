@@ -77,6 +77,16 @@ img {
 	height: auto;
 }
 
+/* --- Bilingual visibility: only the span matching <html lang> is shown --- */
+.hidden {
+	display: none;
+}
+
+[lang='en'] [data-lang='es'],
+[lang='es'] [data-lang='en'] {
+	display: none;
+}
+
 /* --- Visible focus ring (design/system.md) --- */
 :focus-visible {
 	outline: 2px solid var(--brand-primary);

@@ -91,6 +91,13 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   tagline, description).
 - L8 (user, artboard comment 85o3oz9t): «solo vamos a tener WIndows y Linux» — no macOS claim.
 - L9 (user, artboard comment lbaverhd): «quitale» — the header Download button is removed.
+- L11 (evidence, commits): `00a75ff` docs(design) — artboards + this document (docs-only slice; the
+  large authored-line count is the artboard HTML, not logic); `c782b63` feat(landing) — T1 Astro
+  scaffold (Astro 7.5.3, `base: '/harmony/'`, token sets in `src/styles/global.css`, `translations.ts`
+  shell, Layout + index placeholder, six PNGs served from `landing/public/assets/`, `.gitignore`
+  `/landing/dist` + `/landing/.astro`, `deploy-pages.yml` retargeted to `landing/**` + `master`).
+  `static.yml` left untouched (still points at `page/dist`; out of scope by human decision).
+  `astro build` green, `dist/assets/*.png` present, prettier/eslint clean on landing files.
 - L10 (evidence): RDD is on (`gentle-ai review mode status` → receipt-driven development: on); the
   task is large (feature doc + work-unit commits) and risk names item 5 (new Astro dependency,
   deploy workflow change), so an independent verifier and native review follow verification.

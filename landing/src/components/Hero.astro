@@ -1,0 +1,203 @@
+---
+import { translations } from '@/i18n/translations'
+
+const base = import.meta.env.BASE_URL
+const en = translations.en.hero
+const es = translations.es.hero
+const GITHUB_REPO = 'https://github.com/jvegaf/harmony'
+const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
+---
+
+<section class="hero" aria-labelledby="hero-title">
+	<img class="hero-icon" src={`${base}assets/icon.png`} width="100" height="100" alt="Harmony app icon" />
+	<h1 id="hero-title">Harmony</h1>
+	<p class="tagline">
+		<span data-lang="en">{en.tagline}</span>
+		<span data-lang="es" class="hidden">{es.tagline}</span>
+	</p>
+	<p class="lede">
+		<span data-lang="en">{en.description}</span>
+		<span data-lang="es" class="hidden">{es.description}</span>
+	</p>
+	<div class="cta-row">
+		<a class="btn btn-primary" href={GITHUB_RELEASES}>
+			<span data-lang="en">{en.cta_download}</span>
+			<span data-lang="es" class="hidden">{es.cta_download}</span>
+		</a>
+		<a class="btn btn-outline" href={GITHUB_REPO}>
+			<span data-lang="en">{en.cta_github}</span>
+			<span data-lang="es" class="hidden">{es.cta_github}</span>
+		</a>
+	</div>
+	<figure>
+		<img
+			src={`${base}assets/main-window.png`}
+			width="2560"
+			height="1380"
+			alt="Harmony main window: sidebar with playlists, track library grid and waveform player"
+			loading="eager"
+		/>
+	</figure>
+</section>
+
+<style>
+	/* Wordmark gradient — the two artboard-only accent tokens (orange / rose from design/system.md). */
+	.hero {
+		--wordmark-from: #f97316;
+		--wordmark-to: #f43f5e;
+
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 24px 16px;
+		text-align: center;
+	}
+
+	@media (min-width: 640px) {
+		.hero {
+			padding: 28px 32px;
+		}
+	}
+
+	.hero-icon {
+		width: 100px;
+		height: 100px;
+	}
+
+	.hero h1 {
+		margin-top: 20px;
+		font-size: 40px;
+		font-weight: 800;
+		line-height: 1;
+		letter-spacing: -0.02em;
+		color: var(--text-primary); /* solid fallback where background-clip: text is unsupported */
+	}
+
+	@media (min-width: 640px) {
+		.hero h1 {
+			font-size: 56px;
+		}
+	}
+
+	@media (min-width: 768px) {
+		.hero h1 {
+			font-size: 96px;
+		}
+	}
+
+	@supports (-webkit-background-clip: text) or (background-clip: text) {
+		.hero h1 {
+			background: linear-gradient(90deg, var(--wordmark-from), var(--wordmark-to));
+			-webkit-background-clip: text;
+			background-clip: text;
+			-webkit-text-fill-color: transparent;
+			color: transparent;
+		}
+	}
+
+	.tagline {
+		margin-top: 22px;
+		font-size: 26px;
+		font-weight: 600;
+		line-height: 1.3;
+		color: var(--text-secondary);
+	}
+
+	.lede {
+		margin: 26px auto 0;
+		max-width: 720px;
+		font-size: 20px;
+		line-height: 1.65;
+		color: var(--text-secondary);
+	}
+
+	/* CTA row: stacked full-width on small screens, row from 768px up. */
+	.cta-row {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		margin-top: 18px;
+		width: 100%;
+	}
+
+	@media (min-width: 768px) {
+		.cta-row {
+			flex-direction: row;
+			width: auto;
+		}
+	}
+
+	/* Buttons — Button.svelte variants: primary / outline, rounded-md (6px), 150ms state changes. */
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		height: 40px;
+		padding: 0 16px;
+		border-radius: 6px;
+		border: 1px solid transparent;
+		font-size: 14px;
+		font-weight: 500;
+		text-decoration: none;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.btn-primary {
+		background: var(--brand-primary);
+		color: #fff;
+	}
+
+	.btn-primary:hover {
+		background: var(--brand-hover);
+	}
+
+	.btn-outline {
+		background: var(--surface-2);
+		border-color: var(--stroke);
+		color: var(--text-primary);
+	}
+
+	.btn-outline:hover {
+		border-color: var(--brand-primary);
+	}
+
+	.cta-row .btn {
+		width: 100%;
+	}
+
+	@media (min-width: 768px) {
+		.cta-row .btn {
+			width: auto;
+		}
+	}
+
+	/* Screenshot: 1180px max, centered, natural 2560×1380 aspect kept via width/height attributes. */
+	.hero figure {
+		margin: 24px 0 0;
+		width: 100%;
+	}
+
+	.hero figure img {
+		width: 100%;
+		max-width: 1180px;
+		height: auto;
+		margin-inline: auto;
+		border: 1px solid var(--stroke);
+		border-radius: 8px;
+		box-shadow:
+			0 20px 25px -5px rgb(0 0 0 / 0.1),
+			0 8px 10px -6px rgb(0 0 0 / 0.1);
+	}
+
+	/* Motion only when the user has no reduced-motion preference (S13). */
+	@media (prefers-reduced-motion: no-preference) {
+		.btn {
+			transition:
+				background-color 150ms,
+				border-color 150ms,
+				color 150ms;
+		}
+	}
+</style>
