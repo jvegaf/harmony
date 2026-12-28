@@ -89,6 +89,11 @@ html {
 
 body {
 	position: relative; /* anchors the decorative background layer (S27) */
+	/* Horizontal-only clip (S30): the enlarged hero screenshot (~1.25 of 1180px
+	   ≈ 1475px) is wider than the 1440px min viewport; `clip` hides that bleed
+	   without turning the page into a scroll container, so vertical scrolling
+	   stays on the viewport (unlike overflow-x: hidden/auto). */
+	overflow-x: clip;
 	font-family: var(--font-family);
 	line-height: 1.6;
 	color: var(--text-primary);
@@ -181,25 +186,29 @@ img {
 	}
 }
 
-/* --- Screenshot hover zoom (S29) ---
+/* --- Screenshot hover zoom (S29, S30) ---
    The script in Layout.astro toggles .is-zoomed on the .zoom-shot screenshots
    (the hero shot and the five feature-band shots) on pointerenter/pointerleave
    — wired only on devices with a fine pointer — and one passive, rAF-throttled
    scroll listener clears the class from every zoomed screenshot, so scrolling
    returns all screenshots to their normal size and position at once. Scaling
    about the centre never changes layout, so nothing around an image moves.
-   The transform and its transition live behind prefers-reduced-motion:
-   no-preference: under reduce the script may still toggle the class but no
-   transform is ever applied. */
+   The base rule owns the transition and the will-change hint: the same
+   360ms --ease-fluid curve plays zoom in and zoom out (pointer leave and the
+   scroll reset alike), and the compositor layer survives the moment the class
+   is removed instead of being dropped, which is what makes zoom-out snap.
+   The transform lives behind prefers-reduced-motion: no-preference: under
+   reduce the script may still toggle the class but no transform is ever
+   applied. */
 @media (prefers-reduced-motion: no-preference) {
 	.zoom-shot {
 		transform-origin: center;
-		transition: transform 200ms var(--ease-fluid);
+		will-change: transform;
+		transition: transform 360ms var(--ease-fluid);
 	}
 
 	.zoom-shot.is-zoomed {
-		transform: scale(1.05);
-		will-change: transform; /* only while zoomed */
+		transform: scale(1.35);
 	}
 }
 

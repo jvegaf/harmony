@@ -189,16 +189,18 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 		filter: blur(10px);
 	}
 
-	/* Screenshot hover zoom + tilt (S27, S29): the zoom class is toggled by the
-	   script in Layout.astro on pointerenter/pointerleave — wired only on devices
-	   with a fine pointer — and cleared on scroll; the base scale(1.05) and its
-	   --ease-fluid transition come from the .zoom-shot rules in global.css, behind
-	   prefers-reduced-motion: no-preference. The hero screenshot scales AND tilts
-	   in one transform: the tilt rides the same class-driven state, so scroll
-	   resets it too. */
+	/* Screenshot hover zoom + tilt (S27, S29, S30): the zoom class is toggled by
+	   the script in Layout.astro on pointerenter/pointerleave — wired only on
+	   devices with a fine pointer — and cleared on scroll; the base transition,
+	   the will-change hint and the band scale(1.35) come from the .zoom-shot
+	   rules in global.css, behind prefers-reduced-motion: no-preference. This
+	   rule only overrides `transform` (the more specific selector), so the base
+	   transition/origin/will-change still apply and the hero screenshot scales
+	   AND tilts in one transform: the tilt rides the same class-driven state,
+	   so scroll resets it too. */
 	@media (prefers-reduced-motion: no-preference) {
 		.hero figure img.is-zoomed {
-			transform: perspective(1400px) rotateX(1.6deg) rotateY(-1.6deg) scale(1.05);
+			transform: perspective(1400px) rotateX(1.6deg) rotateY(-1.6deg) scale(1.25);
 		}
 	}
 </style>

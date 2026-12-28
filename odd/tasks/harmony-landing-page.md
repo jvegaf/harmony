@@ -61,6 +61,13 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - S23. Rename `.github/workflows/deploy-pages.yml` to `.github/workflows/deploy-landing.yml` so the
   file says what it deploys; update its self-referencing `paths:` trigger, the `name:` if it still
   reads generic, and every reference (README, this document). (L18)
+- S30. «el zoom que hace es poco, lo suyo seria que sea mucho mas y que lo haga de manera fluida
+  tanto el zoom in como el zoom out» — increase the hover zoom to a clearly larger scale (band
+  screenshots ~1.35, hero shot ~1.25 combined with its tilt), and make both directions (zoom in and
+  zoom out, whether on pointer leave or on the scroll reset) one smooth transition: the transform
+  transition lives on the base state with `will-change: transform` kept on both sides, a longer
+  eased duration (≈340–380ms with `--ease-fluid`), and the enlarged images never introduce a
+  horizontal scrollbar. (L29)
 - S29. Screenshot hover zoom: hovering a product screenshot (the hero shot and the five
   feature-band shots) enlarges it (transform scale about its centre, smooth transition with
   `--ease-fluid`), and any scroll immediately returns every enlarged screenshot to its normal size
@@ -119,6 +126,8 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   copy from `landing/assets/` to ignored `landing/public/assets/`, shared primary button class in
   `global.css`, band data carries its image. Commit:
   `fix(landing): single screenshot source, shared button style, band data` (committed: `36b5be5`)
+- T14 — Bigger, smoother hover zoom (S30): larger scales, base-state transition + will-change,
+  overflow-x clip guard, tests. Commit: `feat(landing): bigger smoother screenshot zoom`
 - T13 — Screenshot hover zoom reset on scroll (S29): pointer-enter zoom state + scroll reset
   listener + reduced-motion gate + tests. Commit:
   `feat(landing): zoom screenshots on hover, reset on scroll`
@@ -274,6 +283,8 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - L10 (evidence): RDD is on (`gentle-ai review mode status` → receipt-driven development: on); the
   task is large (feature doc + work-unit commits) and risk names item 5 (new Astro dependency,
   deploy workflow change), so an independent verifier and native review follow verification.
+- L29 (user): «el zoom que hace es poco, lo suyo seria que sea mucho mas y que lo haga de manera
+  fluida tanto el zoom in como el zoom out» — enlarge the zoom and make in/out transitions fluid.
 - L28 (evidence, T11–T13): `a265d24` T11 dark booth treatment + motion tokens (landing
   `global.css` + additive 29 lines in `shared/styles/theme.css`, `Background.astro`, hero underglow,
   class-driven tilt, reveal observer in `Layout.astro`, `motion.test.mjs`); `2eb248c` T12 system doc

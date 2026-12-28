@@ -1,4 +1,4 @@
-// Motion guards for the "Dark booth" treatment (odd/tasks/harmony-landing-page.md S27, S28).
+// Motion guards for the "Dark booth" treatment (odd/tasks/harmony-landing-page.md S27, S28, S30).
 // Run with: node --test tests/motion.test.mjs (or pnpm test from landing/). No dependencies:
 // the token sources and the layout are parsed as text, and the built page is read from dist/,
 // which `pnpm run build` produces — a missing dist/index.html fails loudly instead of skipping.
@@ -160,16 +160,16 @@ test('the screenshot zoom rules live behind a prefers-reduced-motion: no-prefere
 	)
 	assert.ok(zoomBlock.includes('.zoom-shot{transform-origin:center'), 'the zoom base must scale about the image centre')
 	assert.ok(
-		zoomBlock.includes('transition:transform200msvar(--ease-fluid)'),
+		zoomBlock.includes('transition:transform360msvar(--ease-fluid)'),
 		'the zoom must transition smoothly on the shared --ease-fluid curve'
 	)
 	assert.ok(
-		zoomBlock.includes('.zoom-shot.is-zoomed{transform:scale(1.05)'),
-		'the zoomed state must enlarge the screenshot by scale(1.05) about its centre'
+		zoomBlock.includes('.zoom-shot.is-zoomed{transform:scale(1.35)'),
+		'the zoomed state must enlarge the screenshot by scale(1.35) about its centre'
 	)
 	assert.ok(
 		zoomBlock.includes('will-change:transform'),
-		'the zoomed state may hint will-change: transform only while enlarged'
+		'the zoom rules must hint will-change: transform so the compositor layer survives zoom-out'
 	)
 	// Both zoom rules exist exactly once and live inside that gate — none escapes it.
 	const squeezedGlobal = squeeze(globalCss)
@@ -197,7 +197,7 @@ test('the hero tilt rides the class-driven zoom state with no leftover :hover ru
 		'Hero.astro must combine the tilt and the zoom in one transform on .is-zoomed inside a no-preference gate'
 	)
 	assert.ok(
-		tiltBlock.includes('transform:perspective(1400px)rotateX(1.6deg)rotateY(-1.6deg)scale(1.05)'),
+		tiltBlock.includes('transform:perspective(1400px)rotateX(1.6deg)rotateY(-1.6deg)scale(1.25)'),
 		'the hero screenshot must scale AND tilt in one transform'
 	)
 	assert.ok(
@@ -250,5 +250,116 @@ test('the built page carries the zoom hooks, the zoom script and the gated zoom 
 		block.includes('.zoom-shot.is-zoomed')
 	)
 	assert.ok(zoomBlock, 'the built stylesheet must define the zoomed transform inside a no-preference gate')
-	assert.ok(zoomBlock.includes('transform:scale(1.05)'), 'the built zoomed state must enlarge the screenshot by scale(1.05)')
+	assert.ok(zoomBlock.includes('transform:scale(1.35)'), 'the built zoomed state must enlarge the screenshot by scale(1.35)')
+})
+
+test('the hover zoom is bigger and both directions share one transition (S30)', () => {
+	const blocks = mediaBlocks(globalCss, '@media (prefers-reduced-motion: no-preference)')
+	const zoomBlock = blocks.find((block) => block.includes('.zoom-shot.is-zoomed'))
+	assert.ok(zoomBlock, 'global.css must define the zoom rules inside a no-preference gate')
+	const baseRule = zoomBlock.match(/\.zoom-shot\{([^}]*)\}/)?.[1] ?? ''
+	const zoomedRule = zoomBlock.match(/\.zoom-shot\.is-zoomed\{([^}]*)\}/)?.[1] ?? ''
+	// The base state carries the compositor hint so the layer is not dropped the
+	// instant .is-zoomed is removed — that is what makes zoom-out snap.
+	assert.ok(
+		baseRule.includes('will-change:transform'),
+		'will-change: transform must live on the base .zoom-shot rule, not only on the zoomed state'
+	)
+	assert.ok(
+		!zoomedRule.includes('will-change'),
+		'the zoomed state must not re-declare will-change — the base rule owns the hint'
+	)
+	// One transition declaration on the base rule: the same duration and curve play
+	// zoom in and zoom out (pointer leave and scroll reset); the zoomed state must
+	// not redefine the timing.
+	assert.ok(
+		baseRule.includes('transition:transform360msvar(--ease-fluid)'),
+		'the base rule must transition transform for 360ms on --ease-fluid'
+	)
+	assert.equal(
+		(baseRule.match(/transition:/g) ?? []).length,
+		1,
+		'the base rule must declare exactly one transition — no asymmetric timing for either direction'
+	)
+	assert.ok(
+		!zoomedRule.includes('transition'),
+		'the zoomed state must not override the transition timing'
+	)
+	// The enlarged scales: bands ~1.35; the hero ~1.25 combined with its tilt, still
+	// inside the no-preference gate and defined exactly once.
+	assert.ok(zoomedRule.includes('transform:scale(1.35)'), 'the band screenshots must scale to 1.35')
+	const hero = readFileSync(path.join(landingRoot, 'src/components/Hero.astro'), 'utf8')
+	const heroBlocks = mediaBlocks(hero, '@media (prefers-reduced-motion: no-preference)')
+	const tiltBlock = heroBlocks.find((block) => block.includes('.herofigureimg.is-zoomed'))
+	assert.ok(tiltBlock, 'Hero.astro must keep the combined tilt+zoom rule inside the no-preference gate')
+	assert.ok(
+		tiltBlock.includes('transform:perspective(1400px)rotateX(1.6deg)rotateY(-1.6deg)scale(1.25)'),
+		'the hero screenshot must scale to 1.25 combined with its tilt in one transform'
+	)
+	assert.equal(
+		(squeeze(hero).match(/\.herofigureimg\.is-zoomed\{/g) ?? []).length,
+		1,
+		'the combined hero zoom rule must exist exactly once — no copy outside the no-preference gate'
+	)
+	assert.equal(
+		(squeeze(globalCss).match(/scale\(1\.35\)/g) ?? []).length,
+		1,
+		'global.css must define scale(1.35) exactly once — inside the no-preference gate'
+	)
+})
+
+test('the enlarged screenshots never introduce a horizontal scrollbar (S30)', () => {
+	// Strip comments first: the rationale comment may name the forbidden values,
+	// but only declarations count.
+	const squeezedGlobal = squeeze(globalCss.replace(/\/\*[\s\S]*?\*\//g, ''))
+	// Horizontal-only clip on the document: `clip` keeps vertical scrolling on the
+	// viewport — unlike hidden/auto, which would turn the page into a scroll
+	// container and break the vertical scroll again.
+	assert.ok(
+		/body\{[^}]*overflow-x:clip/.test(squeezedGlobal),
+		'body must carry overflow-x: clip so the scaled hero cannot widen the page'
+	)
+	// The guard must never be a hidden/auto/scroll overflow on html or body.
+	for (const axis of ['overflow-x', 'overflow-y', 'overflow']) {
+		const pattern = new RegExp(`(html|body)\\{[^}]*${axis}:(hidden|auto|scroll)`)
+		assert.ok(
+			!pattern.test(squeezedGlobal),
+			`html/body must not use ${axis}: hidden/auto/scroll — vertical scroll must stay on the viewport`
+		)
+	}
+})
+
+test('the built stylesheet carries the S30 zoom values and the clip guard (S30)', () => {
+	const cssDir = path.join(landingRoot, 'dist/_astro')
+	const cssFiles = readdirSync(cssDir).filter((name) => name.endsWith('.css'))
+	assert.ok(cssFiles.length > 0, 'dist/_astro must carry the built stylesheet')
+	const css = cssFiles.map((name) => readFileSync(path.join(cssDir, name), 'utf8')).join('\n')
+	const squeezedCss = squeeze(css)
+	// The horizontal-only clip guard ships in the built CSS.
+	assert.ok(
+		/body\{[^}]*overflow-x:clip/.test(squeezedCss),
+		'the built CSS must clip horizontal overflow on body'
+	)
+	// The gated zoom rules: base will-change + 360ms transition, scale(1.35) bands,
+	// scale(1.25) hero. The minifier may write the duration as `.36s`.
+	const zoomBlock = mediaBlocks(css, '@media (prefers-reduced-motion: no-preference)').find((block) =>
+		block.includes('.zoom-shot.is-zoomed')
+	)
+	assert.ok(zoomBlock, 'the built stylesheet must define the zoom rules inside a no-preference gate')
+	assert.ok(
+		zoomBlock.includes('will-change:transform'),
+		'the built base state must keep will-change: transform so zoom-out stays smooth'
+	)
+	assert.ok(
+		/transition:transform(?:360ms|\.36s)var\(--ease-fluid\)/.test(zoomBlock),
+		'the built zoom must transition transform for 360ms on --ease-fluid'
+	)
+	assert.ok(
+		zoomBlock.includes('transform:scale(1.35)'),
+		'the built zoomed state must scale the band screenshots to 1.35'
+	)
+	assert.ok(
+		squeezedCss.includes('perspective(1400px)rotateX(1.6deg)rotateY(-1.6deg)scale(1.25)'),
+		'the built hero rule must combine the tilt with scale(1.25) in one transform'
+	)
 })
