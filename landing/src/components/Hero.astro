@@ -189,18 +189,20 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 		filter: blur(10px);
 	}
 
-	/* Screenshot hover zoom + tilt (S27, S29, S30): the zoom class is toggled by
+	/* Screenshot hover zoom + tilt (S27, S29, S30, S31): the zoom class is toggled by
 	   the script in Layout.astro on pointerenter/pointerleave — wired only on
 	   devices with a fine pointer — and cleared on scroll; the base transition,
-	   the will-change hint and the band scale(1.35) come from the .zoom-shot
-	   rules in global.css, behind prefers-reduced-motion: no-preference. This
-	   rule only overrides `transform` (the more specific selector), so the base
-	   transition/origin/will-change still apply and the hero screenshot scales
-	   AND tilts in one transform: the tilt rides the same class-driven state,
-	   so scroll resets it too. */
+	   the will-change hint, the band translate+scale and the --zoom-dx centring
+	   come from the .zoom-shot rules in global.css, behind
+	   prefers-reduced-motion: no-preference. This rule only overrides `transform`
+	   (the more specific selector), so the base transition/origin/will-change still
+	   apply and the hero screenshot scales AND tilts in one transform: the tilt
+	   rides the same class-driven state, so scroll resets it too. translateX rides
+	   --zoom-dx (written by the Layout.astro script on pointerenter) to centre the
+	   zoomed shot in the viewport (S31), then scale(1.5) enlarges it. */
 	@media (prefers-reduced-motion: no-preference) {
 		.hero figure img.is-zoomed {
-			transform: perspective(1400px) rotateX(1.6deg) rotateY(-1.6deg) scale(1.25);
+			transform: perspective(1400px) rotateX(1.6deg) rotateY(-1.6deg) translateX(var(--zoom-dx, 0px)) scale(1.5);
 		}
 	}
 </style>

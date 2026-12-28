@@ -89,8 +89,8 @@ html {
 
 body {
 	position: relative; /* anchors the decorative background layer (S27) */
-	/* Horizontal-only clip (S30): the enlarged hero screenshot (~1.25 of 1180px
-	   ≈ 1475px) is wider than the 1440px min viewport; `clip` hides that bleed
+	/* Horizontal-only clip (S30): the enlarged hero screenshot (~1.5 of 1180px
+	   ≈ 1770px) is wider than the 1440px min viewport; `clip` hides that bleed
 	   without turning the page into a scroll container, so vertical scrolling
 	   stays on the viewport (unlike overflow-x: hidden/auto). */
 	overflow-x: clip;
@@ -186,29 +186,57 @@ img {
 	}
 }
 
-/* --- Screenshot hover zoom (S29, S30) ---
+/* --- Screenshot hover zoom (S29, S30, S31) ---
    The script in Layout.astro toggles .is-zoomed on the .zoom-shot screenshots
    (the hero shot and the five feature-band shots) on pointerenter/pointerleave
    — wired only on devices with a fine pointer — and one passive, rAF-throttled
    scroll listener clears the class from every zoomed screenshot, so scrolling
-   returns all screenshots to their normal size and position at once. Scaling
-   about the centre never changes layout, so nothing around an image moves.
+   returns all screenshots to their normal size and position at once. On
+   pointerenter the script also measures the image box and writes --zoom-dx
+   (viewport centre − image centre) so the transform centres the zoomed shot
+   horizontally (S31); a passive resize listener re-centres the shots that are
+   still zoomed. Scaling and translating never change layout geometry, so
+   nothing around an image moves.
    The base rule owns the transition and the will-change hint: the same
    360ms --ease-fluid curve plays zoom in and zoom out (pointer leave and the
    scroll reset alike), and the compositor layer survives the moment the class
    is removed instead of being dropped, which is what makes zoom-out snap.
-   The transform lives behind prefers-reduced-motion: no-preference: under
-   reduce the script may still toggle the class but no transform is ever
-   applied. */
+   S31 elevation: the zoomed shot sits on z-index 50 with the shadow-xl value
+   from design/system.md — the strongest token in the shadow scale (no stronger
+   token exists), reused verbatim — so it reads as a layer raised over the
+   content. Every .hero/.band section is itself a .reveal stacking context (its
+   reveal transform), so the image's z-index alone would stay trapped inside one
+   and later bands would paint over it: the :has rules lift the hosting
+   section/band above its siblings with position + z-index only — never a
+   layout property. body { overflow-x: clip } (S30) keeps the enlarged shots
+   from widening the viewport; the transform lives behind
+   prefers-reduced-motion: no-preference, so under reduce the script may still
+   toggle the class but no transform is ever applied. */
 @media (prefers-reduced-motion: no-preference) {
 	.zoom-shot {
+		position: relative;
 		transform-origin: center;
 		will-change: transform;
 		transition: transform 360ms var(--ease-fluid);
 	}
 
 	.zoom-shot.is-zoomed {
-		transform: scale(1.35);
+		z-index: 50;
+		/* shadow-xl from design/system.md (S31): the strongest token in the
+		   shadow scale, so the raised layer keeps the documented shadow. */
+		box-shadow:
+			0 20px 25px -5px rgb(0 0 0 / 0.1),
+			0 8px 10px -6px rgb(0 0 0 / 0.1);
+		transform: translateX(var(--zoom-dx, 0px)) scale(2);
+	}
+
+	/* S31 layer lift: raise the section/band hosting a zoomed shot above its
+	   siblings inside main, so the elevated image is never painted over by a
+	   later band or the strip. Position + z-index only — no reflow. */
+	.hero:has(.zoom-shot.is-zoomed),
+	.band:has(.zoom-shot.is-zoomed) {
+		position: relative;
+		z-index: 50;
 	}
 }
 

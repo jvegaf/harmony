@@ -1,4 +1,4 @@
-// Motion guards for the "Dark booth" treatment (odd/tasks/harmony-landing-page.md S27, S28, S30).
+// Motion guards for the "Dark booth" treatment (odd/tasks/harmony-landing-page.md S27, S28, S30, S31).
 // Run with: node --test tests/motion.test.mjs (or pnpm test from landing/). No dependencies:
 // the token sources and the layout are parsed as text, and the built page is read from dist/,
 // which `pnpm run build` produces — a missing dist/index.html fails loudly instead of skipping.
@@ -158,14 +158,17 @@ test('the screenshot zoom rules live behind a prefers-reduced-motion: no-prefere
 		zoomBlock,
 		'global.css must define the zoomed screenshot transform inside a prefers-reduced-motion: no-preference gate'
 	)
-	assert.ok(zoomBlock.includes('.zoom-shot{transform-origin:center'), 'the zoom base must scale about the image centre')
+	const baseRule = zoomBlock.match(/\.zoom-shot\{([^}]*)\}/)?.[1] ?? ''
+	assert.ok(baseRule.includes('transform-origin:center'), 'the zoom base must scale about the image centre')
 	assert.ok(
 		zoomBlock.includes('transition:transform360msvar(--ease-fluid)'),
 		'the zoom must transition smoothly on the shared --ease-fluid curve'
 	)
+	// S31 replaced the plain scale with the centring translate + the bigger scale;
+	// the zoomed state must still transform inside the gate.
 	assert.ok(
-		zoomBlock.includes('.zoom-shot.is-zoomed{transform:scale(1.35)'),
-		'the zoomed state must enlarge the screenshot by scale(1.35) about its centre'
+		zoomBlock.includes('.zoom-shot.is-zoomed{'),
+		'the zoomed state must exist inside the no-preference gate'
 	)
 	assert.ok(
 		zoomBlock.includes('will-change:transform'),
@@ -196,8 +199,10 @@ test('the hero tilt rides the class-driven zoom state with no leftover :hover ru
 		tiltBlock,
 		'Hero.astro must combine the tilt and the zoom in one transform on .is-zoomed inside a no-preference gate'
 	)
+	// S31 legitimately changed the pinned values: the scale is now 1.5 and the
+	// transform carries the --zoom-dx centring translate between the tilt and the scale.
 	assert.ok(
-		tiltBlock.includes('transform:perspective(1400px)rotateX(1.6deg)rotateY(-1.6deg)scale(1.25)'),
+		tiltBlock.includes('transform:perspective(1400px)rotateX(1.6deg)rotateY(-1.6deg)translateX(var(--zoom-dx,0px))scale(1.5)'),
 		'the hero screenshot must scale AND tilt in one transform'
 	)
 	assert.ok(
@@ -250,7 +255,7 @@ test('the built page carries the zoom hooks, the zoom script and the gated zoom 
 		block.includes('.zoom-shot.is-zoomed')
 	)
 	assert.ok(zoomBlock, 'the built stylesheet must define the zoomed transform inside a no-preference gate')
-	assert.ok(zoomBlock.includes('transform:scale(1.35)'), 'the built zoomed state must enlarge the screenshot by scale(1.35)')
+	assert.ok(zoomBlock.includes('scale(2)'), 'the built zoomed state must enlarge the screenshot by scale(2)')
 })
 
 test('the hover zoom is bigger and both directions share one transition (S30)', () => {
@@ -285,16 +290,17 @@ test('the hover zoom is bigger and both directions share one transition (S30)', 
 		!zoomedRule.includes('transition'),
 		'the zoomed state must not override the transition timing'
 	)
-	// The enlarged scales: bands ~1.35; the hero ~1.25 combined with its tilt, still
-	// inside the no-preference gate and defined exactly once.
-	assert.ok(zoomedRule.includes('transform:scale(1.35)'), 'the band screenshots must scale to 1.35')
+	// The enlarged scales (S31): bands ~2; the hero ~1.5 combined with its tilt, still
+	// inside the no-preference gate and defined exactly once. The S30 pins for the
+	// old 1.35/1.25 values were updated here because S31 legitimately changed them.
+	assert.ok(zoomedRule.includes('scale(2)'), 'the band screenshots must scale to 2')
 	const hero = readFileSync(path.join(landingRoot, 'src/components/Hero.astro'), 'utf8')
 	const heroBlocks = mediaBlocks(hero, '@media (prefers-reduced-motion: no-preference)')
 	const tiltBlock = heroBlocks.find((block) => block.includes('.herofigureimg.is-zoomed'))
 	assert.ok(tiltBlock, 'Hero.astro must keep the combined tilt+zoom rule inside the no-preference gate')
 	assert.ok(
-		tiltBlock.includes('transform:perspective(1400px)rotateX(1.6deg)rotateY(-1.6deg)scale(1.25)'),
-		'the hero screenshot must scale to 1.25 combined with its tilt in one transform'
+		tiltBlock.includes('transform:perspective(1400px)rotateX(1.6deg)rotateY(-1.6deg)translateX(var(--zoom-dx,0px))scale(1.5)'),
+		'the hero screenshot must scale to 1.5 combined with its tilt and the centring translate in one transform'
 	)
 	assert.equal(
 		(squeeze(hero).match(/\.herofigureimg\.is-zoomed\{/g) ?? []).length,
@@ -302,9 +308,9 @@ test('the hover zoom is bigger and both directions share one transition (S30)', 
 		'the combined hero zoom rule must exist exactly once — no copy outside the no-preference gate'
 	)
 	assert.equal(
-		(squeeze(globalCss).match(/scale\(1\.35\)/g) ?? []).length,
+		(squeeze(globalCss).match(/scale\(2\)/g) ?? []).length,
 		1,
-		'global.css must define scale(1.35) exactly once — inside the no-preference gate'
+		'global.css must define scale(2) exactly once — inside the no-preference gate'
 	)
 })
 
@@ -340,8 +346,9 @@ test('the built stylesheet carries the S30 zoom values and the clip guard (S30)'
 		/body\{[^}]*overflow-x:clip/.test(squeezedCss),
 		'the built CSS must clip horizontal overflow on body'
 	)
-	// The gated zoom rules: base will-change + 360ms transition, scale(1.35) bands,
-	// scale(1.25) hero. The minifier may write the duration as `.36s`.
+	// The gated zoom rules: base will-change + 360ms transition, the S31 band
+	// translate+scale(2), the S31 hero tilt+translate+scale(1.5). The minifier may
+	// write the duration as `.36s` and strip the space inside var().
 	const zoomBlock = mediaBlocks(css, '@media (prefers-reduced-motion: no-preference)').find((block) =>
 		block.includes('.zoom-shot.is-zoomed')
 	)
@@ -355,11 +362,124 @@ test('the built stylesheet carries the S30 zoom values and the clip guard (S30)'
 		'the built zoom must transition transform for 360ms on --ease-fluid'
 	)
 	assert.ok(
-		zoomBlock.includes('transform:scale(1.35)'),
-		'the built zoomed state must scale the band screenshots to 1.35'
+		zoomBlock.includes('transform:translateX(var(--zoom-dx,0px))scale(2)'),
+		'the built zoomed state must translate by --zoom-dx before scaling to 2'
 	)
 	assert.ok(
-		squeezedCss.includes('perspective(1400px)rotateX(1.6deg)rotateY(-1.6deg)scale(1.25)'),
-		'the built hero rule must combine the tilt with scale(1.25) in one transform'
+		squeezedCss.includes('perspective(1400px)rotateX(1.6deg)rotateY(-1.6deg)translateX(var(--zoom-dx,0px))scale(1.5)'),
+		'the built hero rule must combine the tilt, the centring translate and scale(1.5) in one transform'
+	)
+})
+
+test('the zoomed screenshot is elevated above the page with the shadow-xl layer and never shifts layout (S31)', () => {
+	const blocks = mediaBlocks(globalCss, '@media (prefers-reduced-motion: no-preference)')
+	const zoomBlock = blocks.find((block) => block.includes('.zoom-shot.is-zoomed'))
+	assert.ok(zoomBlock, 'the S31 elevation must live inside the no-preference gate')
+	const baseRule = zoomBlock.match(/\.zoom-shot\{([^}]*)\}/)?.[1] ?? ''
+	const zoomedRule = zoomBlock.match(/\.zoom-shot\.is-zoomed\{([^}]*)\}/)?.[1] ?? ''
+	// The image itself is positioned so its z-index applies without reflow.
+	assert.ok(baseRule.includes('position:relative'), 'the base .zoom-shot must be position: relative')
+	// Elevation: z-index above the page content + the shadow-xl value from
+	// design/system.md — the strongest token in the shadow scale (no stronger
+	// token exists), reused verbatim so the shot reads as a raised layer.
+	assert.ok(zoomedRule.includes('z-index:50'), 'the zoomed shot must sit on z-index 50')
+	assert.ok(
+		zoomedRule.includes(
+			squeeze('box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)')
+		),
+		'the zoomed shot must carry the design/system.md shadow-xl shadow so it reads as a raised layer'
+	)
+	// The zoomed transform translates by --zoom-dx BEFORE scaling (S31 centring).
+	assert.ok(
+		zoomedRule.includes('transform:translateX(var(--zoom-dx,0px))scale(2)'),
+		'the zoomed transform must translate by --zoom-dx before scaling, about the centre'
+	)
+	// Ancestor lift: every .hero/.band section is a .reveal stacking context (its
+	// reveal transform), so the image's z-index alone stays trapped inside one and
+	// later bands would paint over the zoomed shot. The :has rules must lift the
+	// hosting section/band above its siblings — with position + z-index only.
+	assert.ok(
+		zoomBlock.includes('.hero:has(.zoom-shot.is-zoomed)') && zoomBlock.includes('.band:has(.zoom-shot.is-zoomed)'),
+		'the :has rules must lift the hero/band hosting a zoomed shot above the page'
+	)
+	const liftRule =
+		zoomBlock.match(/\.hero:has\(\.zoom-shot\.is-zoomed\),\.band:has\(\.zoom-shot\.is-zoomed\)\{([^}]*)\}/)?.[1] ?? ''
+	assert.ok(liftRule.includes('position:relative'), 'the ancestor lift must set position: relative')
+	assert.ok(/z-index:/.test(liftRule), 'the ancestor lift must set a z-index')
+	// No layout-affecting property may enter the zoomed or lift rules: the zoom is
+	// painted, never laid out (S31: never pushing or shifting layout).
+	for (const prop of ['width', 'height', 'margin', 'padding', 'inset', 'top', 'right', 'bottom', 'left']) {
+		assert.ok(!zoomedRule.includes(`${prop}:`), `the zoomed rule must not set ${prop} — the zoom must never change layout geometry`)
+		assert.ok(!liftRule.includes(`${prop}:`), `the ancestor lift rule must not set ${prop} — lifting must never reflow`)
+	}
+})
+
+test('the script measures the image box, writes --zoom-dx on enter and re-centres on resize (S31)', () => {
+	const scriptMatch = layout.match(/<script is:inline>([\s\S]*?)<\/script>/g)
+	assert.ok(scriptMatch, 'Layout.astro must carry the inline scripts')
+	const script = scriptMatch.join('\n')
+	// pointerenter measures the image box and centres it: dx = viewport centre − image centre.
+	assert.ok(script.includes('getBoundingClientRect'), 'pointerenter must measure the image box with getBoundingClientRect')
+	assert.ok(
+		/\(window\.innerWidth\s*-\s*rect\.width\)\s*\/\s*2\s*-\s*rect\.left/.test(script),
+		'the offset must be the viewport centre minus the image centre'
+	)
+	assert.ok(script.includes("setProperty('--zoom-dx'"), 'the offset must be written as the --zoom-dx custom property')
+	// The class is added after the property is written, so the first painted frame
+	// is already centred.
+	const enterBody = script.match(/addEventListener\('pointerenter',[\s\S]*?\n\s*\}\)/)?.[0] ?? ''
+	assert.ok(
+		enterBody.includes('centreShot') || (enterBody.indexOf('setProperty') < enterBody.indexOf("classList.add('is-zoomed')")),
+		'pointerenter must centre the shot before adding the zoom class'
+	)
+	// resize re-centres the shots that are still zoomed; both reset listeners stay passive.
+	assert.ok(script.includes("addEventListener('resize'"), 'resize must re-centre a still-zoomed shot')
+	assert.ok(
+		/resize[\s\S]*is-zoomed/.test(script),
+		'the resize handler must only re-centre shots that carry the zoom class'
+	)
+	assert.equal(
+		(script.match(/\{ passive: true \}/g) ?? []).length,
+		2,
+		'the scroll reset and the resize re-centre must both be passive listeners'
+	)
+})
+
+test('the built page carries the elevated, centred, bigger zoom (S31)', () => {
+	const html = readBuiltIndex()
+	// The built script measures, centres and re-centres.
+	assert.ok(html.includes('getBoundingClientRect'), 'dist/index.html must ship the box measurement')
+	assert.ok(html.includes('--zoom-dx'), 'dist/index.html must ship the --zoom-dx centring property')
+	assert.ok(html.includes("setProperty('--zoom-dx'"), 'dist/index.html must write --zoom-dx on pointerenter')
+	assert.ok(html.includes("addEventListener('resize'"), 'dist/index.html must re-centre on resize')
+	assert.ok((html.match(/\{ passive: true \}/g) ?? []).length >= 2, 'the built scroll and resize listeners must both be passive')
+	// The built stylesheet carries the elevation, the centring translate and the :has lift.
+	const cssDir = path.join(landingRoot, 'dist/_astro')
+	const cssFiles = readdirSync(cssDir).filter((name) => name.endsWith('.css'))
+	assert.ok(cssFiles.length > 0, 'dist/_astro must carry the built stylesheet')
+	const css = cssFiles.map((name) => readFileSync(path.join(cssDir, name), 'utf8')).join('\n')
+	const zoomBlock = mediaBlocks(css, '@media (prefers-reduced-motion: no-preference)').find((block) =>
+		block.includes('.zoom-shot.is-zoomed')
+	)
+	assert.ok(zoomBlock, 'the built stylesheet must define the S31 rules inside a no-preference gate')
+	assert.ok(zoomBlock.includes('z-index:50'), 'the built zoomed shot must sit on z-index 50')
+	// The shadow offsets pin the shadow-xl geometry regardless of how the minifier
+	// encodes its colours (e.g. #0000001a for rgb(0 0 0 / 0.1)).
+	assert.ok(
+		zoomBlock.includes(squeeze('box-shadow: 0 20px 25px -5px')) && zoomBlock.includes(squeeze('0 8px 10px -6px')),
+		'the built zoomed shot must carry the shadow-xl shadow'
+	)
+	assert.ok(
+		zoomBlock.includes('transform:translateX(var(--zoom-dx,0px))scale(2)'),
+		'the built zoomed state must translate by --zoom-dx before scaling to 2'
+	)
+	assert.ok(
+		zoomBlock.includes('.hero:has(.zoom-shot.is-zoomed)') && zoomBlock.includes('.band:has(.zoom-shot.is-zoomed)'),
+		'the built stylesheet must lift the hero/band hosting a zoomed shot'
+	)
+	// The clip guard still ships alongside the bigger zoom.
+	assert.ok(
+		/body\{[^}]*overflow-x:clip/.test(squeeze(css)),
+		'the built CSS must keep the body overflow-x: clip guard'
 	)
 })

@@ -61,6 +61,12 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - S23. Rename `.github/workflows/deploy-pages.yml` to `.github/workflows/deploy-landing.yml` so the
   file says what it deploys; update its self-referencing `paths:` trigger, the `name:` if it still
   reads generic, and every reference (README, this document). (L18)
+- S31. «ese efecto de zoom no podriamos meterlo de tal manera de que lo haga en un z height superior
+  para que asi no perjudique al layout? ademas necesitamos de que se centre en horizontal para que se
+  vea bien, y le damos mas zoom para que se vea mejor» — the hovered screenshot floats above the
+  whole page (elevated z-index with the shadow so it reads as a layer over the content, never
+  clipped by its section/row and never pushing or shifting layout) and centres horizontally in the
+  viewport while zoomed, with a larger scale (band screenshots ~2, hero ~1.5). (L31)
 - S30. «el zoom que hace es poco, lo suyo seria que sea mucho mas y que lo haga de manera fluida
   tanto el zoom in como el zoom out» — increase the hover zoom to a clearly larger scale (band
   screenshots ~1.35, hero shot ~1.25 combined with its tilt), and make both directions (zoom in and
@@ -126,6 +132,9 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   copy from `landing/assets/` to ignored `landing/public/assets/`, shared primary button class in
   `global.css`, band data carries its image. Commit:
   `fix(landing): single screenshot source, shared button style, band data` (committed: `36b5be5`)
+- T15 — Elevated, horizontally centred, bigger hover zoom (S31): z-index layer + shadow, scroll/resize
+  computed horizontal offset so the zoomed image centres in the viewport, larger scales, tests.
+  Commit: `feat(landing): elevate and centre the hovered screenshot`
 - T14 — Bigger, smoother hover zoom (S30): larger scales, base-state transition + will-change,
   overflow-x clip guard, tests. Commit: `feat(landing): bigger smoother screenshot zoom`
 - T13 — Screenshot hover zoom reset on scroll (S29): pointer-enter zoom state + scroll reset
@@ -283,6 +292,10 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - L10 (evidence): RDD is on (`gentle-ai review mode status` → receipt-driven development: on); the
   task is large (feature doc + work-unit commits) and risk names item 5 (new Astro dependency,
   deploy workflow change), so an independent verifier and native review follow verification.
+- L31 (user): «ese efecto de zoom no podriamos meterlo de tal manera de que lo haga en un z
+  height superior para que asi no perjudique al layout? ademas necesitamos de que se centre en
+  horizontal para que se vea bien, y le damos mas zoom para que se vea mejor» — raise the zoomed
+  screenshot above the page, centre it horizontally while zoomed, and zoom more.
 - L30 (evidence, T14): `3a82206` — band screenshots zoom to 1.35, hero to 1.25 combined with its
   tilt; `will-change: transform` moved to the base `.zoom-shot` rule and one 360ms `--ease-fluid`
   transition serves zoom-in and zoom-out (pointer leave and the scroll reset play the same curve);
