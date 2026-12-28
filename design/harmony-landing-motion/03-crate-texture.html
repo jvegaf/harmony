@@ -11,10 +11,12 @@
      Self-contained: inline <style>, inline <svg>, one inline <script> (language + theme
      toggles and the parallax wiring). Only external references are the relative
      ./assets/*.png screenshots copied from landing/assets/.
-     Fixed frame 1440×3400. Body grid rows: topbar 60 + main 3268 + footer 72 = 3400.
-     Main grid rows: hero 1280 + features 1680 (5 × 336 bands) + strip 132 + download 176
-     = 3268. The decorative parallax layers are absolutely positioned inside an
-     overflow-hidden wrapper and add no height. -->
+     Fluid-width frame: width 100%, min-width 1440, fixed height 3400. Body grid rows: topbar
+     60 + main 3268 + footer 72 = 3400. Main grid rows: hero 1280 + features 1680 (5 × 336
+     bands) + strip 132 + download 176 = 3268. Section content sits in .container (max-width
+     1376 = 1440 − 2 × 32 — the old fixed frame's content area — centred). The decorative
+     parallax layers are absolutely positioned inside an overflow-hidden wrapper and add no
+     height. -->
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
@@ -53,29 +55,38 @@
 	}
 
 	/* Local tokens for this direction (not yet in design/system.md):
-	   --surface-grid  color-mix of --stroke-subtle at 70% — the faint lattice-line and tile
-	                   border colour of the crate grid; derived from an existing token, so no
-	                   new literal colour. Both dark (#27272a) and light (#e4e4e7) resolve
-	                   automatically because the mix runs against the themed --stroke-subtle.
+	   --surface-grid  color-mix of --stroke-subtle (80%) and --stroke (20%), fully opaque —
+	                   the lattice-line and tile border colour of the crate grid; derived from
+	                   existing tokens, so no new literal colour. Both dark (#27272a / #3f3f46)
+	                   and light (#e4e4e7 / #d4d4d8) resolve automatically because the mix runs
+	                   against the themed stroke tokens.
 	   --ease-fluid    cubic-bezier(0.32, 0.72, 0, 1) — the existing slider easing
-	                   (shared/components/Slider.svelte:224), applied as the 150ms settle on
-	                   the parallax layers' transform so scroll-driven shifts glide.
+	                   (shared/components/Slider.svelte:224), kept as the direction's easing
+	                   vocabulary; the parallax layers deliberately carry no transition (see
+	                   .parallax below).
 	   (01's --motion-beat/--motion-drift/--motion-reveal/--glow-*/--grain-opacity and 02's
 	   --motion-bar are deliberately absent: this direction has no glows, no grain, no scroll
 	   reveals and no tempo animation — its motion is the scroll parallax, wired in JS.) */
 	:root {
-		--surface-grid: color-mix(in srgb, var(--stroke-subtle) 70%, transparent);
+		--surface-grid: color-mix(in srgb, var(--stroke-subtle) 80%, var(--stroke) 20%);
 		--ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
 	}
 
 	* { box-sizing: border-box; }
+	/* Canvas behind the fluid frame: the body spans the full viewport width (min-width 1440);
+	   the html surface shows below the fixed 3400px height in taller windows. Same token in
+	   both themes. */
+	html { background: var(--surface-0); }
 	html, body { margin: 0; padding: 0; }
 	body {
 		position: relative;
 		display: grid;
-		/* Fixed-frame arithmetic: topbar 60 + main 3268 + footer 72 = 3400 */
+		/* Fixed-frame arithmetic: topbar 60 + main 3268 + footer 72 = 3400. Width is fluid
+		   (min-width 1440), height fixed 3400; the 3400px document scrolls normally —
+		   overflow is clipped only by .stage-decor. */
 		grid-template-rows: 60px 3268px 72px;
-		width: 1440px;
+		width: 100%;
+		min-width: 1440px;
 		height: 3400px;
 		background: var(--surface-0);
 		color: var(--text-primary);
@@ -91,6 +102,16 @@
 	}
 	header.topbar, main, footer { position: relative; z-index: 1; }
 
+	/* Centred content container: 1376px = the 1440px frame minus its 32px side padding, so at
+	   the minimum width the content area is exactly the old fixed frame's; in wider windows the
+	   extra width stays theme surface on both sides. Sections are full-bleed bands — their
+	   backgrounds and rules span the viewport — only this box is capped. */
+	.container {
+		width: 100%;
+		max-width: 1376px;
+		margin-inline: auto;
+	}
+
 	/* Decorative parallax stage — behind the content, never interactive, and the only place
 	   overflow is clipped: the wrapper is exactly the frame box (inset: 0) with
 	   overflow: hidden, so the layers' parallax bleed never creates page overflow.
@@ -103,20 +124,21 @@
 		pointer-events: none;
 	}
 	/* Both parallax layers are transform-only: the inline script sets translate3d from a
-	   cached scrollY inside requestAnimationFrame; the 150ms --ease-fluid transition smooths
-	   the per-frame steps. Under prefers-reduced-motion the script never wires and the
-	   layers hold their default static pose (transform: none). */
+	   cached scrollY inside requestAnimationFrame. No transition here on purpose — a
+	   per-frame transition would restart on every rAF tick and the layer would keep chasing
+	   the scroll target instead of tracking it. Under prefers-reduced-motion the script
+	   never wires and the layers hold their default static pose (transform: none). */
 	.parallax {
 		position: absolute;
 		will-change: transform;
-		transition: transform 150ms var(--ease-fluid);
 	}
 
 	/* Crate grid — the recovered crate DNA: a faint lattice of --surface-grid lines with a
-	   layer of "cover" tiles on top, masked by a radial fade toward the edges. Parallax rate
-	   0.047 (data-rate): 60px of travel across the 1280px hero (0.047 × 1280 ≈ 60), clamped
-	   at ±60px. The layer bleeds 80px above and 100px below the hero so the shift never
-	   exposes an edge; the radial mask already fades every border to transparent. */
+	   layer of "cover" tiles on top, masked by a soft radial fade toward the edges. Parallax
+	   rate 1 (data-rate): shift = clamp(scrollY / 1280, 0, 1) × 140 × rate → the grid travels
+	   the full 140px over one hero height and holds. The layer bleeds 80px above and 100px
+	   below the hero, so the 140px down-shift never exposes an edge (worst case: 60px above
+	   the hero top, 40px below the hero bottom — both inside the bleed). */
 	.crate-grid {
 		top: -80px;
 		left: 50%;
@@ -132,15 +154,16 @@
 		background-image:
 			repeating-linear-gradient(0deg, var(--surface-grid) 0 1px, transparent 1px 240px),
 			repeating-linear-gradient(90deg, var(--surface-grid) 0 1px, transparent 1px 240px);
-		/* Radial mask: alpha-only stops (mask paint, not palette colour) — the grid stays
-		   visible around the hero's middle and fades out toward the frame edges. */
-		-webkit-mask-image: radial-gradient(120% 90% at 50% 45%, #000 35%, transparent 78%);
-		mask-image: radial-gradient(120% 90% at 50% 45%, #000 35%, transparent 78%);
+		/* Radial mask: alpha-only stops (mask paint, not palette colour) — soft fade: the grid
+		   stays clearly visible around the hero's middle (full opacity out to 55%) and eases
+		   out toward the frame edges. */
+		-webkit-mask-image: radial-gradient(120% 90% at 50% 45%, #000 55%, transparent 88%);
+		mask-image: radial-gradient(120% 90% at 50% 45%, #000 55%, transparent 88%);
 	}
 	/* Cover tiles: rounded rectangles in --surface-1/--surface-2 with a --surface-grid
 	   border — every value low-contrast against --surface-0, so all text over them keeps AA
 	   (text-secondary #a1a1aa on the lightest tile fill #27272a is still ≈ 6.9:1).
-	   .tint carries the accent whisper: --brand-primary mixed at 8% into --surface-1.
+	   .tint carries the accent whisper: --brand-primary mixed at 10% into --surface-1.
 	   .playing carries a tiny accent marker (--brand-muted, the system accent-20% token). */
 	.crate-tile {
 		position: relative;
@@ -149,7 +172,7 @@
 		background-color: var(--surface-1);
 	}
 	.crate-tile.alt { background-color: var(--surface-2); }
-	.crate-tile.tint { background-color: color-mix(in srgb, var(--brand-primary) 8%, var(--surface-1)); }
+	.crate-tile.tint { background-color: color-mix(in srgb, var(--brand-primary) 10%, var(--surface-1)); }
 	.crate-tile.playing::after {
 		content: '';
 		position: absolute;
@@ -165,8 +188,8 @@
 	/* Hairline console lines — two horizontal accent hairlines with small tick marks, like
 	   a mixer channel strip, crossing behind the hero edges. They fade toward the middle so
 	   they read at the edges and never behind the wordmark or the lede. Part of the same
-	   parallax group at a slower rate: 0.02 (data-rate) → 25.6px of travel across the hero,
-	   well inside the ±60px clamp. */
+	   parallax group at a slower rate: 0.43 (data-rate) → 140 × 0.43 ≈ 60px of travel over
+	   one hero height, inside the ±140px clamp. */
 	.console-lines {
 		top: -80px;
 		left: 0;
@@ -243,14 +266,17 @@
 	.btn-outline { background: var(--surface-2); border-color: var(--stroke); color: var(--text-primary); }
 	.btn-outline:hover { border-color: var(--brand-primary); }
 
-	/* Top bar — row 1: 60px. No header Download button (L9). */
+	/* Top bar — row 1: 60px. No header Download button (L9). Full-bleed band; the content sits
+	   in the centred .container. */
 	.topbar {
+		display: flex;
+		border-bottom: 1px solid var(--stroke-subtle);
+		background: transparent;
+	}
+	.topbar .container {
 		display: flex;
 		align-items: center;
 		gap: 24px;
-		padding: 0 32px;
-		border-bottom: 1px solid var(--stroke-subtle);
-		background: transparent;
 	}
 	.brand {
 		display: inline-flex;
@@ -311,10 +337,14 @@
 	.hero {
 		display: flex;
 		flex-direction: column;
-		align-items: center;
 		justify-content: center;
-		padding: 28px 32px;
+		padding: 28px 0;
 		text-align: center;
+	}
+	.hero .container {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
 	}
 	.hero .hero-icon { width: 100px; height: 100px; }
 	.hero h1 {
@@ -369,13 +399,16 @@
 		border-top: 1px solid var(--stroke-subtle);
 	}
 	.band {
+		display: block;
+		padding: 28px 0;
+	}
+	.band .container {
 		display: grid;
 		grid-template-columns: 1fr 520px;
 		gap: 48px;
 		align-items: center;
-		padding: 28px 32px;
 	}
-	.band:nth-child(even) { grid-template-columns: 520px 1fr; }
+	.band:nth-child(even) .container { grid-template-columns: 520px 1fr; }
 	.band:nth-child(even) .band-copy { order: 2; }
 	.band-copy h2 {
 		font-size: 24px;
@@ -408,10 +441,13 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
-		gap: 10px;
-		padding: 16px 32px;
 		border-top: 1px solid var(--stroke-subtle);
 		background: var(--surface-1);
+	}
+	.strip .container {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
 	}
 	.strip h2 {
 		font-size: 11px;
@@ -436,12 +472,16 @@
 	.download {
 		display: flex;
 		flex-direction: column;
-		align-items: center;
 		justify-content: center;
-		gap: 10px;
-		padding: 12px 32px;
+		padding: 12px 0;
 		border-top: 1px solid var(--stroke-subtle);
 		text-align: center;
+	}
+	.download .container {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
 	}
 	.platforms {
 		font-size: 12px;
@@ -459,14 +499,16 @@
 	/* Footer — row 6: 72px */
 	footer {
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		padding: 0 32px;
 		border-top: 1px solid var(--stroke-subtle);
 		background: var(--surface-1);
 		font-size: 13px;
 		color: var(--text-secondary);
+	}
+	footer .container {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
 	}
 	footer a { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
 	footer a:hover { color: var(--text-primary); }
@@ -490,26 +532,30 @@
 		body, main {
 			display: block;
 			width: 100%;
+			min-width: 0;
 			height: auto;
 			overflow-x: hidden;
 		}
+		.container { padding: 0 32px; }
 		.hero figure img { width: 100%; height: auto; }
-		.band, .band:nth-child(even) { grid-template-columns: 1fr; gap: 24px; padding: 32px; }
+		.band { padding: 32px 0; }
+		.band .container, .band:nth-child(even) .container { grid-template-columns: 1fr; gap: 24px; }
 		.band:nth-child(even) .band-copy { order: 0; }
 		.band img { width: 100%; height: auto; }
 	}
 	@media (max-width: 768px) {
 		.nav { display: none; }
-		.topbar { gap: 12px; }
+		.topbar .container { gap: 12px; }
 		.hero h1 { font-size: 56px; }
 		.hero .cta-row { flex-direction: column; width: 100%; }
 		.hero .cta-row .btn { width: 100%; }
 	}
 	@media (max-width: 640px) {
-		.topbar, .hero, .band, .strip, .download, footer { padding-left: 16px; padding-right: 16px; }
+		.container { padding-left: 16px; padding-right: 16px; }
 		.hero { padding-top: 24px; padding-bottom: 24px; }
 		.hero h1 { font-size: 40px; }
-		footer { flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 16px; padding-bottom: 16px; }
+		footer { padding-top: 16px; padding-bottom: 16px; }
+		footer .container { flex-direction: column; align-items: flex-start; gap: 8px; }
 	}
 </style>
 </head>
@@ -517,7 +563,7 @@
 	<!-- Decorative stage: the crate grid and the hairline console lines behind the content.
 	     aria-hidden — pure decoration; the only overflow clip on the page lives here. -->
 	<div class="stage-decor" aria-hidden="true">
-		<div class="parallax crate-grid" data-parallax="grid" data-rate="0.047">
+		<div class="parallax crate-grid" data-parallax="grid" data-rate="1">
 			<span class="crate-tile"></span>
 			<span class="crate-tile tint"></span>
 			<span class="crate-tile alt"></span>
@@ -531,7 +577,7 @@
 			<span class="crate-tile"></span>
 			<span class="crate-tile tint"></span>
 		</div>
-		<div class="parallax console-lines" data-parallax="console" data-rate="0.02">
+		<div class="parallax console-lines" data-parallax="console" data-rate="0.43">
 			<div class="console-line console-line-a"></div>
 			<div class="console-line console-line-b"></div>
 		</div>
@@ -539,23 +585,25 @@
 
 	<!-- Row 1 — top bar (60px) -->
 	<header class="topbar">
-		<a class="brand" href="#top" aria-label="Harmony">
-			<img src="./assets/icon.png" width="28" height="28" alt="">
-			<span>Harmony</span>
-		</a>
-		<nav class="nav" aria-label="Main">
-			<a href="#features"><span data-lang="en">Features</span><span data-lang="es" class="hidden">Funciones</span></a>
-			<a href="#screenshots"><span data-lang="en">Screenshots</span><span data-lang="es" class="hidden">Capturas</span></a>
-			<a href="#download"><span data-lang="en">Download</span><span data-lang="es" class="hidden">Descarga</span></a>
-		</nav>
-		<div class="topbar-end">
-			<button class="lang-btn" id="lang-toggle" type="button" aria-label="Switch language">
-				<span class="lang-en cur">EN</span> / <span class="lang-es">ES</span>
-			</button>
-			<button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to light theme" aria-pressed="false">
-				<svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-				<svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-			</button>
+		<div class="container">
+			<a class="brand" href="#top" aria-label="Harmony">
+				<img src="./assets/icon.png" width="28" height="28" alt="">
+				<span>Harmony</span>
+			</a>
+			<nav class="nav" aria-label="Main">
+				<a href="#features"><span data-lang="en">Features</span><span data-lang="es" class="hidden">Funciones</span></a>
+				<a href="#screenshots"><span data-lang="en">Screenshots</span><span data-lang="es" class="hidden">Capturas</span></a>
+				<a href="#download"><span data-lang="en">Download</span><span data-lang="es" class="hidden">Descarga</span></a>
+			</nav>
+			<div class="topbar-end">
+				<button class="lang-btn" id="lang-toggle" type="button" aria-label="Switch language">
+					<span class="lang-en cur">EN</span> / <span class="lang-es">ES</span>
+				</button>
+				<button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to light theme" aria-pressed="false">
+					<svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+					<svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+				</button>
+			</div>
 		</div>
 	</header>
 	<main id="top">
@@ -563,98 +611,116 @@
 		     centered screenshot, crisp on top with shadow-xl. The crate grid and console lines
 		     drift behind it on scroll (see the parallax script); nothing here moves itself. -->
 		<section class="hero" aria-labelledby="hero-title">
-			<img class="hero-icon" src="./assets/icon.png" width="100" height="100" alt="Harmony app icon">
-			<h1 id="hero-title">Harmony</h1>
-			<p class="tagline"><span data-lang="en">Music Manager for Old-School DJs</span><span data-lang="es" class="hidden">Gestor de música para DJs de toda la vida</span></p>
-			<p class="lede"><span data-lang="en">Harmony is a powerful desktop music manager built for DJs who love their craft. Organize your collection, auto-tag tracks, detect duplicates, and stay in sync with Traktor — all from one fast, keyboard-friendly app.</span><span data-lang="es" class="hidden">Harmony es un potente gestor de música para escritorio diseñado para DJs que aman su trabajo. Organiza tu colección, etiqueta tracks automáticamente, detecta duplicados y mantén la sincronía con Traktor — todo desde una app rápida y accesible desde el teclado.</span></p>
-			<div class="cta-row">
-				<a class="btn btn-primary" href="https://github.com/jvegaf/harmony/releases"><span data-lang="en">Download</span><span data-lang="es" class="hidden">Descargar</span></a>
-				<a class="btn btn-outline" href="https://github.com/jvegaf/harmony"><span data-lang="en">View on GitHub</span><span data-lang="es" class="hidden">Ver en GitHub</span></a>
+			<div class="container">
+				<img class="hero-icon" src="./assets/icon.png" width="100" height="100" alt="Harmony app icon">
+				<h1 id="hero-title">Harmony</h1>
+				<p class="tagline"><span data-lang="en">Music Manager for Old-School DJs</span><span data-lang="es" class="hidden">Gestor de música para DJs de toda la vida</span></p>
+				<p class="lede"><span data-lang="en">Harmony is a powerful desktop music manager built for DJs who love their craft. Organize your collection, auto-tag tracks, detect duplicates, and stay in sync with Traktor — all from one fast, keyboard-friendly app.</span><span data-lang="es" class="hidden">Harmony es un potente gestor de música para escritorio diseñado para DJs que aman su trabajo. Organiza tu colección, etiqueta tracks automáticamente, detecta duplicados y mantén la sincronía con Traktor — todo desde una app rápida y accesible desde el teclado.</span></p>
+				<div class="cta-row">
+					<a class="btn btn-primary" href="https://github.com/jvegaf/harmony/releases"><span data-lang="en">Download</span><span data-lang="es" class="hidden">Descargar</span></a>
+					<a class="btn btn-outline" href="https://github.com/jvegaf/harmony"><span data-lang="en">View on GitHub</span><span data-lang="es" class="hidden">Ver en GitHub</span></a>
+				</div>
+				<figure>
+					<img src="./assets/main-window.png" width="2560" height="1380" alt="Harmony main window: sidebar with playlists, track library grid and waveform player" loading="eager">
+				</figure>
 			</div>
-			<figure>
-				<img src="./assets/main-window.png" width="2560" height="1380" alt="Harmony main window: sidebar with playlists, track library grid and waveform player" loading="eager">
-			</figure>
 		</section>
 
 		<!-- Row 3 — features (1680px = 5 × 336px bands): the five feature bands of the live
 		     page, alternating sides, real screenshots. -->
 		<section id="features" aria-label="Key features">
 			<article class="band">
-				<div class="band-copy">
-					<h2><span data-lang="en">Traktor sync, both ways</span><span data-lang="es" class="hidden">Sincronización con Traktor, en ambos sentidos</span></h2>
-					<p><span data-lang="en">Bidirectional NML sync keeps tracks, hot cues, loops and playlist hierarchies in step between Harmony and Traktor. Preview every change before applying it, and choose a merge strategy when the two libraries disagree.</span><span data-lang="es" class="hidden">La sincronización NML bidireccional mantiene tracks, hot cues, loops y jerarquías de playlists en sintonía entre Harmony y Traktor. Vista previa de cada cambio antes de aplicarlo y estrategia de fusión cuando las dos bibliotecas difieren.</span></p>
+				<div class="container">
+					<div class="band-copy">
+						<h2><span data-lang="en">Traktor sync, both ways</span><span data-lang="es" class="hidden">Sincronización con Traktor, en ambos sentidos</span></h2>
+						<p><span data-lang="en">Bidirectional NML sync keeps tracks, hot cues, loops and playlist hierarchies in step between Harmony and Traktor. Preview every change before applying it, and choose a merge strategy when the two libraries disagree.</span><span data-lang="es" class="hidden">La sincronización NML bidireccional mantiene tracks, hot cues, loops y jerarquías de playlists en sintonía entre Harmony y Traktor. Vista previa de cada cambio antes de aplicarlo y estrategia de fusión cuando las dos bibliotecas difieren.</span></p>
+					</div>
+					<figure>
+						<img src="./assets/main-window.png" width="2560" height="1380" alt="Harmony library with playlists in the sidebar, the track grid and the waveform player, kept in sync with Traktor" loading="lazy">
+					</figure>
 				</div>
-				<figure>
-					<img src="./assets/main-window.png" width="2560" height="1380" alt="Harmony library with playlists in the sidebar, the track grid and the waveform player, kept in sync with Traktor" loading="lazy">
-				</figure>
 			</article>
 			<article class="band">
-				<div class="band-copy">
-					<h2><span data-lang="en">Find duplicates before they find you</span><span data-lang="es" class="hidden">Encontrá los duplicados antes que ellos</span></h2>
-					<p><span data-lang="en">Fuzzy matching spots near-identical tracks even when titles or tags differ. Compare waveforms side by side, take the suggested keep, then bulk-delete the rest in one pass.</span><span data-lang="es" class="hidden">La coincidencia difusa detecta tracks casi idénticos aunque cambien el título o las etiquetas. Compará las formas de onda lado a lado, aceptá el sugerido y borrá el resto en una sola pasada.</span></p>
+				<div class="container">
+					<div class="band-copy">
+						<h2><span data-lang="en">Find duplicates before they find you</span><span data-lang="es" class="hidden">Encontrá los duplicados antes que ellos</span></h2>
+						<p><span data-lang="en">Fuzzy matching spots near-identical tracks even when titles or tags differ. Compare waveforms side by side, take the suggested keep, then bulk-delete the rest in one pass.</span><span data-lang="es" class="hidden">La coincidencia difusa detecta tracks casi idénticos aunque cambien el título o las etiquetas. Compará las formas de onda lado a lado, aceptá el sugerido y borrá el resto en una sola pasada.</span></p>
+					</div>
+					<figure>
+						<img src="./assets/duplicate-finder.png" width="2560" height="1380" alt="Duplicate finder showing two copies of the same track with side-by-side waveforms for comparison" loading="lazy">
+					</figure>
 				</div>
-				<figure>
-					<img src="./assets/duplicate-finder.png" width="2560" height="1380" alt="Duplicate finder showing two copies of the same track with side-by-side waveforms for comparison" loading="lazy">
-				</figure>
 			</article>
 			<article class="band">
-				<div class="band-copy">
-					<h2><span data-lang="en">Tag your library in one click</span><span data-lang="es" class="hidden">Etiquetá tu biblioteca en un clic</span></h2>
-					<p><span data-lang="en">Tag search proposes match candidates with confidence scores and pulls cover art, BPM, key and label for you. Review the suggestion and confirm — batch tagging handles the whole selection.</span><span data-lang="es" class="hidden">La búsqueda por etiquetas propone coincidencias con puntajes de confianza y trae carátula, BPM, tono y sello. Revisá la sugerencia y confirmá: el etiquetado por lote procesa toda la selección.</span></p>
+				<div class="container">
+					<div class="band-copy">
+						<h2><span data-lang="en">Tag your library in one click</span><span data-lang="es" class="hidden">Etiquetá tu biblioteca en un clic</span></h2>
+						<p><span data-lang="en">Tag search proposes match candidates with confidence scores and pulls cover art, BPM, key and label for you. Review the suggestion and confirm — batch tagging handles the whole selection.</span><span data-lang="es" class="hidden">La búsqueda por etiquetas propone coincidencias con puntajes de confianza y trae carátula, BPM, tono y sello. Revisá la sugerencia y confirmá: el etiquetado por lote procesa toda la selección.</span></p>
+					</div>
+					<figure>
+						<img src="./assets/track-info.png" width="2560" height="1380" alt="Track info editor with metadata fields, cover art and filename-to-tag extraction" loading="lazy">
+					</figure>
 				</div>
-				<figure>
-					<img src="./assets/track-info.png" width="2560" height="1380" alt="Track info editor with metadata fields, cover art and filename-to-tag extraction" loading="lazy">
-				</figure>
 			</article>
 			<article class="band">
-				<div class="band-copy">
-					<h2><span data-lang="en">Beatport recommendations</span><span data-lang="es" class="hidden">Recomendaciones de Beatport</span></h2>
-					<p><span data-lang="en">Find similar tracks on Beatport from the ones already in your crate, and open them straight from the app — no hopping between browser tabs mid-prep.</span><span data-lang="es" class="hidden">Encuentra tracks similares en Beatport a partir de los que ya tienes en tu colección y ábrelos desde la propia app, sin saltar entre pestañas del navegador.</span></p>
+				<div class="container">
+					<div class="band-copy">
+						<h2><span data-lang="en">Beatport recommendations</span><span data-lang="es" class="hidden">Recomendaciones de Beatport</span></h2>
+						<p><span data-lang="en">Find similar tracks on Beatport from the ones already in your crate, and open them straight from the app — no hopping between browser tabs mid-prep.</span><span data-lang="es" class="hidden">Encuentra tracks similares en Beatport a partir de los que ya tienes en tu colección y ábrelos desde la propia app, sin saltar entre pestañas del navegador.</span></p>
+					</div>
+					<figure>
+						<img src="./assets/recommendations.png" width="1618" height="1142" alt="Recommendations panel showing similar tracks from Beatport for a selected track" loading="lazy">
+					</figure>
 				</div>
-				<figure>
-					<img src="./assets/recommendations.png" width="1618" height="1142" alt="Recommendations panel showing similar tracks from Beatport for a selected track" loading="lazy">
-				</figure>
 			</article>
 			<article class="band">
-				<div class="band-copy">
-					<h2><span data-lang="en">Smart playlists</span><span data-lang="es" class="hidden">Playlists inteligentes</span></h2>
-					<p><span data-lang="en">Build a playlist from rules: combine conditions on text, numbers, dates or tags, match all or any of them, and cap the result with a limit — it lives in the sidebar like any other playlist.</span><span data-lang="es" class="hidden">Crea una playlist a partir de reglas: combina condiciones de texto, números, fechas o etiquetas, elige que coincidan todas o cualquiera y limita el resultado con un máximo; vive en la barra lateral como cualquier otra playlist.</span></p>
+				<div class="container">
+					<div class="band-copy">
+						<h2><span data-lang="en">Smart playlists</span><span data-lang="es" class="hidden">Playlists inteligente</span></h2>
+						<p><span data-lang="en">Build a playlist from rules: combine conditions on text, numbers, dates or tags, match all or any of them, and cap the result with a limit — it lives in the sidebar like any other playlist.</span><span data-lang="es" class="hidden">Crea una playlist a partir de reglas: combina condiciones de texto, números, fechas o etiquetas, elige que coincidan todas o cualquiera y limita el resultado con un máximo; vive en la barra lateral como cualquier otra playlist.</span></p>
+					</div>
+					<figure>
+						<img src="./assets/smart-playlist.png" width="750" height="772" alt="Smart playlist rules editor with conditions and an optional track limit" loading="lazy">
+					</figure>
 				</div>
-				<figure>
-					<img src="./assets/smart-playlist.png" width="750" height="772" alt="Smart playlist rules editor with conditions and an optional track limit" loading="lazy">
-				</figure>
 			</article>
 		</section>
 		<!-- Row 4 — "also in the app" strip (132px): nine pills, no figures (live page) -->
 		<section id="screenshots" class="strip" aria-labelledby="strip-title">
-			<h2 id="strip-title"><span data-lang="en">Also in the app</span><span data-lang="es" class="hidden">También en la app</span></h2>
-			<div class="pills">
-				<span class="pill"><span data-lang="en">High-performance library grid</span><span data-lang="es" class="hidden">Grilla de biblioteca de alto rendimiento</span></span>
-				<span class="pill"><span data-lang="en">Waveform player</span><span data-lang="es" class="hidden">Reproductor con forma de onda</span></span>
-				<span class="pill"><span data-lang="en">Star ratings</span><span data-lang="es" class="hidden">Estrellas de valoración</span></span>
-				<span class="pill"><span data-lang="en">Ctrl+K search</span><span data-lang="es" class="hidden">Ctrl+K búsqueda</span></span>
-				<span class="pill"><span data-lang="en">BPM / key analysis</span><span data-lang="es" class="hidden">Análisis de BPM y tono</span></span>
-				<span class="pill"><span data-lang="en">M3U export</span><span data-lang="es" class="hidden">Exportación M3U</span></span>
-				<span class="pill"><span data-lang="en">Keyboard set prep (K keep / D skip)</span><span data-lang="es" class="hidden">Preparación de sets con teclado (K mantener / D saltar)</span></span>
-				<span class="pill"><span data-lang="en">Built-in updater</span><span data-lang="es" class="hidden">Actualizador integrado</span></span>
-				<span class="pill"><span data-lang="en">15 languages</span><span data-lang="es" class="hidden">15 idiomas</span></span>
+			<div class="container">
+				<h2 id="strip-title"><span data-lang="en">Also in the app</span><span data-lang="es" class="hidden">También en la app</span></h2>
+				<div class="pills">
+					<span class="pill"><span data-lang="en">High-performance library grid</span><span data-lang="es" class="hidden">Grilla de biblioteca de alto rendimiento</span></span>
+					<span class="pill"><span data-lang="en">Waveform player</span><span data-lang="es" class="hidden">Reproductor con forma de onda</span></span>
+					<span class="pill"><span data-lang="en">Star ratings</span><span data-lang="es" class="hidden">Estrellas de valoración</span></span>
+					<span class="pill"><span data-lang="en">Ctrl+K search</span><span data-lang="es" class="hidden">Ctrl+K búsqueda</span></span>
+					<span class="pill"><span data-lang="en">BPM / key analysis</span><span data-lang="es" class="hidden">Análisis de BPM y tono</span></span>
+					<span class="pill"><span data-lang="en">M3U export</span><span data-lang="es" class="hidden">Exportación M3U</span></span>
+					<span class="pill"><span data-lang="en">Keyboard set prep (K keep / D skip)</span><span data-lang="es" class="hidden">Preparación de sets con teclado (K mantener / D saltar)</span></span>
+					<span class="pill"><span data-lang="en">Built-in updater</span><span data-lang="es" class="hidden">Actualizador integrado</span></span>
+					<span class="pill"><span data-lang="en">15 languages</span><span data-lang="es" class="hidden">15 idiomas</span></span>
+				</div>
 			</div>
 		</section>
 
 		<!-- Row 5 — download / proof band (176px) -->
 		<section id="download" class="download" aria-labelledby="download-title">
-			<h2 id="download-title" class="sr-only"><span data-lang="en">Download Harmony</span><span data-lang="es" class="hidden">Descargá Harmony</span></h2>
-			<p class="platforms"><span data-lang="en">Windows · Linux</span><span data-lang="es" class="hidden">Windows · Linux</span></p>
-			<p class="proof"><span data-lang="en">Free, MIT licensed, offline — no cloud, no subscriptions.</span><span data-lang="es" class="hidden">Gratis, licencia MIT, sin conexión — sin nube, sin suscripciones.</span></p>
-			<p class="latest-release"><a href="https://github.com/jvegaf/harmony/releases/tag/v2.3.0"><span data-lang="en">Latest release v2.3.0</span><span data-lang="es" class="hidden">Última versión v2.3.0</span></a></p>
-			<a class="btn btn-primary" href="https://github.com/jvegaf/harmony/releases"><span data-lang="en">Download for Windows or Linux</span><span data-lang="es" class="hidden">Descargar para Windows o Linux</span></a>
+			<div class="container">
+				<h2 id="download-title" class="sr-only"><span data-lang="en">Download Harmony</span><span data-lang="es" class="hidden">Descargá Harmony</span></h2>
+				<p class="platforms"><span data-lang="en">Windows · Linux</span><span data-lang="es" class="hidden">Windows · Linux</span></p>
+				<p class="proof"><span data-lang="en">Free, MIT licensed, offline — no cloud, no subscriptions.</span><span data-lang="es" class="hidden">Gratis, licencia MIT, sin conexión — sin nube, sin suscripciones.</span></p>
+				<p class="latest-release"><a href="https://github.com/jvegaf/harmony/releases/tag/v2.3.0"><span data-lang="en">Latest release v2.3.0</span><span data-lang="es" class="hidden">Última versión v2.3.0</span></a></p>
+				<a class="btn btn-primary" href="https://github.com/jvegaf/harmony/releases"><span data-lang="en">Download for Windows or Linux</span><span data-lang="es" class="hidden">Descargar para Windows o Linux</span></a>
+			</div>
 		</section>
 	</main>
 
 	<!-- Row 6 — footer (72px) -->
 	<footer>
-		<p><span data-lang="en">Harmony — open source under the MIT license.</span><span data-lang="es" class="hidden">Harmony — código abierto bajo licencia MIT.</span> <a href="https://github.com/jvegaf/harmony">github.com/jvegaf/harmony</a></p>
-		<a href="#top"><span data-lang="en">Back to top</span><span data-lang="es" class="hidden">Volver arriba</span></a>
+		<div class="container">
+			<p><span data-lang="en">Harmony — open source under the MIT license.</span><span data-lang="es" class="hidden">Harmony — código abierto bajo licencia MIT.</span> <a href="https://github.com/jvegaf/harmony">github.com/jvegaf/harmony</a></p>
+			<a href="#top"><span data-lang="en">Back to top</span><span data-lang="es" class="hidden">Volver arriba</span></a>
+		</div>
 	</footer>
 
 	<!-- The only script on the page: EN/ES language toggle, light/dark theme toggle, and the
@@ -698,21 +764,25 @@
 			// Crate-texture parallax: the decorative layers translate vertically at different
 			// rates while scrolling. One passive scroll listener; at most one requestAnimationFrame
 			// per frame; scrollY is read once per frame and cached — no other layout reads.
-			// Rates: grid 0.047 → 60px over the 1280px hero; console 0.02 → ~26px over the
-			// same span; both clamped to ±60px. Never wired under prefers-reduced-motion.
+			// Formula: progress = clamp(scrollY / HERO_HEIGHT, 0, 1); shift = progress × MAX_SHIFT × rate.
+			// Rates: grid 1 → 140px of travel over one hero height; console 0.43 → ~60px. Both
+			// inside the ±MAX_SHIFT clamp and inside each layer's bleed. Never wired under
+			// prefers-reduced-motion.
 			var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 			var reduceMotion = motionQuery ? motionQuery.matches : false;
 			var layers = Array.prototype.slice.call(document.querySelectorAll('[data-parallax]')).map(function (el) {
 				return { el: el, rate: parseFloat(el.getAttribute('data-rate')) || 0 };
 			});
 			if (layers.length && !reduceMotion) {
-				var MAX_SHIFT = 60;
+				var HERO_HEIGHT = 1280; // hero row height: the span over which the shift develops
+				var MAX_SHIFT = 140;    // px of travel at rate 1 across one hero height
 				var ticking = false;
 				var applyParallax = function () {
 					ticking = false;
 					var y = window.scrollY || window.pageYOffset || 0; // the frame's only per-frame read
+					var progress = Math.max(0, Math.min(1, y / HERO_HEIGHT));
 					layers.forEach(function (layer) {
-						var shift = Math.max(-MAX_SHIFT, Math.min(MAX_SHIFT, y * layer.rate));
+						var shift = Math.max(-MAX_SHIFT, Math.min(MAX_SHIFT, progress * MAX_SHIFT * layer.rate));
 						layer.el.style.transform = 'translate3d(0,' + shift.toFixed(2) + 'px,0)';
 					});
 				};
