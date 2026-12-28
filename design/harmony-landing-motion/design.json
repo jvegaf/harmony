@@ -1,0 +1,28 @@
+{
+	"title": "Harmony landing page motion directions",
+	"brief": "Motion and background treatments for the implemented Harmony landing page (landing/): dark booth light and grain, a 128 BPM pulse, and a crate texture parallax. Same content as design/harmony-landing/01-product-first.html plus the five feature bands of the live page; the screenshots are copied from landing/assets/ for the canvas.",
+	"feature": "odd/tasks/harmony-landing-page.md",
+	"artboards": [
+		{
+			"file": "01-dark-booth.html",
+			"title": "Dark booth",
+			"tradeoff": "Light, depth and grain that never compete with the product — the least risky of the three — but it is also the most conventional direction, and its motion is ambient rather than thematic.",
+			"width": 1440,
+			"height": 3400
+		},
+		{
+			"file": "02-bpm-pulse.html",
+			"title": "128 BPM pulse",
+			"tradeoff": "Motion comes from the DJ's tempo — equalizer bars that breathe at 128 BPM, an animated waveform hairline under the hero and a pulsing release dot — so it feels unmistakably Harmony, but it is the busiest of the three and needs care to stay calm.",
+			"width": 1440,
+			"height": 3400
+		},
+		{
+			"file": "03-crate-texture.html",
+			"title": "Crate texture",
+			"tradeoff": "A faint artwork grid behind the hero with a slow scroll parallax and accent hairlines recovers the crate DNA the Product-first direction dropped, but it is the most decorative of the three and the parallax is a scroll-dependent effect.",
+			"width": 1440,
+			"height": 3400
+		}
+	]
+}

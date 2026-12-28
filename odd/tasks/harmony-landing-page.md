@@ -247,3 +247,4 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - L10 (evidence): RDD is on (`gentle-ai review mode status` → receipt-driven development: on); the
   task is large (feature doc + work-unit commits) and risk names item 5 (new Astro dependency,
   deploy workflow change), so an independent verifier and native review follow verification.
+- L25 (evidence, docs): added `design/harmony-landing-motion/` — motion/background directions for the implemented landing page: `design.json` manifest plus three 1440×3400 artboards (`01-dark-booth.html`, `02-bpm-pulse.html`, `03-crate-texture.html`), carrying the live page's content (five feature bands, 9-pill strip, v2.3.0 release line) with the screenshots copied from `landing/assets/`.
