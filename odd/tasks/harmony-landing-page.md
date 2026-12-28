@@ -40,7 +40,7 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   updater, 15 UI languages. (L1)
 - S12. Tokens: colors, radius, shadow and motion come from `design/system.md`; fonts use the system
   stack (`-apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, Helvetica, Arial,
-  sans-serif`) and a system monospace stack — no remote fonts. (L1)
+sans-serif`) and a system monospace stack — no remote fonts. (L1)
 - S13. Accessibility: landmarks, one `<h1>`, ordered headings, AA contrast, visible `:focus-visible`
   ring, alt text on every screenshot, toggles as real buttons with accessible names, motion gated by
   `prefers-reduced-motion`.
@@ -209,7 +209,7 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - L24 (evidence, T10): commit `71dd60d`; `pnpm run build` exit 0 resolving the real release
   `v2.3.0` (dist carries the EN/ES version line linked to `releases/tag/v2.3.0`); `pnpm test` 18/18;
   prettier/eslint clean; YAML parses with triggers push(master, `landing/**`) + `release[types:
-  published]` + `workflow_dispatch` and the step list intact. Native review lineage
+published]` + `workflow_dispatch` and the step list intact. Native review lineage
   `review-93b02f38e3bfa769` (base `00748e6`, 6 files, 187 lines, high tier from the item-5 escalation)
   approved and acknowledged with no correction. Four new non-blocking advisories: R2-001 (the bare
   catch in `fetchLatestRelease` gives no build-visible signal of the failure cause), R2-002
