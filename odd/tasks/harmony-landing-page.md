@@ -274,6 +274,16 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - L10 (evidence): RDD is on (`gentle-ai review mode status` → receipt-driven development: on); the
   task is large (feature doc + work-unit commits) and risk names item 5 (new Astro dependency,
   deploy workflow change), so an independent verifier and native review follow verification.
+- L28 (evidence, T11–T13): `a265d24` T11 dark booth treatment + motion tokens (landing
+  `global.css` + additive 29 lines in `shared/styles/theme.css`, `Background.astro`, hero underglow,
+  class-driven tilt, reveal observer in `Layout.astro`, `motion.test.mjs`); `2eb248c` T12 system doc
+  re-sync (Motion table, glows/wordmark section, dark booth rules, three reduce-aware board demos);
+  `46a3ef2` T13 hover zoom on the six screenshots (scale 1.05 about centre, 200ms `--ease-fluid`,
+  combined with the hero tilt on one `.is-zoomed` state) cleared by a passive rAF-throttled scroll
+  listener, hover wired only under `(hover: hover)`, transforms inside the no-preference gate.
+  `pnpm run build` exit 0, `pnpm test` 26/26, prettier/eslint clean. Native `assess` for the T11
+  slice (`77922c8`, 10 files, 411 lines) and the T13 slice (`2eb248c`, 5 files, 204 lines) both
+  returned risk medium, `reviewDue: false` (`under_budget`), so no new native lineage was opened.
 - L27 (user): «vamos a darle algun retoque mas, vamos a meter un efecto que amplie las capturas
   cuando hacemos hover y que vuelva a su tamano y posicion cuando hacemos scroll» — hover zoom on the
   screenshots, cleared on scroll.
