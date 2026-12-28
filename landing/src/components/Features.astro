@@ -17,11 +17,13 @@ const bands: Band[] = [
 	{ key: 'traktor_sync', src: 'main-window.png' },
 	{ key: 'duplicate_finder', src: 'duplicate-finder.png' },
 	{ key: 'tagging', src: 'track-info.png' },
+	{ key: 'beatport_recommendations', src: 'recommendations.png' },
+	{ key: 'smart_playlists', src: 'smart-playlist.png' },
 ]
 ---
 
 <!-- The artboard merges the old Features and Screenshots sections into one
-     region: the three bands carry #features and the "also in the app" strip
+     region: the bands carry #features and the "also in the app" strip
      below them carries #screenshots, so both navbar anchors resolve here. -->
 <section
 	id="features"
@@ -78,40 +80,6 @@ const bands: Band[] = [
 					))
 				}
 			</div>
-		</div>
-		<div class="strip-figures">
-			<figure>
-				<img
-					class="fig-rec"
-					src={`${base}assets/recommendations.png`}
-					width="1618"
-					height="1142"
-					alt={en.strip.alt_rec}
-					data-alt-en={en.strip.alt_rec}
-					data-alt-es={es.strip.alt_rec}
-					loading="lazy"
-				/>
-				<figcaption>
-					<span data-lang="en">{en.strip.figure_rec}</span>
-					<span data-lang="es" class="hidden">{es.strip.figure_rec}</span>
-				</figcaption>
-			</figure>
-			<figure>
-				<img
-					class="fig-smart"
-					src={`${base}assets/smart-playlist.png`}
-					width="750"
-					height="772"
-					alt={en.strip.alt_smart}
-					data-alt-en={en.strip.alt_smart}
-					data-alt-es={es.strip.alt_smart}
-					loading="lazy"
-				/>
-				<figcaption>
-					<span data-lang="en">{en.strip.figure_smart}</span>
-					<span data-lang="es" class="hidden">{es.strip.figure_smart}</span>
-				</figcaption>
-			</figure>
 		</div>
 	</section>
 </section>
@@ -182,12 +150,11 @@ const bands: Band[] = [
 	@media (min-width: 1024px) {
 		.band img {
 			width: 520px;
-			height: 280px; /* natural aspect of the 2560×1380 source */
+			height: auto; /* each screenshot keeps its natural aspect at 520px wide */
 		}
 	}
 
-	/* "Also in the app" strip: plain pills, not cards; two small figures from
-	   the artboard (recommendations.png, smart-playlist.png). */
+	/* "Also in the app" strip: plain pills, not cards. */
 	.strip {
 		display: grid;
 		grid-template-columns: 1fr;
@@ -201,13 +168,6 @@ const bands: Band[] = [
 	@media (min-width: 640px) {
 		.strip {
 			padding: 16px 32px;
-		}
-	}
-
-	@media (min-width: 1024px) {
-		.strip {
-			grid-template-columns: 1fr auto;
-			gap: 32px;
 		}
 	}
 
@@ -234,36 +194,5 @@ const bands: Band[] = [
 		color: var(--text-secondary);
 		font-size: 13px;
 		white-space: nowrap;
-	}
-
-	.strip-figures {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 12px;
-	}
-
-	.strip-figures figure {
-		margin: 0;
-	}
-
-	.strip-figures figcaption {
-		margin-top: 4px;
-		font-size: 11px;
-		color: var(--text-secondary);
-		text-align: center;
-	}
-
-	.strip-figures img {
-		border: 1px solid var(--stroke);
-		border-radius: 6px;
-	}
-
-	/* Fixed thumb widths; height follows the natural aspect (1618×1142 and 750×772). */
-	.fig-rec {
-		width: 128px;
-	}
-
-	.fig-smart {
-		width: 87px;
 	}
 </style>

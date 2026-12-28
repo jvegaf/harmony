@@ -72,6 +72,69 @@ test('every feature band carries its screenshot and matches the EN/ES bands dict
 	}
 })
 
+test('beatport recommendations and smart playlists are bands, not strip items (S25)', () => {
+	// Source: both features are entries of the single bands array, after the three
+	// original bands, each carrying its own screenshot.
+	const source = readFileSync(path.join(landingRoot, 'src/components/Features.astro'), 'utf8')
+	const arrayMatch = source.match(/const bands[^=]*=\s*\[([\s\S]*?)\]/)
+	assert.ok(arrayMatch, 'Features.astro must build its bands from a single `bands` array (S20)')
+	const entries = (arrayMatch[1].match(/\{[^{}]*\}/g) ?? []).map((entry) => ({
+		key: entry.match(/key:\s*'([^']+)'/)?.[1],
+		src: entry.match(/src:\s*'([^']+)'/)?.[1],
+	}))
+	const indexOfBand = (key) => entries.findIndex((entry) => entry.key === key)
+	const taggingIndex = indexOfBand('tagging')
+	assert.ok(taggingIndex !== -1, 'the original tagging band must still be rendered')
+	const beatportIndex = indexOfBand('beatport_recommendations')
+	const smartIndex = indexOfBand('smart_playlists')
+	assert.ok(beatportIndex > taggingIndex, 'the beatport_recommendations band must come after the three original bands')
+	assert.ok(smartIndex > beatportIndex, 'the smart_playlists band must come after the beatport_recommendations band')
+	assert.equal(entries[beatportIndex].src, 'recommendations.png', 'the beatport_recommendations band must use assets/recommendations.png')
+	assert.equal(entries[smartIndex].src, 'smart-playlist.png', 'the smart_playlists band must use assets/smart-playlist.png')
+
+	// Dictionary: both languages define the new bands with non-empty copy, and the
+	// strip no longer carries the figure captions/alts that moved into the bands.
+	for (const lang of ['en', 'es']) {
+		const bands = translations[lang].features.bands
+		for (const key of ['beatport_recommendations', 'smart_playlists']) {
+			for (const field of ['title', 'body', 'alt']) {
+				const value = bands[key]?.[field]
+				assert.ok(
+					typeof value === 'string' && value.trim().length > 0,
+					`${lang}.features.bands.${key}.${field} must be a non-empty string`
+				)
+			}
+		}
+		const strip = translations[lang].features.strip
+		for (const deadKey of ['figure_rec', 'figure_smart', 'alt_rec', 'alt_smart']) {
+			assert.ok(!(deadKey in strip), `${lang}.features.strip.${deadKey} is dead — the figures became bands (S25)`)
+		}
+	}
+
+	// Built page: the strip keeps its anchor and pills but renders no figures, and
+	// neither language still shows the two feature pills there.
+	const html = readBuiltIndex()
+	const stripStart = html.indexOf('<section id="screenshots"')
+	assert.ok(stripStart !== -1, 'the #screenshots strip must still exist in dist/index.html')
+	const stripEnd = html.indexOf('</section>', stripStart)
+	assert.ok(stripEnd !== -1, 'the #screenshots strip must be closed in dist/index.html')
+	const strip = html.slice(stripStart, stripEnd)
+	assert.ok(!/<img/.test(strip), 'the strip must no longer render figures (S25)')
+	const removedPills = {
+		en: ['Beatport recommendations', 'Smart playlists'],
+		es: ['Recomendaciones de Beatport', 'Playlists inteligentes'],
+	}
+	for (const pills of Object.values(removedPills)) {
+		for (const pill of pills) {
+			assert.ok(!strip.includes(pill), `the strip must no longer render the "${pill}" pill (S25)`)
+		}
+	}
+	// The two screenshots still ship, now referenced from their bands.
+	for (const asset of ['recommendations.png', 'smart-playlist.png']) {
+		assert.ok(html.includes(`/harmony/assets/${asset}`), `dist/index.html must still reference /harmony/assets/${asset}`)
+	}
+})
+
 test('section ids features, screenshots, download and top each appear exactly once (S21)', () => {
 	const html = readBuiltIndex()
 	for (const id of ['features', 'screenshots', 'download', 'top']) {
