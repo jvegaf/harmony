@@ -72,6 +72,7 @@ export const translations = {
 			title: 'Download Harmony',
 			platforms: 'Windows · Linux',
 			proof: 'Free, MIT licensed, offline — no cloud, no subscriptions.',
+			latest_release: 'Latest release',
 			cta: 'Download for Windows or Linux',
 		},
 		footer: {
@@ -149,6 +150,7 @@ export const translations = {
 			title: 'Descargá Harmony',
 			platforms: 'Windows · Linux',
 			proof: 'Gratis, licencia MIT, sin conexión — sin nube, sin suscripciones.',
+			latest_release: 'Última versión',
 			cta: 'Descargar para Windows o Linux',
 		},
 		footer: {

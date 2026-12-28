@@ -6,6 +6,9 @@ on:
     paths:
       - 'landing/**'
       - '.github/workflows/deploy-landing.yml'
+  # S26: a published release rebuilds the landing so the new version is baked in.
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:

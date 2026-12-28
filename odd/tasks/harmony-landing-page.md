@@ -61,6 +61,11 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - S23. Rename `.github/workflows/deploy-pages.yml` to `.github/workflows/deploy-landing.yml` so the
   file says what it deploys; update its self-referencing `paths:` trigger, the `name:` if it still
   reads generic, and every reference (README, this document). (L18)
+- S26. The landing shows the latest app release version without a manual redeploy: the deploy
+  workflow also triggers on `release: types: [published]`, and the Astro build resolves the latest
+  release (GitHub API, build time only, with a timeout) and renders a "Latest release vX.Y.Z" link in
+  the download band; when the lookup fails the page renders exactly as before (no version line, no
+  runtime fetch, no client script added). (L23)
 - S24. `landing/scripts/copy-assets.mjs` removes the generated target directory before copying, so
   `landing/public/assets/` always mirrors `landing/assets/` exactly and stale files cannot survive
   (fixes R2-001 / R3-001). (L21)
@@ -96,6 +101,9 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   copy from `landing/assets/` to ignored `landing/public/assets/`, shared primary button class in
   `global.css`, band data carries its image. Commit:
   `fix(landing): single screenshot source, shared button style, band data` (committed: `36b5be5`)
+- T10 — Latest release version (S26): pure release resolver + build-time fetch, version line in the
+  download band, EN/ES strings, `release: [published]` trigger on the deploy workflow, node tests for
+  the resolver. Commit: `feat(landing): show the latest release version at build time`
 - T8 — Asset sync clears stale files (S24): empty the generated target before copying. Commit:
   `fix(landing): clear stale generated assets before syncing`
 - T9 — Beatport recommendations and smart playlists as feature bands (S25): two new bands with their
@@ -153,6 +161,10 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   fails 6/7 with the build hint, root prettier/eslint clean on landing files, the workflow YAML
   parses (`yaml@2.9.0` from the repo's node_modules), `ci.yml`/`release.yml` untouched.
   commit: (parent)
+- L23 (user): «podriamos agregar de manera dinamica que se visualice la version de la app sin tener
+  que estar deployando a cada nueva version?» — chose the release-triggered rebuild over a runtime
+  fetch: `deploy-landing.yml` also runs on `release: [published]` and the version is resolved at build
+  time.
 - L22 (evidence, closing T8/T9): commits `0849e94` (copy-assets clears the generated target with a
   containment guard) and `334873b` (five feature bands: Traktor sync, duplicate finder, tagging,
   Beatport recommendations, smart playlists; strip down to 9 pills and no figures; dead translation

@@ -1,9 +1,13 @@
 ---
 import { translations } from '@/i18n/translations'
+import { fetchLatestRelease } from '@/lib/latest-release'
 
 const en = translations.en.download
 const es = translations.es.download
 const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
+// S26: the latest release is resolved at build time only — the page stays static. When the
+// lookup fails, latest is null and the band renders exactly as before (no version line).
+const latest = await fetchLatestRelease()
 ---
 
 <section id="download" class="download" aria-labelledby="download-title">
@@ -19,6 +23,14 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 		<span data-lang="en">{en.proof}</span>
 		<span data-lang="es" class="hidden">{es.proof}</span>
 	</p>
+	{latest && (
+		<p class="latest-release">
+			<a href={latest.url}>
+				<span data-lang="en">{en.latest_release} {latest.version}</span>
+				<span data-lang="es" class="hidden">{es.latest_release} {latest.version}</span>
+			</a>
+		</p>
+	)}
 	<a class="btn btn-primary" href={GITHUB_RELEASES}>
 		<span data-lang="en">{en.cta}</span>
 		<span data-lang="es" class="hidden">{es.cta}</span>
@@ -56,6 +68,22 @@ const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
 	.proof {
 		font-size: 15px;
 		color: var(--text-secondary);
+	}
+
+	/* Latest-release line (S26): small secondary link above the releases button,
+	   rendered only when the build-time lookup resolved a release. */
+	.latest-release {
+		font-size: 13px;
+	}
+
+	.latest-release a {
+		color: var(--text-secondary);
+		text-decoration: none;
+	}
+
+	.latest-release a:hover {
+		color: var(--text-primary);
+		text-decoration: underline;
 	}
 
 	/* The releases button uses the shared .btn / .btn-primary style from
