@@ -1,0 +1,178 @@
+<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Harmony is a free, open-source desktop music manager for Windows and Linux. Organize your collection, edit tags, find duplicates and sync with Traktor — fully offline."><meta name="author" content="Jose Vega"><!-- Open Graph --><meta property="og:title" content="Harmony — Music Manager for Old-School DJs"><meta property="og:description" content="Harmony is a free, open-source desktop music manager for Windows and Linux. Organize your collection, edit tags, find duplicates and sync with Traktor — fully offline."><meta property="og:type" content="website"><meta property="og:image" content="/harmony/assets/main-window.png"><!-- Twitter card --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Harmony — Music Manager for Old-School DJs"><meta name="twitter:description" content="Harmony is a free, open-source desktop music manager for Windows and Linux. Organize your collection, edit tags, find duplicates and sync with Traktor — fully offline."><link rel="icon" type="image/png" href="/harmony/assets/icon.png"><title>Harmony — Music Manager for Old-School DJs</title><link rel="stylesheet" href="/harmony/_astro/index.Dvs3uk4E.css"></head><body><div class="bg" aria-hidden="true" data-astro-cid-sor4u3rk><div class="glow glow-brand" data-astro-cid-sor4u3rk></div><div class="glow glow-warm" data-astro-cid-sor4u3rk></div></div><svg class="grain" aria-hidden="true" focusable="false" preserveAspectRatio="none" data-astro-cid-sor4u3rk><filter id="grain-noise" data-astro-cid-sor4u3rk><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch" data-astro-cid-sor4u3rk></feTurbulence><feColorMatrix type="saturate" values="0" data-astro-cid-sor4u3rk></feColorMatrix></filter><rect width="100%" height="100%" filter="url(#grain-noise)" data-astro-cid-sor4u3rk></rect></svg><header class="topbar" id="top" data-astro-cid-l7arcky5><a class="brand" href="#top" aria-label="Harmony" data-astro-cid-l7arcky5><img src="/harmony/assets/icon.png" width="28" height="28" alt="" data-astro-cid-l7arcky5><span data-astro-cid-l7arcky5>Harmony</span></a><nav class="nav" aria-label="Main" data-label-en="Main" data-label-es="Menú principal" data-astro-cid-l7arcky5><a href="#features" data-astro-cid-l7arcky5><span data-lang="en" data-astro-cid-l7arcky5>Features</span><span data-lang="es" class="hidden" data-astro-cid-l7arcky5>Funciones</span></a><a href="#screenshots" data-astro-cid-l7arcky5><span data-lang="en" data-astro-cid-l7arcky5>Screenshots</span><span data-lang="es" class="hidden" data-astro-cid-l7arcky5>Capturas</span></a><a href="#download" data-astro-cid-l7arcky5><span data-lang="en" data-astro-cid-l7arcky5>Download</span><span data-lang="es" class="hidden" data-astro-cid-l7arcky5>Descarga</span></a></nav><div class="topbar-end" data-astro-cid-l7arcky5><button class="lang-btn" id="lang-toggle" type="button" aria-label="Switch language" data-astro-cid-l7arcky5><span class="lang-en cur" data-astro-cid-l7arcky5>EN</span> / <span class="lang-es" data-astro-cid-l7arcky5>ES</span></button><button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to light theme" aria-pressed="false" data-astro-cid-l7arcky5><svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-l7arcky5><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" data-astro-cid-l7arcky5></path></svg><svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" data-astro-cid-l7arcky5><circle cx="12" cy="12" r="4" data-astro-cid-l7arcky5></circle><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" data-astro-cid-l7arcky5></path></svg></button></div></header><script>
+	(function () {
+		var root = document.documentElement
+		var langBtn = document.getElementById('lang-toggle')
+		var themeBtn = document.getElementById('theme-toggle')
+
+		function currentTheme() {
+			return root.getAttribute('data-theme') === 'light' ? 'light' : 'dark'
+		}
+
+		/* The theme button names its target theme in the ACTIVE page language (S16):
+		   after applying a theme, the label describes what the next press switches to. */
+		function themeLabel(theme, lang) {
+			if (lang === 'es') {
+				return theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
+			}
+			return theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+		}
+
+		function applyLang(lang) {
+			root.lang = lang
+			try {
+				localStorage.setItem('harmony-lang', lang)
+			} catch (e) {
+				/* storage unavailable */
+			}
+			document.querySelectorAll('[data-lang]').forEach(function (el) {
+				el.classList.toggle('hidden', el.getAttribute('data-lang') !== lang)
+			})
+			langBtn.querySelector('.lang-en').classList.toggle('cur', lang === 'en')
+			langBtn.querySelector('.lang-es').classList.toggle('cur', lang === 'es')
+			langBtn.setAttribute('aria-label', lang === 'en' ? 'Switch to Spanish' : 'Cambiar al inglés')
+			/* Bilingual accessibility text (S17): swap alt and aria-label from the
+			   data-alt-en / data-label-en attributes on every language switch. */
+			document.querySelectorAll('[data-alt-en]').forEach(function (el) {
+				el.setAttribute('alt', lang === 'es' ? el.getAttribute('data-alt-es') : el.getAttribute('data-alt-en'))
+			})
+			document.querySelectorAll('[data-label-en]').forEach(function (el) {
+				el.setAttribute('aria-label', lang === 'es' ? el.getAttribute('data-label-es') : el.getAttribute('data-label-en'))
+			})
+			themeBtn.setAttribute('aria-label', themeLabel(currentTheme(), lang))
+		}
+
+		function applyTheme(theme) {
+			root.setAttribute('data-theme', theme)
+			try {
+				localStorage.setItem('harmony-theme', theme)
+			} catch (e) {
+				/* storage unavailable */
+			}
+			themeBtn.setAttribute('aria-pressed', String(theme === 'light'))
+			themeBtn.setAttribute('aria-label', themeLabel(theme, root.lang === 'es' ? 'es' : 'en'))
+		}
+
+		langBtn.addEventListener('click', function () {
+			applyLang(root.lang === 'es' ? 'en' : 'es')
+		})
+		themeBtn.addEventListener('click', function () {
+			applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark')
+		})
+
+		/* Bootstrap after parsing: the [data-lang] spans in <main> do not exist yet
+		   when this script runs, so applying a saved language now would toggle only
+		   the Navbar spans and leave the rest of the page hidden. */
+		function boot() {
+			var savedLang = null
+			var savedTheme = null
+			try {
+				savedLang = localStorage.getItem('harmony-lang')
+				savedTheme = localStorage.getItem('harmony-theme')
+			} catch (e) {
+				/* storage unavailable */
+			}
+			applyLang(savedLang === 'es' || savedLang === 'en' ? savedLang : root.lang)
+			if (savedTheme === 'light' || savedTheme === 'dark') {
+				applyTheme(savedTheme)
+			}
+		}
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', boot)
+		} else {
+			boot()
+		}
+	})();
+</script><main><section class="hero reveal" aria-labelledby="hero-title" data-astro-cid-ge2uvauf><img class="hero-icon" src="/harmony/assets/icon.png" width="100" height="100" alt="Harmony app icon" data-alt-en="Harmony app icon" data-alt-es="Icono de la app Harmony" data-astro-cid-ge2uvauf><h1 id="hero-title" data-astro-cid-ge2uvauf>Harmony</h1><p class="tagline" data-astro-cid-ge2uvauf><span data-lang="en" data-astro-cid-ge2uvauf>Music Manager for Old-School DJs</span><span data-lang="es" class="hidden" data-astro-cid-ge2uvauf>Gestor de música para DJs de toda la vida</span></p><p class="lede" data-astro-cid-ge2uvauf><span data-lang="en" data-astro-cid-ge2uvauf>Harmony is a powerful desktop music manager built for DJs who love their craft. Organize your collection, auto-tag tracks, detect duplicates, and stay in sync with Traktor — all from one fast, keyboard-friendly app.</span><span data-lang="es" class="hidden" data-astro-cid-ge2uvauf>Harmony es un potente gestor de música para escritorio diseñado para DJs que aman su trabajo. Organiza tu colección, etiqueta tracks automáticamente, detecta duplicados y mantén la sincronía con Traktor — todo desde una app rápida y accesible desde el teclado.</span></p><div class="cta-row" data-astro-cid-ge2uvauf><a class="btn btn-primary" href="https://github.com/jvegaf/harmony/releases" data-astro-cid-ge2uvauf><span data-lang="en" data-astro-cid-ge2uvauf>Download</span><span data-lang="es" class="hidden" data-astro-cid-ge2uvauf>Descargar</span></a><a class="btn btn-outline" href="https://github.com/jvegaf/harmony" data-astro-cid-ge2uvauf><span data-lang="en" data-astro-cid-ge2uvauf>View on GitHub</span><span data-lang="es" class="hidden" data-astro-cid-ge2uvauf>Ver en GitHub</span></a></div><figure data-astro-cid-ge2uvauf><img class="zoom-shot" src="/harmony/assets/main-window.png" width="2560" height="1380" alt="Harmony main window: sidebar with playlists, track library grid and waveform player" data-alt-en="Harmony main window: sidebar with playlists, track library grid and waveform player" data-alt-es="Ventana principal de Harmony: barra lateral con playlists, grilla de la biblioteca de tracks y reproductor de forma de onda" loading="eager" data-astro-cid-ge2uvauf></figure><div class="underglow" aria-hidden="true" data-astro-cid-ge2uvauf></div></section><!-- The artboard merges the old Features and Screenshots sections into one
+     region: the bands carry #features and the "also in the app" strip
+     below them carries #screenshots, so both navbar anchors resolve here. --><section id="features" class="features" aria-label="Key features" data-label-en="Key features" data-label-es="Funciones" data-astro-cid-cognygiv><article class="band reveal" style="--reveal-delay: 0ms" data-astro-cid-cognygiv><div class="band-copy" data-astro-cid-cognygiv><h2 data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Traktor sync, both ways</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Sincronización con Traktor, en ambos sentidos</span></h2><p data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Bidirectional NML sync keeps tracks, hot cues, loops and playlist hierarchies in step between Harmony and Traktor. Preview every change before applying it, and choose a merge strategy when the two libraries disagree.</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>La sincronización NML bidireccional mantiene tracks, hot cues, loops y jerarquías de playlists en sintonía entre Harmony y Traktor. Vista previa de cada cambio antes de aplicarlo y estrategia de fusión cuando las dos bibliotecas difieren.</span></p></div><figure data-astro-cid-cognygiv><img class="zoom-shot" src="/harmony/assets/main-window.png" width="2560" height="1380" alt="Harmony library with playlists in the sidebar, the track grid and the waveform player, kept in sync with Traktor" data-alt-en="Harmony library with playlists in the sidebar, the track grid and the waveform player, kept in sync with Traktor" data-alt-es="Biblioteca de Harmony con las playlists en la barra lateral, la grilla de tracks y el reproductor de forma de onda, en sincronía con Traktor" loading="lazy" data-astro-cid-cognygiv></figure></article><article class="band reveal" style="--reveal-delay: 60ms" data-astro-cid-cognygiv><div class="band-copy" data-astro-cid-cognygiv><h2 data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Find duplicates before they find you</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Encontrá los duplicados antes que ellos</span></h2><p data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Fuzzy matching spots near-identical tracks even when titles or tags differ. Compare waveforms side by side, take the suggested keep, then bulk-delete the rest in one pass.</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>La coincidencia difusa detecta tracks casi idénticos aunque cambien el título o las etiquetas. Compará las formas de onda lado a lado, aceptá el sugerido y borrá el resto en una sola pasada.</span></p></div><figure data-astro-cid-cognygiv><img class="zoom-shot" src="/harmony/assets/duplicate-finder.png" width="2560" height="1380" alt="Duplicate finder showing two copies of the same track with side-by-side waveforms for comparison" data-alt-en="Duplicate finder showing two copies of the same track with side-by-side waveforms for comparison" data-alt-es="Buscador de duplicados mostrando dos copias del mismo track con formas de onda lado a lado para comparar" loading="lazy" data-astro-cid-cognygiv></figure></article><article class="band reveal" style="--reveal-delay: 120ms" data-astro-cid-cognygiv><div class="band-copy" data-astro-cid-cognygiv><h2 data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Tag your library in one click</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Etiquetá tu biblioteca en un clic</span></h2><p data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Tag search proposes match candidates with confidence scores and pulls cover art, BPM, key and label for you. Review the suggestion and confirm — batch tagging handles the whole selection.</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>La búsqueda por etiquetas propone coincidencias con puntajes de confianza y trae carátula, BPM, tono y sello. Revisá la sugerencia y confirmá: el etiquetado por lote procesa toda la selección.</span></p></div><figure data-astro-cid-cognygiv><img class="zoom-shot" src="/harmony/assets/track-info.png" width="2560" height="1380" alt="Track info editor with metadata fields, cover art and filename-to-tag extraction" data-alt-en="Track info editor with metadata fields, cover art and filename-to-tag extraction" data-alt-es="Editor de info de track con campos de metadatos, carátula y extracción de nombre de archivo a etiquetas" loading="lazy" data-astro-cid-cognygiv></figure></article><article class="band reveal" style="--reveal-delay: 180ms" data-astro-cid-cognygiv><div class="band-copy" data-astro-cid-cognygiv><h2 data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Beatport recommendations</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Recomendaciones de Beatport</span></h2><p data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Find similar tracks on Beatport from the ones already in your crate, and open them straight from the app — no hopping between browser tabs mid-prep.</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Encuentra tracks similares en Beatport a partir de los que ya tienes en tu colección y ábrelos desde la propia app, sin saltar entre pestañas del navegador.</span></p></div><figure data-astro-cid-cognygiv><img class="zoom-shot" src="/harmony/assets/recommendations.png" width="2560" height="1380" alt="Recommendations panel showing similar tracks from Beatport for a selected track" data-alt-en="Recommendations panel showing similar tracks from Beatport for a selected track" data-alt-es="Panel de recomendaciones con tracks similares de Beatport para un track seleccionado" loading="lazy" data-astro-cid-cognygiv></figure></article><article class="band reveal" style="--reveal-delay: 240ms" data-astro-cid-cognygiv><div class="band-copy" data-astro-cid-cognygiv><h2 data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Smart playlists</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Playlists inteligentes</span></h2><p data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Build a playlist from rules: combine conditions on text, numbers, dates or tags, match all or any of them, and cap the result with a limit — it lives in the sidebar like any other playlist.</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Crea una playlist a partir de reglas: combina condiciones de texto, números, fechas o etiquetas, elige que coincidan todas o cualquiera y limita el resultado con un máximo; vive en la barra lateral como cualquier otra playlist.</span></p></div><figure data-astro-cid-cognygiv><img class="zoom-shot" src="/harmony/assets/smart-playlist.png" width="2560" height="1380" alt="Smart playlist rules editor with conditions and an optional track limit" data-alt-en="Smart playlist rules editor with conditions and an optional track limit" data-alt-es="Editor de reglas de una playlist inteligente con condiciones y un límite opcional de tracks" loading="lazy" data-astro-cid-cognygiv></figure></article><section id="screenshots" class="strip reveal" aria-labelledby="strip-title" data-astro-cid-cognygiv><div class="strip-main" data-astro-cid-cognygiv><h2 id="strip-title" data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Also in the app</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>También en la app</span></h2><div class="pills" data-astro-cid-cognygiv><span class="pill" data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>High-performance library grid</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Grilla de biblioteca de alto rendimiento</span></span><span class="pill" data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Waveform player</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Reproductor con forma de onda</span></span><span class="pill" data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Star ratings</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Estrellas de valoración</span></span><span class="pill" data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Ctrl+K search</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Ctrl+K búsqueda</span></span><span class="pill" data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>BPM / key analysis</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Análisis de BPM y tono</span></span><span class="pill" data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>M3U export</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Exportación M3U</span></span><span class="pill" data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Keyboard set prep (K keep / D skip)</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Preparación de sets con teclado (K mantener / D saltar)</span></span><span class="pill" data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>Built-in updater</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>Actualizador integrado</span></span><span class="pill" data-astro-cid-cognygiv><span data-lang="en" data-astro-cid-cognygiv>15 languages</span><span data-lang="es" class="hidden" data-astro-cid-cognygiv>15 idiomas</span></span></div></div></section></section><section id="download" class="download reveal" aria-labelledby="download-title" data-astro-cid-iclci2am><h2 id="download-title" class="sr-only" data-astro-cid-iclci2am><span data-lang="en" data-astro-cid-iclci2am>Download Harmony</span><span data-lang="es" class="hidden" data-astro-cid-iclci2am>Descargá Harmony</span></h2><p class="platforms" data-astro-cid-iclci2am><span data-lang="en" data-astro-cid-iclci2am>Windows · Linux</span><span data-lang="es" class="hidden" data-astro-cid-iclci2am>Windows · Linux</span></p><p class="proof" data-astro-cid-iclci2am><span data-lang="en" data-astro-cid-iclci2am>Free, MIT licensed, offline — no cloud, no subscriptions.</span><span data-lang="es" class="hidden" data-astro-cid-iclci2am>Gratis, licencia MIT, sin conexión — sin nube, sin suscripciones.</span></p><p class="latest-release" data-astro-cid-iclci2am><a href="https://github.com/jvegaf/harmony/releases/tag/v2.3.0" data-astro-cid-iclci2am><span data-lang="en" data-astro-cid-iclci2am>Latest release v2.3.0</span><span data-lang="es" class="hidden" data-astro-cid-iclci2am>Última versión v2.3.0</span></a></p><a class="btn btn-primary" href="https://github.com/jvegaf/harmony/releases" data-astro-cid-iclci2am><span data-lang="en" data-astro-cid-iclci2am>Download for Windows or Linux</span><span data-lang="es" class="hidden" data-astro-cid-iclci2am>Descargar para Windows o Linux</span></a></section></main><footer class="footer reveal" data-astro-cid-jo6i4kqk><p data-astro-cid-jo6i4kqk><span data-lang="en" data-astro-cid-jo6i4kqk>Harmony — open source under the MIT license.</span><span data-lang="es" class="hidden" data-astro-cid-jo6i4kqk>Harmony — código abierto bajo licencia MIT.</span><a href="https://github.com/jvegaf/harmony" data-astro-cid-jo6i4kqk>github.com/jvegaf/harmony</a></p><a class="back-to-top" href="#top" data-astro-cid-jo6i4kqk><span data-lang="en" data-astro-cid-jo6i4kqk>Back to top</span><span data-lang="es" class="hidden" data-astro-cid-jo6i4kqk>Volver arriba</span></a></footer><script>
+			(function () {
+				var root = document.documentElement
+				// Scroll reveals (S27): add .revealed when a .reveal element enters the
+				// viewport. Skipped entirely under prefers-reduced-motion (content stays
+				// visible) or when IntersectionObserver is unavailable (nothing is ever
+				// hidden-armed); the hidden-state CSS itself is gated on .js + no-preference.
+				if (!('IntersectionObserver' in window)) return
+				if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+				var revealEls = Array.prototype.slice.call(document.querySelectorAll('.reveal'))
+				if (!revealEls.length) return
+				// Elements already inside the viewport are marked revealed synchronously,
+				// before the .js class arms the hidden state, so nothing flashes on load.
+				var viewportHeight = window.innerHeight || document.documentElement.clientHeight
+				revealEls.forEach(function (el) {
+					var rect = el.getBoundingClientRect()
+					if (rect.top < viewportHeight && rect.bottom > 0) {
+						el.classList.add('revealed')
+					}
+				})
+				root.classList.add('js')
+				var observer = new IntersectionObserver(
+					function (entries) {
+						entries.forEach(function (entry) {
+							if (entry.isIntersecting) {
+								entry.target.classList.add('revealed')
+								observer.unobserve(entry.target)
+							}
+						})
+					},
+					{ threshold: 0.15 }
+				)
+				revealEls.forEach(function (el) {
+					if (!el.classList.contains('revealed')) {
+						observer.observe(el)
+					}
+				})
+			})()
+			;(function () {
+				// Screenshot hover zoom (S29, S31): pointerenter/pointerleave toggle the
+				// .is-zoomed class on each .zoom-shot screenshot; on enter the script
+				// measures the image box and writes --zoom-dx (viewport centre − image
+				// centre) so the CSS transform centres the zoomed shot horizontally.
+				// One passive, rAF-throttled scroll listener clears the class from every
+				// zoomed screenshot, so scrolling returns all screenshots to their normal
+				// size and position at once, and a passive resize listener re-centres the
+				// shots that are still zoomed, so a centred zoom never ends up
+				// off-centre after a resize. Hover is wired only on devices with a fine
+				// pointer ((hover: hover)). The zoomed transform and its transition live
+				// behind prefers-reduced-motion: no-preference in CSS, so under reduce
+				// the class may still toggle but nothing moves.
+				if (!window.matchMedia || !window.matchMedia('(hover: hover)').matches) return
+				var shots = Array.prototype.slice.call(document.querySelectorAll('.zoom-shot'))
+				if (!shots.length) return
+				// --zoom-dx: horizontal offset in px that moves the scaled image centre
+				// to the viewport centre. Scaling happens about the image centre, so the
+				// centre is the same before and after the zoom. The base transform has
+				// no translate, so a stale value is harmless once the class is removed —
+				// leaving/scrolling animates back to the original spot on the same
+				// 360ms --ease-fluid transition.
+				function centreShot(img) {
+					var rect = img.getBoundingClientRect()
+					var dx = (window.innerWidth - rect.width) / 2 - rect.left
+					img.style.setProperty('--zoom-dx', dx + 'px')
+				}
+				shots.forEach(function (img) {
+					img.addEventListener('pointerenter', function () {
+						centreShot(img)
+						img.classList.add('is-zoomed')
+					})
+					img.addEventListener('pointerleave', function () {
+						img.classList.remove('is-zoomed')
+					})
+				})
+				var queued = false
+				window.addEventListener('scroll', function () {
+					if (queued) return
+					queued = true
+					requestAnimationFrame(function () {
+						queued = false
+						shots.forEach(function (img) {
+							img.classList.remove('is-zoomed')
+						})
+					})
+				}, { passive: true })
+				window.addEventListener('resize', function () {
+					shots.forEach(function (img) {
+						if (img.classList.contains('is-zoomed')) centreShot(img)
+					})
+				}, { passive: true })
+			})()
+		</script></body></html>
