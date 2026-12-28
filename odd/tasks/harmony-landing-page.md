@@ -61,6 +61,12 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
 - S23. Rename `.github/workflows/deploy-pages.yml` to `.github/workflows/deploy-landing.yml` so the
   file says what it deploys; update its self-referencing `paths:` trigger, the `name:` if it still
   reads generic, and every reference (README, this document). (L18)
+- S24. `landing/scripts/copy-assets.mjs` removes the generated target directory before copying, so
+  `landing/public/assets/` always mirrors `landing/assets/` exactly and stale files cannot survive
+  (fixes R2-001 / R3-001). (L21)
+- S25. Beatport recommendations and smart playlists become feature bands with their own screenshots
+  (`recommendations.png`, `smart-playlist.png`); the "also in the app" strip loses those two small
+  figures and their pills. (L21)
 - S22. Delete `.github/workflows/static.yml`: it is the legacy GitHub Pages template workflow
   (push to `master`, uploads the gone `./page/dist`, shares the `pages` concurrency group) and
   `deploy-pages.yml` already covers publishing the landing. (L17)
@@ -90,6 +96,11 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   copy from `landing/assets/` to ignored `landing/public/assets/`, shared primary button class in
   `global.css`, band data carries its image. Commit:
   `fix(landing): single screenshot source, shared button style, band data` (committed: `36b5be5`)
+- T8 — Asset sync clears stale files (S24): empty the generated target before copying. Commit:
+  `fix(landing): clear stale generated assets before syncing`
+- T9 — Beatport recommendations and smart playlists as feature bands (S25): two new bands with their
+  screenshots, strip figures and pills removed, translations and tests updated. Commit:
+  `feat(landing): add Beatport and smart-playlist feature bands`
 - T7 — Deploy gate, stale workflow removal, workflow rename and structural tests (S15, S21, S22,
   S23): `pnpm test` before build in the deploy workflow, delete `.github/workflows/static.yml`,
   rename `deploy-pages.yml` → `deploy-landing.yml` with its self-path trigger and doc references,
@@ -142,6 +153,11 @@ landing page, in a new Astro site under `landing/` (the old one lived in `page/`
   fails 6/7 with the build hint, root prettier/eslint clean on landing files, the workflow YAML
   parses (`yaml@2.9.0` from the repo's node_modules), `ci.yml`/`release.yml` untouched.
   commit: (parent)
+- L21 (user): «si @landing/scripts/copy-assets.mjs no borra archivos obsoletos como lo solucionamos?
+  por otro lado estoy viendolo y creo que debemos meter como features beatport recomendations y smart
+  playlists y quitar las dos capturas que tenemos abajo poniendolas cada suya en su feature
+  determinada.» — fix the stale-asset advisory by clearing the generated dir before the copy, and add
+  the two features as bands moving their screenshots out of the strip.
 - L20 (evidence, closing): T5 `e657f1b`, T6 `36b5be5`, T7 `2ef6b3a`, docs `6d96648`. Independent
   verifier (Risk item 5): S15–S23 met, S1–S14 regression met; `pnpm run build` exit 0, `pnpm test`
   11/11, prettier/eslint clean. Native review lineage `review-21d2fba89716fac1` (base `2488cb2`,
