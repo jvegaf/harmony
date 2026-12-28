@@ -1,0 +1,27 @@
+{
+	"title": "Harmony landing page redesign",
+	"brief": "Redesign of the Harmony landing page (live at https://jvegaf.github.io/harmony/): product-first, less redundant, showing the real app screenshots and a clear path to GitHub Releases for DJs who manage their own local collection. The six project screenshots are copied from landing/assets/ for the canvas; in the Astro implementation under landing/ they live in landing/public/assets/ and are referenced as ./assets/*.png.",
+	"artboards": [
+		{
+			"file": "01-product-first.html",
+			"title": "Product first",
+			"tradeoff": "Strongest product proof and the shortest scroll of the three, but the page is quiet and utilitarian — no playful personality; the language and theme toggles are kept functional but play no visual role.",
+			"width": 1440,
+			"height": 2664
+		},
+		{
+			"file": "02-keyboard-manual.html",
+			"title": "Keyboard manual",
+			"tradeoff": "Distinctive, memorable and shows the keyboard-first differentiator as the hero, but it reads more like documentation than marketing and plays down the emotional pitch.",
+			"width": 1440,
+			"height": 2400
+		},
+		{
+			"file": "03-live-settings.html",
+			"title": "Live settings",
+			"tradeoff": "Closest to the page already shipped (lowest risk, keeps the bilingual and theme toggles working, now also driven by the app's real accent choice), but it is the least visually novel of the three.",
+			"width": 1440,
+			"height": 2400
+		}
+	]
+}

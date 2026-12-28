@@ -1,0 +1,253 @@
+/* =============================================================================
+   Harmony landing — global styles
+
+   Tokens come from design/system.md (which mirrors shared/styles/theme.css):
+   dark is the default theme, light activates via [data-theme='light'] on <html>.
+   Fonts use system stacks only — no remote fonts.
+   ============================================================================= */
+
+/* --- Dark theme (default) --- */
+:root,
+[data-theme='dark'] {
+	--surface-0: #09090b;
+	--surface-1: #18181b;
+	--surface-2: #27272a;
+
+	--text-primary: #fafafa;
+	--text-secondary: #a1a1aa;
+	--text-tertiary: #71717a;
+
+	--stroke: #3f3f46;
+	--stroke-subtle: #27272a;
+
+	color-scheme: dark;
+}
+
+/* --- Light theme --- */
+[data-theme='light'] {
+	--surface-0: #ffffff;
+	--surface-1: #fafafa;
+	--surface-2: #f4f4f5;
+
+	--text-primary: #18181b;
+	--text-secondary: #52525b;
+	--text-tertiary: #71717a;
+
+	--stroke: #d4d4d8;
+	--stroke-subtle: #e4e4e7;
+
+	color-scheme: light;
+}
+
+/* --- Default accent + typography (system stacks only, no remote fonts) --- */
+:root {
+	--brand-primary: #3b82f6;
+	--brand-hover: #2563eb;
+	--brand-muted: rgba(59, 130, 246, 0.2);
+
+	--font-family: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+/* --- Motion + effect tokens (S28, "Dark booth" motion direction) ---
+   Values from design/harmony-landing-motion/01-dark-booth.html; the same set is
+   promoted to shared/styles/theme.css for the app. The glows are color-mix
+   derivations of the accent and the wordmark pair — no new literal colours. The
+   unused direction tokens (--motion-beat, --motion-bar, --surface-grid) are not
+   promoted. */
+:root {
+	--wordmark-from: #f97316;
+	--wordmark-to: #f43f5e;
+
+	--ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+	--motion-drift: 28s;
+	--motion-reveal: 480ms;
+	--grain-opacity: 0.05;
+
+	--glow-brand: radial-gradient(closest-side, color-mix(in srgb, var(--brand-primary) 20%, transparent), transparent);
+	--glow-warm: radial-gradient(
+		closest-side,
+		color-mix(in srgb, var(--wordmark-from) 16%, transparent),
+		color-mix(in srgb, var(--wordmark-to) 10%, transparent) 55%,
+		transparent
+	);
+}
+
+/* --- Base reset --- */
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+}
+
+html {
+	scroll-behavior: smooth;
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	position: relative; /* anchors the decorative background layer (S27) */
+	/* Horizontal-only clip (S30): the enlarged hero screenshot (~1.5 of 1180px
+	   ≈ 1770px) is wider than the 1440px min viewport; `clip` hides that bleed
+	   without turning the page into a scroll container, so vertical scrolling
+	   stays on the viewport (unlike overflow-x: hidden/auto). */
+	overflow-x: clip;
+	font-family: var(--font-family);
+	line-height: 1.6;
+	color: var(--text-primary);
+	background-color: var(--surface-0);
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Page content sits above the decorative background layer (S27); the navbar is
+   already sticky with its own z-index. */
+main,
+footer {
+	position: relative;
+	z-index: 1;
+}
+
+img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+/* --- Shared buttons (design/system.md Button.svelte: rounded-md 6px, 150ms
+   state changes). One primary definition for every CTA — hero and download
+   band — so the variants cannot drift apart (S19). The 150ms transition is
+   gated by the reduced-motion guard at the bottom of this file. --- */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 16px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 150ms,
+		border-color 150ms,
+		color 150ms;
+}
+
+.btn-primary {
+	background: var(--brand-primary);
+	color: #fff;
+}
+
+.btn-primary:hover {
+	background: var(--brand-hover);
+}
+
+/* --- Bilingual visibility: only the span matching <html lang> is shown --- */
+.hidden {
+	display: none;
+}
+
+[lang='en'] [data-lang='es'],
+[lang='es'] [data-lang='en'] {
+	display: none;
+}
+
+/* --- Visible focus ring (design/system.md) --- */
+:focus-visible {
+	outline: 2px solid var(--brand-primary);
+	outline-offset: 2px;
+}
+
+/* --- Scroll reveals (S27, "Dark booth") ---
+   The hidden-armed state only exists when the inline reveal script in Layout.astro
+   has added .js to <html>, and only under prefers-reduced-motion: no-preference —
+   with JS off, under reduce, or without IntersectionObserver every .reveal element
+   stays visible and complete. Only transform/opacity animate; bands stagger through
+   --reveal-delay (60ms per band). */
+@media (prefers-reduced-motion: no-preference) {
+	.js .reveal {
+		opacity: 0;
+		transform: translateY(8px);
+		transition:
+			opacity var(--motion-reveal) var(--ease-fluid),
+			transform var(--motion-reveal) var(--ease-fluid);
+		transition-delay: var(--reveal-delay, 0ms);
+	}
+
+	.js .reveal.revealed {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+/* --- Screenshot hover zoom (S29, S30, S31) ---
+   The script in Layout.astro toggles .is-zoomed on the .zoom-shot screenshots
+   (the hero shot and the five feature-band shots) on pointerenter/pointerleave
+   — wired only on devices with a fine pointer — and one passive, rAF-throttled
+   scroll listener clears the class from every zoomed screenshot, so scrolling
+   returns all screenshots to their normal size and position at once. On
+   pointerenter the script also measures the image box and writes --zoom-dx
+   (viewport centre − image centre) so the transform centres the zoomed shot
+   horizontally (S31); a passive resize listener re-centres the shots that are
+   still zoomed. Scaling and translating never change layout geometry, so
+   nothing around an image moves.
+   The base rule owns the transition and the will-change hint: the same
+   360ms --ease-fluid curve plays zoom in and zoom out (pointer leave and the
+   scroll reset alike), and the compositor layer survives the moment the class
+   is removed instead of being dropped, which is what makes zoom-out snap.
+   S31 elevation: the zoomed shot sits on z-index 50 with the shadow-xl value
+   from design/system.md — the strongest token in the shadow scale (no stronger
+   token exists), reused verbatim — so it reads as a layer raised over the
+   content. Every .hero/.band section is itself a .reveal stacking context (its
+   reveal transform), so the image's z-index alone would stay trapped inside one
+   and later bands would paint over it: the :has rules lift the hosting
+   section/band above its siblings with position + z-index only — never a
+   layout property. body { overflow-x: clip } (S30) keeps the enlarged shots
+   from widening the viewport; the transform lives behind
+   prefers-reduced-motion: no-preference, so under reduce the script may still
+   toggle the class but no transform is ever applied. */
+@media (prefers-reduced-motion: no-preference) {
+	.zoom-shot {
+		position: relative;
+		transform-origin: center;
+		will-change: transform;
+		transition: transform 360ms var(--ease-fluid);
+	}
+
+	.zoom-shot.is-zoomed {
+		z-index: 50;
+		/* shadow-xl from design/system.md (S31): the strongest token in the
+		   shadow scale, so the raised layer keeps the documented shadow. */
+		box-shadow:
+			0 20px 25px -5px rgb(0 0 0 / 0.1),
+			0 8px 10px -6px rgb(0 0 0 / 0.1);
+		transform: translateX(var(--zoom-dx, 0px)) scale(2);
+	}
+
+	/* S31 layer lift: raise the section/band hosting a zoomed shot above its
+	   siblings inside main, so the elevated image is never painted over by a
+	   later band or the strip. Position + z-index only — no reflow. */
+	.hero:has(.zoom-shot.is-zoomed),
+	.band:has(.zoom-shot.is-zoomed) {
+		position: relative;
+		z-index: 50;
+	}
+}
+
+/* --- Reduced motion guard --- */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

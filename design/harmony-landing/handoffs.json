@@ -1,0 +1,15 @@
+{
+	"version": 1,
+	"chosen": "01-product-first.html",
+	"handoffs": {
+		"01-product-first.html": {
+			"status": "implemented",
+			"queued": true,
+			"sentAt": "2026-12-28T00:17:36.471Z",
+			"startedAt": "2026-12-28T00:17:56.964Z",
+			"implementedAt": "2026-12-28T02:47:07.598Z",
+			"note": "Stale-asset advisory fixed (copy-assets clears the generated target with a containment guard) and Beatport recommendations + smart playlists added as feature bands 4 and 5 with their screenshots, strip trimmed to 9 pills. Verified S24/S25 met, 12/12 tests.",
+			"previewUrl": "http://127.0.0.1:4321/harmony/"
+		}
+	}
+}

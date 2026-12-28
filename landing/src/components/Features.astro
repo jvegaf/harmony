@@ -1,0 +1,199 @@
+---
+import { translations } from '@/i18n/translations'
+
+const base = import.meta.env.BASE_URL
+const en = translations.en.features
+const es = translations.es.features
+
+// One record per band: the translations key plus its screenshot (S20). Every
+// entry must carry both — `key` is checked against the dictionary type and
+// `src` is required — so a band can never render without an image, and the
+// positional bandImages array is gone. Copy and alt text stay in translations
+// (EN + ES); the language script swaps alt between data-alt-en / data-alt-es
+// (S17).
+type Band = { key: keyof typeof en.bands; src: string }
+
+const bands: Band[] = [
+	{ key: 'traktor_sync', src: 'main-window.png' },
+	{ key: 'duplicate_finder', src: 'duplicate-finder.png' },
+	{ key: 'tagging', src: 'track-info.png' },
+	{ key: 'beatport_recommendations', src: 'recommendations.png' },
+	{ key: 'smart_playlists', src: 'smart-playlist.png' },
+]
+---
+
+<!-- The artboard merges the old Features and Screenshots sections into one
+     region: the bands carry #features and the "also in the app" strip
+     below them carries #screenshots, so both navbar anchors resolve here. -->
+<section
+	id="features"
+	class="features"
+	aria-label={en.section_label}
+	data-label-en={en.section_label}
+	data-label-es={es.section_label}
+>
+	{
+		bands.map((band, index) => {
+			const copyEn = en.bands[band.key]
+			const copyEs = es.bands[band.key]
+			return (
+				<article class="band reveal" style={`--reveal-delay: ${index * 60}ms`}>
+					<div class="band-copy">
+						<h2>
+							<span data-lang="en">{copyEn.title}</span>
+							<span data-lang="es" class="hidden">{copyEs.title}</span>
+						</h2>
+						<p>
+							<span data-lang="en">{copyEn.body}</span>
+							<span data-lang="es" class="hidden">{copyEs.body}</span>
+						</p>
+					</div>
+					<figure>
+						<img
+							class="zoom-shot"
+							src={`${base}assets/${band.src}`}
+							width="2560"
+							height="1380"
+							alt={copyEn.alt}
+							data-alt-en={copyEn.alt}
+							data-alt-es={copyEs.alt}
+							loading="lazy"
+						/>
+					</figure>
+				</article>
+			)
+		})
+	}
+
+	<section id="screenshots" class="strip reveal" aria-labelledby="strip-title">
+		<div class="strip-main">
+			<h2 id="strip-title">
+				<span data-lang="en">{en.strip.title}</span>
+				<span data-lang="es" class="hidden">{es.strip.title}</span>
+			</h2>
+			<div class="pills">
+				{
+					en.strip.pills.map((pill, i) => (
+						<span class="pill">
+							<span data-lang="en">{pill}</span>
+							<span data-lang="es" class="hidden">{es.strip.pills[i]}</span>
+						</span>
+					))
+				}
+			</div>
+		</div>
+	</section>
+</section>
+
+<style>
+	/* Feature bands: full-width rows, copy beside a 520px screenshot from 1024px
+	   up (artboard .band), alternating sides; stacked below that. */
+	.features {
+		border-top: 1px solid var(--stroke-subtle);
+	}
+
+	.band {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 24px;
+		align-items: center;
+		padding: 28px 16px;
+	}
+
+	@media (min-width: 640px) {
+		.band {
+			padding: 28px 32px;
+		}
+	}
+
+	@media (min-width: 1024px) {
+		.band {
+			grid-template-columns: 1fr 520px;
+			gap: 48px;
+		}
+
+		.band:nth-child(even) {
+			grid-template-columns: 520px 1fr;
+		}
+
+		.band:nth-child(even) .band-copy {
+			order: 2;
+		}
+	}
+
+	.band-copy h2 {
+		font-size: 24px;
+		font-weight: 600;
+		line-height: 1.2;
+		letter-spacing: -0.01em;
+		color: var(--text-primary);
+	}
+
+	.band-copy p {
+		margin-top: 12px;
+		font-size: 15px;
+		line-height: 1.6;
+		color: var(--text-secondary);
+		max-width: 62ch;
+	}
+
+	.band figure {
+		margin: 0;
+	}
+
+	.band img {
+		width: 100%;
+		height: auto;
+		border: 1px solid var(--stroke);
+		border-radius: 8px;
+	}
+
+	@media (min-width: 1024px) {
+		.band img {
+			width: 520px;
+			height: auto; /* each screenshot keeps its natural aspect at 520px wide */
+		}
+	}
+
+	/* "Also in the app" strip: plain pills, not cards. */
+	.strip {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 24px;
+		align-items: center;
+		padding: 16px;
+		border-top: 1px solid var(--stroke-subtle);
+		background: var(--surface-1);
+	}
+
+	@media (min-width: 640px) {
+		.strip {
+			padding: 16px 32px;
+		}
+	}
+
+	.strip h2 {
+		font-size: 11px;
+		font-weight: 500;
+		letter-spacing: 0.075em;
+		text-transform: uppercase;
+		color: var(--text-secondary);
+	}
+
+	.pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 10px;
+	}
+
+	.pill {
+		padding: 5px 12px;
+		border: 1px solid var(--stroke);
+		border-radius: 9999px;
+		background: var(--surface-0);
+		color: var(--text-secondary);
+		font-size: 13px;
+		white-space: nowrap;
+	}
+</style>

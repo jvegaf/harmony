@@ -2,10 +2,13 @@ name: Deploy Landing Page to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths:
-      - 'page/**'
-      - '.github/workflows/deploy-pages.yml'
+      - 'landing/**'
+      - '.github/workflows/deploy-landing.yml'
+  # S26: a published release rebuilds the landing so the new version is baked in.
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -30,21 +33,28 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: page/pnpm-lock.yaml
+          cache-dependency-path: landing/pnpm-lock.yaml
 
       - name: Install dependencies
-        working-directory: page
+        working-directory: landing
         run: pnpm install --frozen-lockfile
 
       - name: Build Astro site
-        working-directory: page
+        working-directory: landing
         run: pnpm run build
+
+      # R3-003: the landing suite gates publishing — a failed test stops the
+      # deploy step below from ever running.
+      - name: Run landing tests
+        working-directory: landing
+        timeout-minutes: 5
+        run: pnpm test
 
       - name: Deploy to GitHub Pages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd page/dist
+          cd landing/dist
           touch .nojekyll
           git init
           git config user.name "github-actions[bot]"

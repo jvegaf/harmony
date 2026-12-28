@@ -1,0 +1,93 @@
+---
+// Decorative background layer for the "Dark booth" motion direction (S27): two
+// slowly drifting radial glows plus a fractalNoise grain overlay. Purely visual —
+// pointer-events: none, aria-hidden, and clipped by its own wrapper; the content
+// above (main/footer carry z-index: 1 from global.css) never interacts with it.
+---
+
+<div class="bg" aria-hidden="true">
+	<div class="glow glow-brand"></div>
+	<div class="glow glow-warm"></div>
+</div>
+<svg class="grain" aria-hidden="true" focusable="false" preserveAspectRatio="none">
+	<filter id="grain-noise">
+		<feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch" />
+		<feColorMatrix type="saturate" values="0" />
+	</filter>
+	<rect width="100%" height="100%" filter="url(#grain-noise)" />
+</svg>
+
+<style>
+	/* Both layers span the document box (body is position: relative) and sit behind
+	   the content; the wrapper's overflow: hidden clips the glows' negative-offset
+	   bleed here instead of on the page, so the document stays scrollable. */
+	.bg,
+	.grain {
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		pointer-events: none;
+		overflow: hidden;
+	}
+
+	/* Two very slow drifting radial glows: accent-derived brand glow top-right,
+	   warm wordmark-pair glow bottom-left. */
+	.glow {
+		position: absolute;
+		width: 1100px;
+		height: 1100px;
+		border-radius: 50%;
+	}
+
+	.glow-brand {
+		top: -420px;
+		right: -300px;
+		background: var(--glow-brand);
+	}
+
+	.glow-warm {
+		bottom: -460px;
+		left: -340px;
+		background: var(--glow-warm);
+	}
+
+	/* Explicit sizes: an absolutely positioned replaced element without them could
+	   fall back to its 300×150 intrinsic size instead of the document box. */
+	.grain {
+		width: 100%;
+		height: 100%;
+		opacity: var(--grain-opacity);
+	}
+
+	/* Slow ambient drift — transform-only, gated behind no-preference so reduced
+	   motion holds the first frame (static). */
+	@media (prefers-reduced-motion: no-preference) {
+		.glow-brand {
+			animation: drift-brand var(--motion-drift) var(--ease-fluid) infinite alternate;
+		}
+
+		.glow-warm {
+			animation: drift-warm var(--motion-drift) var(--ease-fluid) infinite alternate;
+		}
+	}
+
+	@keyframes drift-brand {
+		from {
+			transform: translate3d(0, 0, 0) scale(1);
+		}
+
+		to {
+			transform: translate3d(-140px, 110px, 0) scale(1.12);
+		}
+	}
+
+	@keyframes drift-warm {
+		from {
+			transform: translate3d(0, 0, 0) scale(1.08);
+		}
+
+		to {
+			transform: translate3d(150px, -90px, 0) scale(1);
+		}
+	}
+</style>

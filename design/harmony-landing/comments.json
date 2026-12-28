@@ -1,0 +1,54 @@
+{
+	"version": 1,
+	"comments": [
+		{
+			"id": "bganbb42",
+			"file": "01-product-first.html",
+			"selector": "#hero-title > span:nth-of-type(1)",
+			"excerpt": "Your crate, in order.",
+			"comment": "esta parte me gusta mas en la original, te paso la captura para que lo repliques",
+			"createdAt": "2026-12-27T23:55:36.680Z",
+			"status": "resolved",
+			"sentAt": "2026-12-27T23:55:36.784Z",
+			"resolvedAt": "2026-12-28T00:03:36.275Z",
+			"screenshot": ".screenshots/bganbb42.png",
+			"resolution": "Hero now replicates the deployed title block (100px icon, 96px gradient \"Harmony\" wordmark from #f97316 to #f43f5e, tagline, description, EN/ES) and the header Download button was removed."
+		},
+		{
+			"id": "lbaverhd",
+			"file": "01-product-first.html",
+			"selector": "body > header > div > a",
+			"excerpt": "Download",
+			"comment": "quitale",
+			"createdAt": "2026-12-28T00:02:30.278Z",
+			"status": "resolved",
+			"sentAt": "2026-12-28T00:02:30.475Z",
+			"resolvedAt": "2026-12-28T00:03:36.275Z",
+			"resolution": "Hero now replicates the deployed title block (100px icon, 96px gradient \"Harmony\" wordmark from #f97316 to #f43f5e, tagline, description, EN/ES) and the header Download button was removed."
+		},
+		{
+			"id": "4dpddkoi",
+			"file": "01-product-first.html",
+			"selector": "#top > section:nth-of-type(1) > figure > img",
+			"excerpt": "Harmony main window: sidebar with playlists, track library grid and waveform player",
+			"comment": "la hacemos mas grande y la centramos horizontalmente",
+			"createdAt": "2026-12-28T00:03:49.369Z",
+			"status": "resolved",
+			"sentAt": "2026-12-28T00:03:49.380Z",
+			"resolvedAt": "2026-12-28T00:07:11.441Z",
+			"resolution": "Hero screenshot enlarged to 1180×636 and centered with margin-inline:auto; the artboard grew to 1440×2664 (hero row 1248) and the manifest height follows."
+		},
+		{
+			"id": "85o3oz9t",
+			"file": "01-product-first.html",
+			"selector": "#download > p:nth-of-type(1) > span:nth-of-type(1)",
+			"excerpt": "WINDOWS · LINUX · MACOS",
+			"comment": "solo vamos a tener WIndows y Linux",
+			"createdAt": "2026-12-28T00:14:31.222Z",
+			"status": "resolved",
+			"sentAt": "2026-12-28T00:14:31.330Z",
+			"resolvedAt": "2026-12-28T00:16:17.751Z",
+			"resolution": "Platform label and download button now list Windows and Linux only, in EN and ES; no macOS claim remains."
+		}
+	]
+}

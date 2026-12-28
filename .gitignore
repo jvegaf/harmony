@@ -9,3 +9,6 @@ node_modules
 .eslintcache
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+/landing/dist
+/landing/.astro
+/landing/public/assets

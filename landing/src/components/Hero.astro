@@ -1,0 +1,208 @@
+---
+import { translations } from '@/i18n/translations'
+
+const base = import.meta.env.BASE_URL
+const en = translations.en.hero
+const es = translations.es.hero
+const GITHUB_REPO = 'https://github.com/jvegaf/harmony'
+const GITHUB_RELEASES = 'https://github.com/jvegaf/harmony/releases'
+---
+
+<section class="hero reveal" aria-labelledby="hero-title">
+	<img
+		class="hero-icon"
+		src={`${base}assets/icon.png`}
+		width="100"
+		height="100"
+		alt={en.alt_icon}
+		data-alt-en={en.alt_icon}
+		data-alt-es={es.alt_icon}
+	/>
+	<h1 id="hero-title">Harmony</h1>
+	<p class="tagline">
+		<span data-lang="en">{en.tagline}</span>
+		<span data-lang="es" class="hidden">{es.tagline}</span>
+	</p>
+	<p class="lede">
+		<span data-lang="en">{en.description}</span>
+		<span data-lang="es" class="hidden">{es.description}</span>
+	</p>
+	<div class="cta-row">
+		<a class="btn btn-primary" href={GITHUB_RELEASES}>
+			<span data-lang="en">{en.cta_download}</span>
+			<span data-lang="es" class="hidden">{es.cta_download}</span>
+		</a>
+		<a class="btn btn-outline" href={GITHUB_REPO}>
+			<span data-lang="en">{en.cta_github}</span>
+			<span data-lang="es" class="hidden">{es.cta_github}</span>
+		</a>
+	</div>
+	<figure>
+		<img
+			class="zoom-shot"
+			src={`${base}assets/main-window.png`}
+			width="2560"
+			height="1380"
+			alt={en.alt_screenshot}
+			data-alt-en={en.alt_screenshot}
+			data-alt-es={es.alt_screenshot}
+			loading="eager"
+		/>
+	</figure>
+	<div class="underglow" aria-hidden="true"></div>
+</section>
+
+<style>
+	/* Wordmark gradient: the --wordmark-from/--wordmark-to pair lives in the token
+	   block of global.css (S28) — read, not declared here. */
+	.hero {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 24px 16px;
+		text-align: center;
+	}
+
+	@media (min-width: 640px) {
+		.hero {
+			padding: 28px 32px;
+		}
+	}
+
+	.hero-icon {
+		width: 100px;
+		height: 100px;
+	}
+
+	.hero h1 {
+		margin-top: 20px;
+		font-size: 40px;
+		font-weight: 800;
+		line-height: 1;
+		letter-spacing: -0.02em;
+		color: var(--text-primary); /* solid fallback where background-clip: text is unsupported */
+	}
+
+	@media (min-width: 640px) {
+		.hero h1 {
+			font-size: 56px;
+		}
+	}
+
+	@media (min-width: 768px) {
+		.hero h1 {
+			font-size: 96px;
+		}
+	}
+
+	@supports (-webkit-background-clip: text) or (background-clip: text) {
+		.hero h1 {
+			background: linear-gradient(90deg, var(--wordmark-from), var(--wordmark-to));
+			-webkit-background-clip: text;
+			background-clip: text;
+			-webkit-text-fill-color: transparent;
+			color: transparent;
+		}
+	}
+
+	.tagline {
+		margin-top: 22px;
+		font-size: 26px;
+		font-weight: 600;
+		line-height: 1.3;
+		color: var(--text-secondary);
+	}
+
+	.lede {
+		margin: 26px auto 0;
+		max-width: 720px;
+		font-size: 20px;
+		line-height: 1.65;
+		color: var(--text-secondary);
+	}
+
+	/* CTA row: stacked full-width on small screens, row from 768px up. */
+	.cta-row {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		margin-top: 18px;
+		width: 100%;
+	}
+
+	@media (min-width: 768px) {
+		.cta-row {
+			flex-direction: row;
+			width: auto;
+		}
+	}
+
+	/* The primary CTA style (.btn / .btn-primary) lives in global.css so the hero
+	   and the download band share one definition (S19); only the outline variant
+	   is hero-specific. */
+	.btn-outline {
+		background: var(--surface-2);
+		border-color: var(--stroke);
+		color: var(--text-primary);
+	}
+
+	.btn-outline:hover {
+		border-color: var(--brand-primary);
+	}
+
+	.cta-row .btn {
+		width: 100%;
+	}
+
+	@media (min-width: 768px) {
+		.cta-row .btn {
+			width: auto;
+		}
+	}
+
+	/* Screenshot: 1180px max, centered, natural 2560×1380 aspect kept via width/height attributes. */
+	.hero figure {
+		margin: 24px 0 0;
+		width: 100%;
+	}
+
+	.hero figure img {
+		width: 100%;
+		max-width: 1180px;
+		height: auto;
+		margin-inline: auto;
+		border: 1px solid var(--stroke);
+		border-radius: 8px;
+		box-shadow:
+			0 20px 25px -5px rgb(0 0 0 / 0.1),
+			0 8px 10px -6px rgb(0 0 0 / 0.1);
+	}
+
+	/* Underglow (S27): soft accent light pooled under the screenshot — static and
+	   decorative, like the artboard. */
+	.underglow {
+		width: 900px;
+		max-width: 100%;
+		height: 28px;
+		margin: 4px auto 0;
+		background: radial-gradient(closest-side, color-mix(in srgb, var(--brand-primary) 30%, transparent), transparent);
+		filter: blur(10px);
+	}
+
+	/* Screenshot hover zoom + tilt (S27, S29, S30, S31): the zoom class is toggled by
+	   the script in Layout.astro on pointerenter/pointerleave — wired only on
+	   devices with a fine pointer — and cleared on scroll; the base transition,
+	   the will-change hint, the band translate+scale and the --zoom-dx centring
+	   come from the .zoom-shot rules in global.css, behind
+	   prefers-reduced-motion: no-preference. This rule only overrides `transform`
+	   (the more specific selector), so the base transition/origin/will-change still
+	   apply and the hero screenshot scales AND tilts in one transform: the tilt
+	   rides the same class-driven state, so scroll resets it too. translateX rides
+	   --zoom-dx (written by the Layout.astro script on pointerenter) to centre the
+	   zoomed shot in the viewport (S31), then scale(1.5) enlarges it. */
+	@media (prefers-reduced-motion: no-preference) {
+		.hero figure img.is-zoomed {
+			transform: perspective(1400px) rotateX(1.6deg) rotateY(-1.6deg) translateX(var(--zoom-dx, 0px)) scale(1.5);
+		}
+	}
+</style>

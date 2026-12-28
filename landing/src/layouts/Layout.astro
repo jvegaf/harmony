@@ -1,0 +1,139 @@
+---
+import '../styles/global.css'
+import Background from '@/components/Background.astro'
+import { translations } from '@/i18n/translations'
+
+export interface Props {
+	title?: string
+	description?: string
+	lang?: string
+}
+
+const {
+	title = translations.en.meta.title,
+	description = translations.en.meta.description,
+	lang = 'en',
+} = Astro.props
+
+const base = import.meta.env.BASE_URL
+---
+
+<!doctype html>
+<html lang={lang} data-theme="dark">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content={description} />
+		<meta name="author" content="Jose Vega" />
+
+		<!-- Open Graph -->
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:type" content="website" />
+		<meta property="og:image" content={`${base}assets/main-window.png`} />
+
+		<!-- Twitter card -->
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={title} />
+		<meta name="twitter:description" content={description} />
+
+		<link rel="icon" type="image/png" href={`${base}assets/icon.png`} />
+		<title>{title}</title>
+	</head>
+	<body>
+		<Background />
+		<slot />
+		<script is:inline>
+			(function () {
+				var root = document.documentElement
+				// Scroll reveals (S27): add .revealed when a .reveal element enters the
+				// viewport. Skipped entirely under prefers-reduced-motion (content stays
+				// visible) or when IntersectionObserver is unavailable (nothing is ever
+				// hidden-armed); the hidden-state CSS itself is gated on .js + no-preference.
+				if (!('IntersectionObserver' in window)) return
+				if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+				var revealEls = Array.prototype.slice.call(document.querySelectorAll('.reveal'))
+				if (!revealEls.length) return
+				// Elements already inside the viewport are marked revealed synchronously,
+				// before the .js class arms the hidden state, so nothing flashes on load.
+				var viewportHeight = window.innerHeight || document.documentElement.clientHeight
+				revealEls.forEach(function (el) {
+					var rect = el.getBoundingClientRect()
+					if (rect.top < viewportHeight && rect.bottom > 0) {
+						el.classList.add('revealed')
+					}
+				})
+				root.classList.add('js')
+				var observer = new IntersectionObserver(
+					function (entries) {
+						entries.forEach(function (entry) {
+							if (entry.isIntersecting) {
+								entry.target.classList.add('revealed')
+								observer.unobserve(entry.target)
+							}
+						})
+					},
+					{ threshold: 0.15 }
+				)
+				revealEls.forEach(function (el) {
+					if (!el.classList.contains('revealed')) {
+						observer.observe(el)
+					}
+				})
+			})()
+			;(function () {
+				// Screenshot hover zoom (S29, S31): pointerenter/pointerleave toggle the
+				// .is-zoomed class on each .zoom-shot screenshot; on enter the script
+				// measures the image box and writes --zoom-dx (viewport centre − image
+				// centre) so the CSS transform centres the zoomed shot horizontally.
+				// One passive, rAF-throttled scroll listener clears the class from every
+				// zoomed screenshot, so scrolling returns all screenshots to their normal
+				// size and position at once, and a passive resize listener re-centres the
+				// shots that are still zoomed, so a centred zoom never ends up
+				// off-centre after a resize. Hover is wired only on devices with a fine
+				// pointer ((hover: hover)). The zoomed transform and its transition live
+				// behind prefers-reduced-motion: no-preference in CSS, so under reduce
+				// the class may still toggle but nothing moves.
+				if (!window.matchMedia || !window.matchMedia('(hover: hover)').matches) return
+				var shots = Array.prototype.slice.call(document.querySelectorAll('.zoom-shot'))
+				if (!shots.length) return
+				// --zoom-dx: horizontal offset in px that moves the scaled image centre
+				// to the viewport centre. Scaling happens about the image centre, so the
+				// centre is the same before and after the zoom. The base transform has
+				// no translate, so a stale value is harmless once the class is removed —
+				// leaving/scrolling animates back to the original spot on the same
+				// 360ms --ease-fluid transition.
+				function centreShot(img) {
+					var rect = img.getBoundingClientRect()
+					var dx = (window.innerWidth - rect.width) / 2 - rect.left
+					img.style.setProperty('--zoom-dx', dx + 'px')
+				}
+				shots.forEach(function (img) {
+					img.addEventListener('pointerenter', function () {
+						centreShot(img)
+						img.classList.add('is-zoomed')
+					})
+					img.addEventListener('pointerleave', function () {
+						img.classList.remove('is-zoomed')
+					})
+				})
+				var queued = false
+				window.addEventListener('scroll', function () {
+					if (queued) return
+					queued = true
+					requestAnimationFrame(function () {
+						queued = false
+						shots.forEach(function (img) {
+							img.classList.remove('is-zoomed')
+						})
+					})
+				}, { passive: true })
+				window.addEventListener('resize', function () {
+					shots.forEach(function (img) {
+						if (img.classList.contains('is-zoomed')) centreShot(img)
+					})
+				}, { passive: true })
+			})()
+		</script>
+	</body>
+</html>
