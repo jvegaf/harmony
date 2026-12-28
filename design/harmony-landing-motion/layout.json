@@ -1,21 +1,21 @@
 {
-  "arrangement": "row",
-  "positions": {
-    "system": {
-      "x": 0,
-      "y": 0
-    },
-    "01-dark-booth.html": {
-      "x": 1520,
-      "y": 0
-    },
-    "02-bpm-pulse.html": {
-      "x": 3040,
-      "y": 0
-    },
-    "03-crate-texture.html": {
-      "x": 4560,
-      "y": 0
-    }
-  }
+	"arrangement": "row",
+	"positions": {
+		"system": {
+			"x": 0,
+			"y": 0
+		},
+		"01-dark-booth.html": {
+			"x": 1520,
+			"y": 0
+		},
+		"02-bpm-pulse.html": {
+			"x": 3040,
+			"y": 0
+		},
+		"03-crate-texture.html": {
+			"x": 4560,
+			"y": 0
+		}
+	}
 }
