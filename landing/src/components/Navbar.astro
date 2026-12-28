@@ -248,17 +248,27 @@ const es = translations.es.nav
 			applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark')
 		})
 
-		var savedLang = null
-		var savedTheme = null
-		try {
-			savedLang = localStorage.getItem('harmony-lang')
-			savedTheme = localStorage.getItem('harmony-theme')
-		} catch (e) {
-			/* storage unavailable */
+		/* Bootstrap after parsing: the [data-lang] spans in <main> do not exist yet
+		   when this script runs, so applying a saved language now would toggle only
+		   the Navbar spans and leave the rest of the page hidden. */
+		function boot() {
+			var savedLang = null
+			var savedTheme = null
+			try {
+				savedLang = localStorage.getItem('harmony-lang')
+				savedTheme = localStorage.getItem('harmony-theme')
+			} catch (e) {
+				/* storage unavailable */
+			}
+			applyLang(savedLang === 'es' || savedLang === 'en' ? savedLang : root.lang)
+			if (savedTheme === 'light' || savedTheme === 'dark') {
+				applyTheme(savedTheme)
+			}
 		}
-		applyLang(savedLang === 'es' || savedLang === 'en' ? savedLang : root.lang)
-		if (savedTheme === 'light' || savedTheme === 'dark') {
-			applyTheme(savedTheme)
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', boot)
+		} else {
+			boot()
 		}
 	})();
 </script>
